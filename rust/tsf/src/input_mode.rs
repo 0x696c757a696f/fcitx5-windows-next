@@ -36,6 +36,8 @@ const MENU_TOGGLE: usize = 1;
 const MENU_SETTINGS: usize = 2;
 const KEYBOARD_GLYPH: &str = "英";
 const UNKNOWN_GLYPH: &str = "中";
+/// Shown while the engine cannot be reached and keys pass through untouched.
+const UNAVAILABLE_GLYPH: &str = "!";
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -49,12 +51,18 @@ pub(crate) struct InputModeStatus {
     pub name: String,
     pub native_name: String,
     pub short_label: String,
+    /// The engine did not answer: keys reach the app as plain letters until
+    /// it is back.
+    pub unavailable: bool,
 }
 
 impl InputModeStatus {
     /// One glyph for a 16-pixel icon: keyboard layouts read as English,
     /// everything else uses the input method's own short label.
     pub fn glyph(&self) -> String {
+        if self.unavailable {
+            return UNAVAILABLE_GLYPH.to_owned();
+        }
         if self.id.starts_with("keyboard-") {
             return KEYBOARD_GLYPH.to_owned();
         }
@@ -68,7 +76,20 @@ impl InputModeStatus {
         label.chars().take(1).collect()
     }
 
+    /// The status shown while the engine cannot be reached.
+    pub fn engine_unavailable() -> Self {
+        Self {
+            unavailable: true,
+            ..Self::default()
+        }
+    }
+
     pub fn tooltip(&self) -> String {
+        if self.unavailable {
+            // SAFETY: GetUserDefaultUILanguage has no preconditions.
+            let language = unsafe { GetUserDefaultUILanguage() };
+            return format!("Fcitx5 · {}", recovering_label(language));
+        }
         let name = if self.native_name.is_empty() {
             &self.name
         } else {
@@ -93,6 +114,20 @@ pub(crate) fn menu_labels(language: u16) -> (&'static str, &'static str) {
         (LANG_JAPANESE, _) => ("入力方式を切り替え", "設定"),
         (LANG_KOREAN, _) => ("입력기 전환", "설정"),
         _ => ("Toggle input method", "Settings"),
+    }
+}
+
+/// What the tooltip says while the engine is restarting.
+pub(crate) fn recovering_label(language: u16) -> &'static str {
+    const LANG_CHINESE: u16 = 0x04;
+    const LANG_JAPANESE: u16 = 0x11;
+    const LANG_KOREAN: u16 = 0x12;
+    match (language & 0x3ff, language) {
+        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => "輸入法正在恢復，暫時輸入英文",
+        (LANG_CHINESE, _) => "输入法正在恢复，暂时输入英文",
+        (LANG_JAPANESE, _) => "入力方式を復旧中です。一時的に英字を入力します",
+        (LANG_KOREAN, _) => "입력기를 복구하는 중입니다. 잠시 영문으로 입력됩니다",
+        _ => "Recovering; keys type plain letters for now",
     }
 }
 
@@ -477,6 +512,14 @@ mod tests {
         mode.native_name = "拼音".to_owned();
         assert_eq!(mode.tooltip(), "Fcitx5 · 拼音");
         assert_eq!(InputModeStatus::default().tooltip(), "Fcitx5");
+    }
+
+    #[test]
+    fn an_unavailable_engine_shows_a_warning() {
+        let status = InputModeStatus::engine_unavailable();
+        assert_eq!(status.glyph(), "!");
+        assert_eq!(recovering_label(0x0804), "输入法正在恢复，暂时输入英文");
+        assert!(recovering_label(0x0409).starts_with("Recovering"));
     }
 
     #[test]

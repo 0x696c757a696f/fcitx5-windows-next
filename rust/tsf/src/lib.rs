@@ -1048,8 +1048,10 @@ const COLD_LAUNCH_DEADLINE_MILLISECONDS: u32 = 20000;
 // (`key_request_timeout_ms`); wait a little longer than that, not the launch budget.
 const FIRST_CONTEXT_DEADLINE_MILLISECONDS: u32 = 8000;
 const INPUT_DEADLINE_MILLISECONDS: u32 = 250;
-const ENGINE_RETRY_BASE_MILLISECONDS: u64 = 1000;
-const ENGINE_RETRY_MAX_MILLISECONDS: u64 = 30000;
+// While the engine is away keys reach the app as plain letters, so retry
+// soon; each failed attempt costs the host at most INPUT_DEADLINE_MILLISECONDS.
+const ENGINE_RETRY_BASE_MILLISECONDS: u64 = 500;
+const ENGINE_RETRY_MAX_MILLISECONDS: u64 = 4000;
 // The engine drops a connection after 60 seconds without a request.
 const ENGINE_IDLE_RECONNECT_MILLISECONDS: u64 = 45000;
 const INPUT_MODE_QUERY_MILLISECONDS: u32 = 60;
@@ -2236,7 +2238,13 @@ impl EngineClient {
             name: String::from_utf8(response.current_input_method_name).ok()?,
             native_name: String::from_utf8(response.current_input_method_native_name).ok()?,
             short_label: String::from_utf8(response.current_input_method_short_label).ok()?,
+            unavailable: false,
         })
+    }
+
+    /// Whether the last request failed and keys are passing through.
+    fn unavailable(&self) -> bool {
+        self.failure_streak > 0
     }
 
     fn attach_for_input_mode(&mut self) -> Option<u64> {
@@ -2461,6 +2469,15 @@ fn is_composition_only_key(virtual_key: u16) -> bool {
         .any(|key| key.0 == virtual_key)
 }
 
+/// Keys that move through or confirm a composition or a candidate list.
+fn is_navigation_key(virtual_key: u16) -> bool {
+    [
+        VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_HOME, VK_END,
+    ]
+    .iter()
+    .any(|key| key.0 == virtual_key)
+}
+
 fn is_modifier_key(virtual_key: u16) -> bool {
     [VK_SHIFT, VK_CONTROL, VK_MENU]
         .iter()
@@ -2541,6 +2558,11 @@ struct TsfRuntimeState {
     ui_element_manager: Option<ITfUIElementMgr>,
     candidate_ui_element_id: u32,
     candidate_ui_element: Option<ITfCandidateListUIElement>,
+    /// The engine's last answer showed candidates, which navigation keys
+    /// (arrows, Page Up/Down, Home/End, Enter) may act on.
+    engine_panel_open: bool,
+    /// The taskbar shows that the engine is unavailable.
+    engine_down_shown: bool,
     composition: Option<ITfComposition>,
     composition_context: Option<ITfContext>,
     modifier_chord: Option<ModifierChord>,
@@ -2572,6 +2594,8 @@ impl TsfRuntimeState {
         self.ui_element_manager = None;
         self.candidate_ui_element_id = TF_INVALID_UIELEMENTID;
         self.candidate_ui_element = None;
+        self.engine_panel_open = false;
+        self.engine_down_shown = false;
         self.composition = None;
         self.composition_context = None;
         self.modifier_chord = None;
@@ -3446,26 +3470,49 @@ impl Fcitx5TsfService {
         Some(Self::context_id(&context))
     }
 
-    fn run_input_mode_action(&self, context_id: u64, action: protocol::InputMethodAction) {
+    fn run_input_mode_action(&self, context_id: u64, action: protocol::InputMethodAction) -> bool {
         let (status, item) = {
             let mut runtime = self.runtime.borrow_mut();
             let Some(item) = runtime.input_mode_item.clone() else {
-                return;
+                return false;
             };
             let Some(client) = runtime.engine_client.as_mut() else {
-                return;
+                return false;
             };
             (client.input_method_action(context_id, action), item)
         };
         // The runtime borrow is released first: OnUpdate calls back into
         // the item for its icon and text.
-        if let Some(status) = status {
-            item.set_status(status);
-        }
+        let Some(status) = status else {
+            return false;
+        };
+        item.set_status(status);
+        true
     }
 
     fn refresh_input_mode(&self, context_id: u64) {
         self.run_input_mode_action(context_id, protocol::InputMethodAction::Query);
+    }
+
+    /// Shows in the taskbar that keys pass through while the engine is away,
+    /// and the input method again once it answers.
+    fn note_engine_health(&self, context_id: u64, unavailable: bool) {
+        let (item, shown) = {
+            let runtime = self.runtime.borrow();
+            (runtime.input_mode_item.clone(), runtime.engine_down_shown)
+        };
+        let Some(item) = item else {
+            return;
+        };
+        if unavailable && !shown {
+            self.runtime.borrow_mut().engine_down_shown = true;
+            item.set_status(InputModeStatus::engine_unavailable());
+        } else if !unavailable
+            && shown
+            && self.run_input_mode_action(context_id, protocol::InputMethodAction::Query)
+        {
+            self.runtime.borrow_mut().engine_down_shown = false;
+        }
     }
 
     fn toggle_input_mode(&self) {
@@ -3503,6 +3550,15 @@ impl Fcitx5TsfService {
         let virtual_key = wparam.0 as u16;
         if (virtual_key == VK_BACK.0 || is_composition_only_key(virtual_key))
             && runtime.composition.is_none()
+        {
+            return false;
+        }
+        // Arrows, Page Up/Down, Home/End and Enter only act on a composition or
+        // on candidates. Anywhere else they stay with the app, without a round
+        // trip to the engine.
+        if is_navigation_key(virtual_key)
+            && runtime.composition.is_none()
+            && !runtime.engine_panel_open
         {
             return false;
         }
@@ -3642,18 +3698,23 @@ impl Fcitx5TsfService {
             Self::physical_key_fields(wparam, lparam);
         let popup_allowed = self.runtime.borrow().popup_allowed;
         let surrounding = self.read_surrounding_snapshot(context);
-        let mut runtime = self.runtime.borrow_mut();
-        let client = runtime.engine_client.as_mut()?;
-        client.process_key(
-            context_id,
-            virtual_key,
-            key_flags,
-            keyboard_layout,
-            scan_code,
-            extended_key,
-            popup_allowed,
-            surrounding,
-        )
+        let (result, unavailable) = {
+            let mut runtime = self.runtime.borrow_mut();
+            let client = runtime.engine_client.as_mut()?;
+            let result = client.process_key(
+                context_id,
+                virtual_key,
+                key_flags,
+                keyboard_layout,
+                scan_code,
+                extended_key,
+                popup_allowed,
+                surrounding,
+            );
+            (result, client.unavailable())
+        };
+        self.note_engine_health(context_id, unavailable);
+        result
     }
 
     /// The engine answer OnTestKeyDown kept for this key. The outer `None`
@@ -3694,6 +3755,8 @@ impl Fcitx5TsfService {
     }
 
     fn apply_engine_result(&self, context: &ITfContext, result: EngineKeyResult) -> Result<bool> {
+        self.runtime.borrow_mut().engine_panel_open = !result.candidates.is_empty()
+            && result.candidate_visibility != CANDIDATE_VISIBILITY_HIDDEN;
         if result.forward_key {
             self.state
                 .borrow_mut()
@@ -4871,6 +4934,33 @@ mod tests {
         assert!(!is_text_or_candidate_key(VK_CONTROL.0));
         assert!(!is_text_or_candidate_key(VK_MENU.0));
         assert!(!is_text_or_candidate_key(VK_ESCAPE.0));
+    }
+
+    #[test]
+    fn navigation_keys_are_text_keys_but_letters_and_space_are_not_navigation() {
+        for key in [
+            VK_RETURN.0,
+            VK_LEFT.0,
+            VK_RIGHT.0,
+            VK_UP.0,
+            VK_DOWN.0,
+            VK_PRIOR.0,
+            VK_NEXT.0,
+            VK_HOME.0,
+            VK_END.0,
+        ] {
+            assert!(is_navigation_key(key));
+            assert!(is_text_or_candidate_key(key));
+        }
+        for key in [
+            b'N' as u16,
+            b'2' as u16,
+            VK_SPACE.0,
+            VK_BACK.0,
+            VK_OEM_COMMA.0,
+        ] {
+            assert!(!is_navigation_key(key));
+        }
     }
 
     #[test]
