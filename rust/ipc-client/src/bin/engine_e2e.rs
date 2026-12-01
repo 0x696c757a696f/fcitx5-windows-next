@@ -1047,7 +1047,8 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.chttrans {
         run_chttrans(&mut client)?;
     }
-    if !flags.safe_mode {
+    // Full width and quick input hang off pinyin; the Rime runs use Rime.
+    if !flags.safe_mode && !flags.first_run_rime {
         run_input_helpers(&mut client)?;
     }
     run_hotkeys(&mut client)?;
