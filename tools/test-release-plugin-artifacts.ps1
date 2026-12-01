@@ -14,13 +14,23 @@ if ($inventory.format_version -ne 1 -or
     (@($inventory.packages.id) -join ',') -cne ($expectedIds -join ',')) {
   throw 'Release plugin inventory does not preserve the reviewed package order.'
 }
+# Source commits follow the pins in bootstrap-fcitx.ps1, which
+# sync-fcitx-pins.ps1 bumps together with this inventory.
+$pinnedCommits = @{}
+$pinText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'bootstrap-fcitx.ps1') -Raw
+foreach ($pin in [regex]::Matches($pinText, "@\{\s*Name\s*=\s*'([^']+)'\s*;\s*Url\s*=\s*'[^']+'\s*;\s*Commit\s*=\s*'([0-9a-f]{40})'")) {
+  $pinnedCommits[$pin.Groups[1].Value] = $pin.Groups[2].Value
+}
 $expectedCommits = @{
-  'fcitx5-rime' = 'f5048611ea60e53955d5f013f608551e85d38f09'
-  'fcitx5-lua' = '9bf8d3dd2c6240d8e3e194d09547acbfa6a81204'
-  'fcitx5-unikey' = 'ed9170c35c1a6275d105e03d7f9bc4f674c1469c'
+  'fcitx5-rime' = $pinnedCommits['fcitx5-rime']
+  'fcitx5-lua' = $pinnedCommits['fcitx5-lua']
+  'fcitx5-unikey' = $pinnedCommits['fcitx5-unikey']
 }
 foreach ($table in $chineseTables) {
-  $expectedCommits["fcitx5-chinese-addons-$table"] = 'e8d930f402e359cfd76a101ee3e46815d1331d83'
+  $expectedCommits["fcitx5-chinese-addons-$table"] = $pinnedCommits['fcitx5-chinese-addons']
+}
+foreach ($id in @($expectedCommits.Keys)) {
+  if (-not $expectedCommits[$id]) { throw "bootstrap-fcitx.ps1 has no source pin for $id." }
 }
 # Pinyin, Shuangpin and Rime ship in the core; Unikey and the Chinese Addons
 # tables are optional plugins that tools/stage-package.ps1 moves out of it.
