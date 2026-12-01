@@ -117,5 +117,12 @@ int main() {
         return 1;
     }
 
+    const auto keypadOne = engine::keyFromRequest(request(VK_NUMPAD1, 0, 0x4f));
+    const auto keypadPlus = engine::keyFromRequest(request(VK_ADD, 0, 0x4e));
+    if (!expect(keypadOne.sym() == FcitxKey_KP_1 && keypadPlus.sym() == FcitxKey_KP_Add,
+                "numpad key did not reach Fcitx as a keypad key")) {
+        return 1;
+    }
+
     return 0;
 }
