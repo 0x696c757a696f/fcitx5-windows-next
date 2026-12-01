@@ -30,12 +30,13 @@ STABLE_CHANNEL_URL = "https://static.rust-lang.org/dist/channel-rust-stable.toml
 CRATE_PREFIX = "rust-crate-"
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 
-# Files that carry the full toolchain version (X.Y.Z).
+# Files that carry the full toolchain version (X.Y.Z). Workflows read the pin
+# from rust-toolchain.toml instead: the job pushes with GITHUB_TOKEN, which may
+# not change workflow files.
 VERSION_PIN_GLOBS = [
     "rust-toolchain.toml",
     "AGENTS.md",
     "tools/*.ps1",
-    ".github/workflows/*.yml",
 ]
 # Files that carry the README badge version (X.Y).
 BADGE_GLOBS = ["README.md", "README.*.md"]
