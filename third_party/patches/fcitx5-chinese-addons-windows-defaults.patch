@@ -1,0 +1,39 @@
+diff --git a/im/pinyin/pinyin.h b/im/pinyin/pinyin.h
+index 3023307..fb02265 100644
+--- a/im/pinyin/pinyin.h
++++ b/im/pinyin/pinyin.h
+@@ -348,7 +348,7 @@ FCITX_CONFIGURATION(
+         this,
+         "QuickPhraseKey",
+         _("Key to trigger quickphrase"),
+-        Key{FcitxKey_semicolon},
++        Key{isWindows() ? FcitxKey_None : FcitxKey_semicolon},
+         {KeyConstrainFlag::AllowModifierLess}};
+     Option<bool> useVAsQuickphrase{this, "VAsQuickphrase",
+                                    _("Use V to trigger quickphrase"), true};
+diff --git a/modules/fullwidth/fullwidth.h b/modules/fullwidth/fullwidth.h
+index c99d0e2..e59803f 100644
+--- a/modules/fullwidth/fullwidth.h
++++ b/modules/fullwidth/fullwidth.h
+@@ -10,13 +10,19 @@
+ #include <fcitx-config/configuration.h>
+ #include <fcitx-config/iniparser.h>
+ #include <fcitx-utils/i18n.h>
++#include <fcitx-utils/key.h>
++#include <fcitx-utils/misc.h>
+ #include <fcitx/action.h>
+ #include <fcitx/addoninstance.h>
+ #include <fcitx/addonmanager.h>
+ #include <fcitx/instance.h>
+ 
+-FCITX_CONFIGURATION(FullWidthConfig, fcitx::Option<fcitx::KeyList> hotkey{
+-                                         this, "Hotkey", _("Toggle key")};)
++FCITX_CONFIGURATION(FullWidthConfig,
++                    fcitx::Option<fcitx::KeyList> hotkey{
++                        this, "Hotkey", _("Toggle key"),
++                        fcitx::isWindows()
++                            ? fcitx::KeyList{fcitx::Key("Shift+space")}
++                            : fcitx::KeyList{}};)
+ 
+ class ToggleAction;
+ 

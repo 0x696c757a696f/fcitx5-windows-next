@@ -1048,6 +1048,10 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.chttrans {
         run_chttrans(&mut client)?;
     }
+    // Full width and quick input hang off pinyin; the Rime runs use Rime.
+    if !flags.safe_mode && !flags.first_run_rime {
+        run_input_helpers(&mut client)?;
+    }
     run_hotkeys(&mut client)?;
     run_context_isolation(&mut client, flags.first_run_rime)?;
     if flags.rime_lua {
@@ -1085,6 +1089,55 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
         return Err("restarted engine did not exit cleanly".to_owned());
     }
     run_dispatch_late(engine_path, flags.safe_mode, &identity)?;
+    Ok(())
+}
+
+/// Full width (Shift+Space) and the pinyin "v" quick input are loaded at startup.
+fn run_input_helpers(client: &mut EngineClient) -> Result<(), String> {
+    let context = 0x4845_4C50_4552_5321_u64;
+    let toggle = client
+        .process_key(context, VK_SPACE, KEY_FLAG_SHIFT, 0)
+        .ok_or("full width toggle transport failed")?;
+    if !toggle.handled {
+        return Err("Shift+Space did not toggle full width".to_owned());
+    }
+    let restore = client
+        .process_key(context, VK_SPACE, KEY_FLAG_SHIFT, 0)
+        .ok_or("full width restore transport failed")?;
+    if !restore.handled {
+        return Err("Shift+Space did not restore half width".to_owned());
+    }
+    for key in [b'V' as u32, b'A' as u32, b'B' as u32, b'C' as u32] {
+        let outcome = client
+            .process_key(context, key, 0, 0)
+            .ok_or("quick input transport failed")?;
+        if !outcome.handled {
+            return Err(format!("quick input did not take key {key:#x}"));
+        }
+    }
+    let committed = client
+        .process_key(context, VK_RETURN, 0, 0)
+        .ok_or("quick input commit transport failed")?;
+    // Pinyin's v mode types text that starts with v ("vim", "vs"), which pinyin
+    // itself never forms.
+    if committed.commit != b"vabc" {
+        return Err(format!(
+            "the v mode did not commit the typed letters: {}",
+            utf8(&committed.commit)
+        ));
+    }
+    // Semicolon stays the Chinese semicolon instead of opening quick phrases.
+    let semicolon = client
+        .process_key(context, VK_OEM_1, 0, 0)
+        .ok_or("semicolon transport failed")?;
+    if semicolon.commit != "；".as_bytes() {
+        return Err(format!(
+            "semicolon did not commit the Chinese semicolon: handled={} preedit={} commit={}",
+            semicolon.handled,
+            utf8(&semicolon.preedit),
+            utf8(&semicolon.commit)
+        ));
+    }
     Ok(())
 }
 

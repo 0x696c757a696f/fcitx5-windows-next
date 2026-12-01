@@ -54,6 +54,7 @@ $patchPins = @(
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-user-data-root.patch' },
   @{ Source = 'libime'; File = 'libime-windows-model-dirs.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-msys2-clang-libcxx.patch' },
+  @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-windows-defaults.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-paths.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
@@ -345,6 +346,8 @@ Apply-PinnedPatch $libime `
   (Join-Path $repoRoot 'third_party/patches/libime-windows-model-dirs.patch')
 Apply-PinnedPatch $chinese `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-chinese-addons-msys2-clang-libcxx.patch')
+Apply-PinnedPatch $chinese `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-chinese-addons-windows-defaults.patch')
 Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-paths.patch')
 Apply-PinnedPatch $lua `
