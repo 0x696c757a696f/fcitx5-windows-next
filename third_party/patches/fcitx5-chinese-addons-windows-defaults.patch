@@ -1,0 +1,13 @@
+diff --git a/im/pinyin/pinyin.h b/im/pinyin/pinyin.h
+index 3023307..fb02265 100644
+--- a/im/pinyin/pinyin.h
++++ b/im/pinyin/pinyin.h
+@@ -348,7 +348,7 @@ FCITX_CONFIGURATION(
+         this,
+         "QuickPhraseKey",
+         _("Key to trigger quickphrase"),
+-        Key{FcitxKey_semicolon},
++        Key{isWindows() ? FcitxKey_None : FcitxKey_semicolon},
+         {KeyConstrainFlag::AllowModifierLess}};
+     Option<bool> useVAsQuickphrase{this, "VAsQuickphrase",
+                                    _("Use V to trigger quickphrase"), true};

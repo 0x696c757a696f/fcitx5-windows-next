@@ -1122,6 +1122,18 @@ fn run_input_helpers(client: &mut EngineClient) -> Result<(), String> {
             utf8(&committed.commit)
         ));
     }
+    // Semicolon stays the Chinese semicolon instead of opening quick phrases.
+    let semicolon = client
+        .process_key(context, VK_OEM_1, 0, 0)
+        .ok_or("semicolon transport failed")?;
+    if semicolon.commit != "；".as_bytes() {
+        return Err(format!(
+            "semicolon did not commit the Chinese semicolon: handled={} preedit={} commit={}",
+            semicolon.handled,
+            utf8(&semicolon.preedit),
+            utf8(&semicolon.commit)
+        ));
+    }
     Ok(())
 }
 
