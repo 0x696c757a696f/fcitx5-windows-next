@@ -12,6 +12,7 @@
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
 #include <fcitx/addonmanager.h>
+#include <fcitx/globalconfig.h>
 #include <fcitx/candidatelist.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputmethodengine.h>
@@ -256,6 +257,27 @@ std::string utf8Path(const std::filesystem::path& path) {
                : std::string{};
 }
 
+// The executable name of a client process, so that "Share Input State: Program"
+// keeps one Chinese/English state per application.
+std::string programForProcess(std::uint32_t processId) {
+    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId)) {
+        std::wstring path(MAX_PATH * 4, L'\0');
+        DWORD size = static_cast<DWORD>(path.size());
+        const BOOL found = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+        CloseHandle(process);
+        if (found && size > 0) {
+            path.resize(size);
+            auto name = utf8Path(std::filesystem::path(path).filename());
+            std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) {
+                return static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+            });
+            if (!name.empty())
+                return name;
+        }
+    }
+    return "pid:" + std::to_string(processId);
+}
+
 constexpr std::uint32_t kActivePackagePrefixes = 0;
 constexpr std::uint32_t kActivePackageLibraryDirs = 1;
 
@@ -438,7 +460,8 @@ class EngineInputContext final : public InputContext {
         bool release{};
     };
 
-    explicit EngineInputContext(InputContextManager& manager) : InputContext(manager, "tsf") {
+    explicit EngineInputContext(InputContextManager& manager, const std::string& program = "tsf")
+        : InputContext(manager, program) {
         setEnablePreedit(true);
         setCapabilityFlags(CapabilityFlags{CapabilityFlag::Preedit, CapabilityFlag::SurroundingText,
                                            CapabilityFlag::ClientSideInputPanel});
@@ -646,6 +669,30 @@ class FcitxRuntime::Impl final {
         group.setDefaultInputMethod(selected);
         manager.setGroup(std::move(group));
         manager.save();
+        switchedForAll = false;
+        switchedPrograms.clear();
+    }
+
+    // Fcitx copies a switch to the other input contexts that share input state
+    // (Settings > Advanced > Share Input State). Those contexts must then keep the
+    // shared input method instead of being reset to the default on their next key.
+    bool switchedForAll{};
+    std::set<std::string> switchedPrograms;
+
+    void recordSharedSwitch(const EngineInputContext& context) {
+        switchedForAll = true;
+        switchedPrograms.insert(context.program());
+    }
+
+    bool sharesSwitch(const EngineInputContext& context) const {
+        switch (instance->globalConfig().shareInputState()) {
+        case PropertyPropagatePolicy::All:
+            return switchedForAll;
+        case PropertyPropagatePolicy::Program:
+            return switchedPrograms.contains(context.program());
+        default:
+            return false;
+        }
     }
 
     void toggleInputMethod(const EngineConfig& config, const ClientContextKey& key,
@@ -663,6 +710,7 @@ class FcitxRuntime::Impl final {
         // switch on the following keystroke.
         const FcitxEngineContextKeyC ledgerKey = toLedgerKey(key);
         (void)fcitx5_engine_core_set_input_method_overridden(ledger.get(), &ledgerKey, 1);
+        recordSharedSwitch(context);
     }
 
     void nextInputMethod(const EngineConfig& config, const ClientContextKey& key,
@@ -680,6 +728,7 @@ class FcitxRuntime::Impl final {
             instance->setCurrentInputMethod(&context, next, true);
             const FcitxEngineContextKeyC ledgerKey = toLedgerKey(key);
             (void)fcitx5_engine_core_set_input_method_overridden(ledger.get(), &ledgerKey, 1);
+            recordSharedSwitch(context);
         }
     }
 
@@ -696,7 +745,8 @@ class FcitxRuntime::Impl final {
                 ++iterator;
             }
         }
-        auto context = std::make_unique<EngineInputContext>(instance->inputContextManager());
+        auto context = std::make_unique<EngineInputContext>(instance->inputContextManager(),
+                                                            programForProcess(key.processId));
         auto* result = context.get();
         contexts.emplace(key, std::move(context));
         return *result;
@@ -1126,7 +1176,8 @@ RuntimeResult FcitxRuntime::processKey(const ClientContextKey& key,
     keyEvent.defaultImNonempty = !defaultIm.empty() ? 1U : 0U;
     keyEvent.currentEqRequest = hasRequestIm && currentIm == requestIm ? 1U : 0U;
     keyEvent.currentEqDefault = currentIm == defaultIm ? 1U : 0U;
-    keyEvent.imOverridden = hasImOverride && inputMethodOverridden != 0 ? 1U : 0U;
+    keyEvent.imOverridden =
+        (hasImOverride && inputMethodOverridden != 0) || impl_->sharesSwitch(context) ? 1U : 0U;
     if (const auto list = context.inputPanel().candidateList(); list && !list->empty()) {
         const auto* bulk = list->toBulk();
         const auto* bulkCursor = list->toBulkCursor();

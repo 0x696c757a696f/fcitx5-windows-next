@@ -52,6 +52,7 @@ $sourcePins = @(
 $patchPins = @(
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-core-portability.patch' },
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-user-data-root.patch' },
+  @{ Source = 'fcitx5'; File = 'fcitx5-windows-share-input-state.patch' },
   @{ Source = 'libime'; File = 'libime-windows-model-dirs.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-msys2-clang-libcxx.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-windows-defaults.patch' },
@@ -342,6 +343,8 @@ Apply-PinnedPatch $fcitx `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-core-portability.patch')
 Apply-PinnedPatch $fcitx `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-user-data-root.patch')
+Apply-PinnedPatch $fcitx `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-share-input-state.patch')
 Apply-PinnedPatch $libime `
   (Join-Path $repoRoot 'third_party/patches/libime-windows-model-dirs.patch')
 Apply-PinnedPatch $chinese `

@@ -1,0 +1,15 @@
+diff --git a/src/lib/fcitx/globalconfig.cpp b/src/lib/fcitx/globalconfig.cpp
+index 8e58743..22b1c99 100644
+--- a/src/lib/fcitx/globalconfig.cpp
++++ b/src/lib/fcitx/globalconfig.cpp
+@@ -199,8 +199,8 @@ FCITX_CONFIGURATION(
+     OptionWithAnnotation<PropertyPropagatePolicy,
+                          PropertyPropagatePolicyI18NAnnotation>
+         shareState{this, "ShareInputState", _("Share Input State"),
+-                   isAndroid() ? PropertyPropagatePolicy::All
+-                               : PropertyPropagatePolicy::No};
++                   isAndroid() || isWindows() ? PropertyPropagatePolicy::All
++                                            : PropertyPropagatePolicy::No};
+     Option<bool> preeditEnabledByDefault{this, "PreeditEnabledByDefault",
+                                          _("Show preedit in application"),
+                                          true};
