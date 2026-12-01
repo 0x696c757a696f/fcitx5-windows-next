@@ -77,7 +77,9 @@ use scale::Scale;
 use shm::{create_buffer, write_pixels, Damage, ShmBuffer, ShmSlots};
 use xkb::Xkb;
 
-pub(super) use data::{get_text as clipboard_get, set_text as clipboard_set};
+pub(super) use data::{
+    active as clipboard_active, get_text as clipboard_get, set_text as clipboard_set,
+};
 
 /// 动画帧之间至少隔多久（ms）。刷新率由 `frame` 回调配速——回调本就按显示器的节拍来，
 /// 再叠一道 `host::FRAME_MS` 会让「回调到了但还差一点点到 16ms」错过一个垂直同步、
@@ -352,6 +354,8 @@ impl Role {
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 struct TopState {
     maximized: bool,
+    /// 合成器已把窗口置为全屏：没有外框、不画圆角、没有缩放边，且不能当作"浮动尺寸"记下。
+    fullscreen: bool,
     activated: bool,
     /// 贴边平铺（任一边，xdg_wm_base v2 起）：同最大化，没有缩放边。
     tiled: bool,
@@ -488,6 +492,7 @@ impl Win {
             visible: !self.hidden,
             maximizable: self.resizable && self.caps.maximize,
             minimizable: self.caps.minimize,
+            fullscreen: self.state.fullscreen,
         }
     }
 }
@@ -577,13 +582,9 @@ impl Wl {
             .filter(|_| self.g.viewporter.is_some())
             .map(|m| m.get_fractional_scale(&surface, &self.qh, key));
         // 尺寸约束按表面坐标（逻辑像素）给；不可缩放即最小 = 最大 = 当前。
-        let (min_size, max_size) = if !cfg.resizable {
-            (Some((cfg.width, cfg.height)), Some((cfg.width, cfg.height)))
-        } else if cfg.min_width > 0 || cfg.min_height > 0 {
-            (Some((cfg.min_width.max(0), cfg.min_height.max(0))), None)
-        } else {
-            (None, None)
-        };
+        // xdg_toplevel.set_max_size 里某轴为 0 即「该轴不限」，与 `size_limits` 同口径。
+        let limits = cfg.size_limits();
+        let (min_size, max_size) = (limits.min, limits.max);
         if cfg.icon.is_some() {
             log::debug!("Wayland 后端尚未接窗口图标（xdg-toplevel-icon），图标被忽略");
         }
@@ -911,6 +912,10 @@ impl Wl {
             WindowOp::Maximize => top.set_maximized(),
             WindowOp::ToggleMaximize if w.state.maximized => top.unset_maximized(),
             WindowOp::ToggleMaximize => top.set_maximized(),
+            WindowOp::ToggleFullscreen if w.state.fullscreen => top.unset_fullscreen(),
+            WindowOp::ToggleFullscreen => top.set_fullscreen(None),
+            // 全屏中只退出全屏（回到进入前的状态，含此前的最大化），与 win32 / macOS 一致。
+            WindowOp::Restore if w.state.fullscreen => top.unset_fullscreen(),
             WindowOp::Restore => top.unset_maximized(),
             WindowOp::Show | WindowOp::Hide => {}
         }
@@ -955,7 +960,7 @@ impl Wl {
             let content = csd::rebar(w.logical.1, old_bar, bar);
             w.logical.1 = content;
             w.h = w.scale.to_physical(content);
-            if !w.state.maximized {
+            if !w.state.maximized && !w.state.fullscreen {
                 w.floating.1 = csd::rebar(w.floating.1, old_bar, bar);
             }
             w.handler.on_window_state(w.window_state());
@@ -982,11 +987,11 @@ impl Wl {
         w.logical = logical;
         w.w = w.scale.to_physical(logical.0);
         w.h = w.scale.to_physical(logical.1);
-        if !st.maximized {
+        if !st.maximized && !st.fullscreen {
             w.floating = logical;
         }
         let old = std::mem::replace(&mut w.state, st);
-        if old.maximized != st.maximized || first {
+        if old.maximized != st.maximized || old.fullscreen != st.fullscreen || first {
             w.handler.on_window_state(w.window_state());
         }
         if old.activated != st.activated {
@@ -1231,10 +1236,14 @@ impl Wl {
                         (cw, ch),
                         w.bg,
                         host::RimWant {
-                            outline: w.frameless && !w.state.maximized,
+                            outline: w.frameless && !w.state.maximized && !w.state.fullscreen,
                             // Wayland 的表面总是被合成，ARGB 缓冲的透明角直接生效；平铺时
                             // 与最大化一样贴着屏幕边或别的窗口，圆角留缝难看。
-                            radius: if w.frameless && !w.state.maximized && !w.state.tiled {
+                            radius: if w.frameless
+                                && !w.state.maximized
+                                && !w.state.fullscreen
+                                && !w.state.tiled
+                            {
                                 host::WINDOW_CORNER * w.scale.factor as f32
                             } else {
                                 0.0
@@ -1402,6 +1411,8 @@ impl Wl {
 
     /// 事件分发后的收尾：窗口操作、标题、光标、对话框、开窗、关窗、跨窗口脏。
     fn after_event(&mut self, key: u32) {
+        // Wayland 后端尚无托盘：取走运行期托盘意图丢弃，以免队列无限增长。
+        let _ = crate::platform::tray::take_tray_ops();
         let Some(i) = self.idx(key) else { return };
         let open: Vec<String> = self
             .windows
@@ -1549,6 +1560,7 @@ fn parse_states(raw: &[u8]) -> TopState {
     for v in u32_list(raw) {
         match xdg_toplevel::State::try_from(v) {
             Ok(xdg_toplevel::State::Maximized) => st.maximized = true,
+            Ok(xdg_toplevel::State::Fullscreen) => st.fullscreen = true,
             Ok(xdg_toplevel::State::Activated) => st.activated = true,
             Ok(
                 xdg_toplevel::State::TiledLeft
@@ -1599,10 +1611,13 @@ mod tests {
             parse_states(&raw(&[4, 1, 3])),
             TopState {
                 maximized: true,
+                fullscreen: false,
                 activated: true,
                 tiled: false
             }
         );
+        // 全屏是 xdg_toplevel.state 的 2。
+        assert!(parse_states(&raw(&[2])).fullscreen);
         assert_eq!(parse_states(&[]), TopState::default());
     }
 

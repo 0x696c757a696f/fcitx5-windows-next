@@ -24,6 +24,7 @@ use crate::style::{Role, Style};
 use crate::text::TextEngine;
 
 use super::row_source::{RowRequest, RowSource};
+use super::table_cols::TableCols;
 use super::virtual_list::{clear_children, VirtualWindow};
 use super::{Element, SortOrder, Truncate, TABLE_CELL_PAD_X, TABLE_CELL_PAD_Y, TABLE_HEADER_PAD_Y};
 
@@ -163,6 +164,36 @@ pub(super) type OnRowActivate = Rc<RefCell<dyn FnMut(&mut EventCtx, usize)>>;
 /// 与双击激活"按钮先吃掉 Down"的行为不同，右键在分发层就只发给接右键的节点。
 pub(super) type OnRowMenu = Rc<dyn Fn(usize) -> Vec<crate::event::MenuItem>>;
 
+/// 服务端多选表的勾选回调：用户点了行复选框或表头全选后触发，参数为**当前页**的整组勾选态
+/// （按显示下标）。应用自己写回 `selected` 信号以外的状态（如跨页的选中集）时用它。
+pub(super) type OnSelect = Rc<RefCell<dyn FnMut(&mut EventCtx, &[bool])>>;
+
+/// 服务端多选表的选择状态：当前页每行一个勾选位（按显示下标），外加用户改动时的回调。
+///
+/// 与客户端多选表（每行一个 `Signal<bool>`）不同：服务端表每次换页整批换行，行信号没有
+/// 稳定身份可言，故以「当前页一个向量」为唯一真值，行复选框是它的投影。
+#[derive(Clone)]
+pub(super) struct PageSel {
+    pub(super) sel: Signal<Vec<bool>>,
+    pub(super) on_select: OnSelect,
+    /// 当前页数据：表头全选按它的行数算，不信勾选向量的长度（应用换页后没及时重填时，
+    /// 向量可能比行多或少）。
+    pub(super) rows: Signal<Vec<Vec<String>>>,
+}
+
+impl PageSel {
+    /// 把第 `i` 行设为 `on`（越界时按当前页行数补齐），写回信号并通知应用。
+    fn set_row(&self, ctx: &mut EventCtx, i: usize, on: bool, rows: usize) {
+        let mut v = self.sel.get();
+        v.resize(rows.max(v.len()), false);
+        if let Some(slot) = v.get_mut(i) {
+            *slot = on;
+        }
+        self.sel.set(v.clone());
+        (self.on_select.borrow_mut())(ctx, &v);
+    }
+}
+
 /// 单元格值比较：两侧都能解析为数值时按数值比，否则按字符串（区分大小写）。
 fn cmp_cells(a: &str, b: &str) -> Ordering {
     match (a.trim().parse::<f64>(), b.trim().parse::<f64>()) {
@@ -207,7 +238,6 @@ pub(super) fn next_sort(current: Option<SortKey>, ci: usize) -> Option<SortKey> 
 fn header_cell(
     ci: usize,
     title: &str,
-    weight: f32,
     sort: SortState,
     on_sort: Option<OnSort>,
     rs: &ResolvedSort,
@@ -246,8 +276,8 @@ fn header_cell(
     } else {
         inner.child(title_el).child(arrow)
     };
+    // 列宽不在这里设：由调用方经 `TableCols::header_cell` 包一层按列权重占宽（并叠拖动手柄）。
     Element::stack()
-        .weight(weight)
         .clickable()
         .on_click(move |ctx| {
             let next = next_sort(sort.get(), ci);
@@ -353,32 +383,7 @@ impl Widget for HoverRow {
                     self.armed = false;
                     true
                 }
-                // 双击的第二次 Down 只"预备"，不立即动作；单击 Down 顺带清预备位（避免陈旧误触）。
-                // 命中的子单元格标签不吃 Down，事件沿祖先链冒泡到本行；落在操作列按钮上时
-                // 按钮已先消费 Down，故整行不会被预备。
-                PointerKind::Down => {
-                    // 平台层的 click_count 到 2 就重新起算（1,2,1,2,…），故 `>= 2`
-                    // 已等价于"恰好一对"——同一轮的第三下报的是 1，不会重复激活。
-                    // 不写成 `== 2` 是要给合成事件留路：`TripleClick` 明文承诺 >= 3
-                    // 原样放行，库内两处契约得一致。
-                    let dbl = p.button == MouseButton::Left
-                        && p.click_count >= 2
-                        && self.activate.is_some()
-                        && ctx.bounds().contains(p.pos);
-                    self.armed = dbl;
-                    dbl // 仅在预备成功时消费该 Down
-                }
-                // 已预备且在本行内释放：此刻才真正激活（进入编辑）。
-                PointerKind::Up if self.armed => {
-                    self.armed = false;
-                    if p.button == MouseButton::Left && ctx.bounds().contains(p.pos) {
-                        if let Some(cb) = self.activate.clone() {
-                            (cb.borrow_mut())(ctx, self.idx);
-                        }
-                    }
-                    true
-                }
-                _ => false,
+                _ => row_activate_event(ctx, p, &mut self.armed, self.activate.as_ref(), self.idx),
             }
         } else {
             false
@@ -391,11 +396,54 @@ impl Widget for HoverRow {
     }
 }
 
+/// 整行双击激活的按下 / 释放处理（[`HoverRow`] 与 [`SelectableRow`] 共用）；返回是否消费。
+///
+/// 双击的第二次 Down 只"预备"，不立即动作；单击 Down 顺带清预备位（避免陈旧误触）。
+/// 命中的子单元格标签不吃 Down，事件沿祖先链冒泡到本行；落在操作列按钮或首列复选框上时
+/// 控件已先消费 Down，故整行不会被预备。
+fn row_activate_event(
+    ctx: &mut EventCtx,
+    p: &crate::event::PointerEvent,
+    armed: &mut bool,
+    activate: Option<&OnRowActivate>,
+    idx: usize,
+) -> bool {
+    match p.kind {
+        PointerKind::Down => {
+            // 平台层的 click_count 到 2 就重新起算（1,2,1,2,…），故 `>= 2`
+            // 已等价于"恰好一对"——同一轮的第三下报的是 1，不会重复激活。
+            // 不写成 `== 2` 是要给合成事件留路：`TripleClick` 明文承诺 >= 3
+            // 原样放行，库内两处契约得一致。
+            let dbl = p.button == MouseButton::Left
+                && p.click_count >= 2
+                && activate.is_some()
+                && ctx.bounds().contains(p.pos);
+            *armed = dbl;
+            dbl // 仅在预备成功时消费该 Down
+        }
+        // 已预备且在本行内释放：此刻才真正激活（进入编辑）。
+        PointerKind::Up if *armed => {
+            *armed = false;
+            if p.button == MouseButton::Left && ctx.bounds().contains(p.pos) {
+                if let Some(cb) = activate.cloned() {
+                    (cb.borrow_mut())(ctx, idx);
+                }
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 /// 操作列单元格：水平内边距 + 内容垂直居中，宽度按权重（内容自身决定高度，行随之等高）。
 /// 与文本列的 `table_cell_pad` 不同——不强制 20px 高，故按钮等较高控件不被压扁。
 fn action_cell(content: Element, weight: f32) -> Element {
+    cell_box(content).weight(weight)
+}
+
+/// 操作格 / 自定义格的盒子（未定列宽）：水平内边距 + 内容垂直居中。
+fn cell_box(content: Element) -> Element {
     Element::row()
-        .weight(weight)
         .cross(Align::Center)
         .padding_xy(TABLE_CELL_PAD_X, TABLE_CELL_PAD_Y)
         .child(content)
@@ -425,21 +473,21 @@ fn data_cell(
     orig: usize,
     ci: usize,
     cell: &str,
-    w: f32,
+    cols: &TableCols,
     render: Option<&CellRender>,
     lines: usize,
 ) -> Element {
-    match render.and_then(|r| r(orig, ci, cell)) {
-        Some(custom) => action_cell(custom, w),
+    let el = match render.and_then(|r| r(orig, ci, cell)) {
+        Some(custom) => cell_box(custom),
         None => Element::table_cell_pad_lines(
             Element::label(cell.to_string())
                 .font_size(crate::theme::current().metrics.font_sm)
                 .max_lines(lines.max(1))
                 .truncate(Truncate::End),
             lines.max(1),
-        )
-        .weight(w),
-    }
+        ),
+    };
+    cols.weigh(el, ci)
 }
 
 /// 构建一行正文：`disp` 为显示位置（决定斑马纹），`orig` 为该行下标（传给操作列/单元格生成器），
@@ -451,7 +499,7 @@ pub(super) fn body_row(
     disp: usize,
     orig: usize,
     cells: &[String],
-    weights: &[f32],
+    cols: &TableCols,
     actions: Option<&ActionCol>,
     render: Option<&CellRender>,
     lines: usize,
@@ -464,8 +512,7 @@ pub(super) fn body_row(
         tr = tr.bg_role(Role::SurfaceAlt);
     }
     for (ci, cell) in cells.iter().enumerate() {
-        let w = weights.get(ci).copied().unwrap_or(1.0);
-        tr = tr.child(data_cell(orig, ci, cell, w, render, lines));
+        tr = tr.child(data_cell(orig, ci, cell, cols, render, lines));
     }
     if let Some(a) = actions {
         tr = tr.child(action_cell((a.build)(orig), a.weight));
@@ -497,7 +544,8 @@ fn with_row_menu(row: Element, idx: usize, menu: Option<&OnRowMenu>) -> Element 
 /// 单元格统一由本 widget 构建（不在构造期预建），故 `.sort_indicator(..)` 在 build 前设置的
 /// 样式覆盖能被首次构建采纳。`on_sort` 在服务端模式下透传给单元格（点击时触发应用重新拉取）。
 pub(super) struct SortableHeader {
-    columns: Vec<(String, f32)>,
+    titles: Vec<String>,
+    cols: TableCols,
     sort: SortState,
     on_sort: Option<OnSort>,
     /// 每实例样式覆盖（由 `Element::sort_indicator` 设置）；未设字段回退主题。
@@ -513,13 +561,15 @@ pub(super) struct SortableHeader {
 
 impl SortableHeader {
     pub(super) fn new(
-        columns: Vec<(String, f32)>,
+        titles: Vec<String>,
+        cols: TableCols,
         sort: SortState,
         on_sort: Option<OnSort>,
     ) -> Self {
         Self {
             last_version: sort.version(),
-            columns,
+            titles,
+            cols,
             sort,
             on_sort,
             style: SortStyle::default(),
@@ -556,13 +606,19 @@ impl Widget for SortableHeader {
         let tree = ctx.tree_mut();
         clear_children(tree, self_id, &mut signals);
         signals.collect(|| {
-            for (ci, (title, w)) in self.columns.iter().enumerate() {
-                let mut el = header_cell(ci, title, *w, self.sort, self.on_sort.clone(), &rs);
-                // 直接 build+add_child 绕过了父级线性容器 build 循环的 weight→主轴维度转换
-                // （见 Element::build），此处手工复现：表头行恒为水平轴，故落到宽度。
-                el.width = Dimension::Weight(*w);
+            let n = self.titles.len();
+            for (ci, title) in self.titles.iter().enumerate() {
+                let cell = header_cell(ci, title, self.sort, self.on_sort.clone(), &rs);
+                // 列宽走运行期权重（`weight_fn` 随节点建出，直接 add_child 也照样生效），
+                // 不必像静态权重那样手工落到 `Dimension::Weight`。
+                let el = self.cols.header_cell(cell, ci);
                 let id = el.build(tree);
                 tree.add_child(self_id, id);
+                // 两列之间插零宽拖动手柄（最右列之后没有：再往右是操作列或表格边缘）。
+                if ci + 1 < n {
+                    let id = self.cols.handle(ci).build(tree);
+                    tree.add_child(self_id, id);
+                }
             }
             // 尾部操作列表头（不可排序），与正文操作单元格同权重对齐。
             if let Some(a) = &self.actions {
@@ -600,7 +656,7 @@ impl Widget for SortableHeader {
 /// 响应式正文：排序状态变化时按列重排并重建数据行（详见模块级说明）。
 pub(super) struct SortableBody {
     rows: Vec<Vec<String>>,
-    weights: Vec<f32>,
+    cols: TableCols,
     sort: SortState,
     /// 尾部操作列（由 `Element::actions` 设置）。
     actions: Option<ActionCol>,
@@ -620,11 +676,11 @@ pub(super) struct SortableBody {
 }
 
 impl SortableBody {
-    pub(super) fn new(rows: Vec<Vec<String>>, weights: Vec<f32>, sort: SortState) -> Self {
+    pub(super) fn new(rows: Vec<Vec<String>>, cols: TableCols, sort: SortState) -> Self {
         Self {
             last_version: sort.version(),
             rows,
-            weights,
+            cols,
             sort,
             actions: None,
             render: None,
@@ -686,7 +742,7 @@ impl Widget for SortableBody {
                     disp,
                     ri,
                     &self.rows[ri],
-                    &self.weights,
+                    &self.cols,
                     self.actions.as_ref(),
                     self.render.as_ref(),
                     self.cell_lines,
@@ -725,7 +781,7 @@ impl Widget for SortableBody {
 /// 前端只按应用给定的顺序渲染。数据信号版本变化（应用换页/换排序后写回）时重建行。
 pub(super) struct PagedBody {
     rows: Signal<Vec<Vec<String>>>,
-    weights: Vec<f32>,
+    cols: TableCols,
     /// 尾部操作列（由 `Element::actions` 设置）。生成器收到当前页内显示下标。
     actions: Option<ActionCol>,
     /// 自定义单元格渲染（由 `Element::cell_render` 设置）。生成器收到当前页内显示下标。
@@ -741,14 +797,20 @@ pub(super) struct PagedBody {
     last_version: u64,
     /// 当前这批行在构建期创建的信号，重建时整批回收（见 `clear_children`）。
     cell_signals: crate::signal::SignalScope,
+    /// 多选（`table_selectable_server`）：当前页勾选向量 + 回调；`None` 为普通服务端表。
+    select: Option<PageSel>,
+    /// 当前这批行的复选框信号（按显示下标），是 `select.sel` 的投影。
+    row_sel: Vec<Signal<bool>>,
+    /// 上次同步行复选框时 `select.sel` 的版本。
+    last_sel_version: u64,
 }
 
 impl PagedBody {
-    pub(super) fn new(rows: Signal<Vec<Vec<String>>>, weights: Vec<f32>) -> Self {
+    pub(super) fn new(rows: Signal<Vec<Vec<String>>>, cols: TableCols) -> Self {
         Self {
             last_version: rows.version(),
             rows,
-            weights,
+            cols,
             actions: None,
             render: None,
             cell_lines: 1,
@@ -756,6 +818,41 @@ impl PagedBody {
             menu: None,
             force: false,
             cell_signals: crate::signal::SignalScope::new(),
+            select: None,
+            row_sel: Vec::new(),
+            last_sel_version: 0,
+        }
+    }
+
+    /// 带首列多选的服务端正文（首次 on_update 构建，不预建行）。
+    pub(super) fn selectable(
+        rows: Signal<Vec<Vec<String>>>,
+        cols: TableCols,
+        select: PageSel,
+    ) -> Self {
+        Self {
+            force: true,
+            select: Some(select),
+            ..Self::new(rows, cols)
+        }
+    }
+
+    /// 应用改了勾选向量（换页后按跨页选中集重填、或清空）而行没变：只同步行复选框，不重建。
+    fn sync_row_sel(&mut self) {
+        let Some(s) = &self.select else {
+            return;
+        };
+        let ver = s.sel.version();
+        if ver == self.last_sel_version {
+            return;
+        }
+        self.last_sel_version = ver;
+        let v = s.sel.get();
+        for (i, rs) in self.row_sel.iter().enumerate() {
+            let want = v.get(i).copied().unwrap_or(false);
+            if rs.get() != want {
+                rs.set(want);
+            }
         }
     }
 
@@ -794,6 +891,7 @@ impl Widget for PagedBody {
     fn on_update(&mut self, ctx: &mut EventCtx) {
         let ver = self.rows.version();
         if !self.force && ver == self.last_version {
+            self.sync_row_sel();
             return;
         }
         self.force = false;
@@ -803,13 +901,49 @@ impl Widget for PagedBody {
         let tree = ctx.tree_mut();
         clear_children(tree, self_id, &mut signals);
         let data = self.rows.get();
+        if let Some(sel) = self.select.clone() {
+            self.last_sel_version = sel.sel.version();
+            let v = sel.sel.get();
+            let n = data.len();
+            let mut row_sel = Vec::with_capacity(n);
+            signals.collect(|| {
+                for (disp, row) in data.iter().enumerate() {
+                    let rs = crate::signal::signal(v.get(disp).copied().unwrap_or(false));
+                    row_sel.push(rs);
+                    let s2 = sel.clone();
+                    let toggle: OnRowToggle = Box::new(move |ctx| {
+                        let on = !rs.get();
+                        rs.set(on);
+                        s2.set_row(ctx, disp, on, n);
+                    });
+                    let el = select_body_row(
+                        disp,
+                        disp,
+                        row,
+                        &self.cols,
+                        rs,
+                        Some(toggle),
+                        self.actions.as_ref(),
+                        self.render.as_ref(),
+                        self.cell_lines,
+                        self.activate.as_ref(),
+                        self.menu.as_ref(),
+                    );
+                    let id = el.build(tree);
+                    tree.add_child(self_id, id);
+                }
+            });
+            self.row_sel = row_sel;
+            self.cell_signals = signals;
+            return;
+        }
         signals.collect(|| {
             for (disp, row) in data.iter().enumerate() {
                 let el = body_row(
                     disp,
                     disp,
                     row,
-                    &self.weights,
+                    &self.cols,
                     self.actions.as_ref(),
                     self.render.as_ref(),
                     self.cell_lines,
@@ -853,42 +987,56 @@ const SEL_BOX: i32 = 18;
 /// 选中行高亮叠层不透明度（accent 低 alpha；叠在斑马纹之上、悬停层之下）。
 const ROW_SELECTED_A: f32 = crate::theme::SELECTED_ALPHA;
 
+/// 行复选框被点时的接管回调（服务端多选表用：翻转之外还要写回整页向量、通知应用）。
+pub(super) type OnRowToggle = Box<dyn FnMut(&mut EventCtx)>;
+
 /// 首列复选框单元格：固定宽，内含绑定该行选择信号的复选框（水平居中 + 垂直居中）。
-fn select_cell(row_sel: Signal<bool>) -> Element {
+/// `on_toggle` 为 `Some` 时接管点击（翻转由回调负责，见 [`Element::on_toggle`]）。
+fn select_cell(row_sel: Signal<bool>, on_toggle: Option<OnRowToggle>) -> Element {
     let pad = (SELECT_COL_W - SEL_BOX) / 2;
+    let mut cb = Element::checkbox("", row_sel).width(SEL_BOX);
+    if let Some(f) = on_toggle {
+        cb = cb.on_toggle(f);
+    }
     Element::row()
         .width(SELECT_COL_W)
         .cross(Align::Center)
         .padding_xy(pad, 0)
-        .child(Element::checkbox("", row_sel).width(SEL_BOX))
+        .child(cb)
 }
 
 /// 构建一行可选正文：[复选框列] + 数据列；行挂 [`SelectableRow`]（悬停 + 选中高亮）。
 /// `row_sel` 为该行（原始行身份）的选择信号：复选框直接绑定，行高亮读取它。
+/// `on_toggle` 见 [`select_cell`]；`activate` 为整行双击激活（服务端多选表支持）。
 pub(super) fn select_body_row(
     disp: usize,
     orig: usize,
     cells: &[String],
-    weights: &[f32],
+    cols: &TableCols,
     row_sel: Signal<bool>,
+    on_toggle: Option<OnRowToggle>,
     actions: Option<&ActionCol>,
     render: Option<&CellRender>,
     lines: usize,
+    activate: Option<&OnRowActivate>,
     menu: Option<&OnRowMenu>,
 ) -> Element {
     let mut tr = Element::row().width_match().cross(Align::Stretch);
     if disp % 2 == 1 {
         tr = tr.bg_role(Role::SurfaceAlt);
     }
-    tr = tr.child(select_cell(row_sel));
+    tr = tr.child(select_cell(row_sel, on_toggle));
     for (ci, cell) in cells.iter().enumerate() {
-        let w = weights.get(ci).copied().unwrap_or(1.0);
-        tr = tr.child(data_cell(orig, ci, cell, w, render, lines));
+        tr = tr.child(data_cell(orig, ci, cell, cols, render, lines));
     }
     if let Some(a) = actions {
         tr = tr.child(action_cell((a.build)(orig), a.weight));
     }
-    tr.set_widget(Box::new(SelectableRow::new(row_sel)));
+    tr.set_widget(Box::new(SelectableRow::new(
+        row_sel,
+        orig,
+        activate.cloned(),
+    )));
     tr = with_row_menu(tr, orig, menu);
     Element::col()
         .width_match()
@@ -903,15 +1051,22 @@ pub(super) struct SelectableRow {
     hover: bool,
     overlay: Cell<Transition<f32>>,
     primed: Cell<bool>,
+    /// 行下标与双击激活回调（语义同 [`HoverRow`]）；客户端多选表不设。
+    idx: usize,
+    activate: Option<OnRowActivate>,
+    armed: bool,
 }
 
 impl SelectableRow {
-    pub(super) fn new(sel: Signal<bool>) -> Self {
+    pub(super) fn new(sel: Signal<bool>, idx: usize, activate: Option<OnRowActivate>) -> Self {
         Self {
             sel,
             hover: false,
             overlay: Cell::new(Transition::new(0.0)),
             primed: Cell::new(false),
+            idx,
+            activate,
+            armed: false,
         }
     }
 }
@@ -979,9 +1134,10 @@ impl Widget for SelectableRow {
                         self.hover = false;
                         ctx.mark_dirty();
                     }
+                    self.armed = false;
                     true
                 }
-                _ => false,
+                _ => row_activate_event(ctx, p, &mut self.armed, self.activate.as_ref(), self.idx),
             }
         } else {
             false
@@ -989,6 +1145,7 @@ impl Widget for SelectableRow {
     }
     fn reset_interaction(&mut self) {
         self.hover = false;
+        self.armed = false;
         self.primed.set(false);
     }
 }
@@ -996,22 +1153,57 @@ impl Widget for SelectableRow {
 /// 全选表头单元格 widget：自绘三态复选框（全选 ✓ / 部分选 − / 未选 空），点击切换全选/清空。
 /// 直接读写各行选择信号（单一数据源），故手动勾选行时表头聚合态实时刷新。
 pub(super) struct SelectAllCheck {
-    sel: Vec<Signal<bool>>,
+    src: SelSrc,
+}
+
+/// 全选框聚合的对象：客户端多选表的每行信号，或服务端多选表的当前页向量。
+enum SelSrc {
+    Rows(Vec<Signal<bool>>),
+    Page(PageSel),
 }
 
 impl SelectAllCheck {
     pub(super) fn new(sel: Vec<Signal<bool>>) -> Self {
-        Self { sel }
+        Self {
+            src: SelSrc::Rows(sel),
+        }
     }
-    /// 是否全选（非空且每行皆选）。
-    fn all(&self) -> bool {
-        !self.sel.is_empty() && self.sel.iter().all(|s| s.get())
+    /// 服务端多选表：聚合当前页向量，点击整页全选 / 清空并通知应用。
+    pub(super) fn page(sel: PageSel) -> Self {
+        Self {
+            src: SelSrc::Page(sel),
+        }
+    }
+    /// (已选行数, 总行数)。服务端表按当前页行数算，勾选向量多出的不计、缺的算未选。
+    fn counts(&self) -> (usize, usize) {
+        match &self.src {
+            SelSrc::Rows(v) => (v.iter().filter(|s| s.get()).count(), v.len()),
+            SelSrc::Page(p) => {
+                let total = p.rows.with(Vec::len);
+                let n = p.sel.with(|v| v.iter().take(total).filter(|&&b| b).count());
+                (n, total)
+            }
+        }
     }
     /// 切换：全选→清空；否则→全选。
     fn toggle_all(&self, ctx: &mut EventCtx) {
-        let target = !self.all();
-        for s in &self.sel {
-            s.set(target);
+        let (n, total) = self.counts();
+        let target = !(total > 0 && n == total);
+        match &self.src {
+            SelSrc::Rows(v) => {
+                for s in v {
+                    s.set(target);
+                }
+            }
+            SelSrc::Page(p) => {
+                // 空页不动：没有行可选，也就没有什么要通知的。
+                if total == 0 {
+                    return;
+                }
+                let v = vec![target; total];
+                p.sel.set(v.clone());
+                (p.on_select.borrow_mut())(ctx, &v);
+            }
         }
         ctx.mark_dirty_all(); // 影响所有行，升整窗
     }
@@ -1029,8 +1221,8 @@ impl Widget for SelectAllCheck {
     ) {
         let th = crate::theme::current();
         let (p, tg) = (&th.palette, &th.toggle);
-        let n = self.sel.iter().filter(|s| s.get()).count();
-        let all = n > 0 && n == self.sel.len();
+        let (n, total) = self.counts();
+        let all = n > 0 && n == total;
         let some = n > 0 && !all;
         let box_x = bounds.x as f32 + ((SELECT_COL_W - SEL_BOX) / 2) as f32;
         let box_y = bounds.y as f32 + ((bounds.h - SEL_BOX) / 2) as f32;
@@ -1103,7 +1295,7 @@ impl Widget for SelectAllCheck {
 /// 选择变化不触发本重建（复选框自更新、行高亮经信号重绘），仅排序变化重排。
 pub(super) struct SelectableBody {
     rows: Vec<Vec<String>>,
-    weights: Vec<f32>,
+    cols: TableCols,
     sel: Vec<Signal<bool>>,
     sort: SortState,
     /// 尾部操作列（由 `Element::actions` 设置）。生成器收到原始行下标（与选择同身份）。
@@ -1124,14 +1316,14 @@ pub(super) struct SelectableBody {
 impl SelectableBody {
     pub(super) fn new(
         rows: Vec<Vec<String>>,
-        weights: Vec<f32>,
+        cols: TableCols,
         sel: Vec<Signal<bool>>,
         sort: SortState,
     ) -> Self {
         Self {
             last_version: sort.version(),
             rows,
-            weights,
+            cols,
             sel,
             sort,
             actions: None,
@@ -1191,11 +1383,13 @@ impl Widget for SelectableBody {
                     disp,
                     ri,
                     &self.rows[ri],
-                    &self.weights,
+                    &self.cols,
                     row_sel,
+                    None,
                     self.actions.as_ref(),
                     self.render.as_ref(),
                     self.cell_lines,
+                    None,
                     self.menu.as_ref(),
                 );
                 let id = el.build(tree);
@@ -1246,12 +1440,12 @@ pub(super) struct RowCfg {
 }
 
 impl RowCfg {
-    fn row(&self, disp: usize, orig: usize, cells: &[String], weights: &[f32]) -> Element {
+    fn row(&self, disp: usize, orig: usize, cells: &[String], cols: &TableCols) -> Element {
         body_row(
             disp,
             orig,
             cells,
-            weights,
+            cols,
             self.actions.as_ref(),
             self.render.as_ref(),
             self.lines.max(1),
@@ -1275,7 +1469,7 @@ impl RowCfg {
 /// 分支的事；通用的窗口逻辑留在 `virtual_list`，与表格无关。
 pub(super) struct VirtualTableBody {
     rows: Signal<Vec<Vec<String>>>,
-    weights: Vec<f32>,
+    cols: TableCols,
     cfg: RowCfg,
     win: VirtualWindow,
     /// 当前这批行在构建期创建的信号，重建时整批回收（见 `clear_children`）。
@@ -1283,10 +1477,10 @@ pub(super) struct VirtualTableBody {
 }
 
 impl VirtualTableBody {
-    pub(super) fn new(rows: Signal<Vec<Vec<String>>>, weights: Vec<f32>, row_h: i32) -> Self {
+    pub(super) fn new(rows: Signal<Vec<Vec<String>>>, cols: TableCols, row_h: i32) -> Self {
         Self {
             rows,
-            weights,
+            cols,
             cfg: RowCfg::default(),
             win: VirtualWindow::new(row_h),
             signals: crate::signal::SignalScope::new(),
@@ -1334,13 +1528,13 @@ impl Widget for VirtualTableBody {
         last = first + visible.len();
 
         let self_id = ctx.id();
-        let (weights, cfg) = (&self.weights, &self.cfg);
+        let (cols, cfg) = (&self.cols, &self.cfg);
         let mut signals = std::mem::take(&mut self.signals);
         self.win
             .rebuild(ctx.tree_mut(), self_id, first, last, n, &mut signals, |i| {
                 // 两个下标都传真实行号：斑马纹因此跟着**数据行**走，而不是跟着它在渲染
                 // 窗口里的位置——否则滚动时深浅条纹会随窗口起点整体跳一格。
-                cfg.row(i, i, &visible[i - first], weights)
+                cfg.row(i, i, &visible[i - first], cols)
             });
         self.signals = signals;
     }
@@ -1361,7 +1555,7 @@ pub(super) type OnNeedRows = Box<dyn FnMut(&mut EventCtx, RowRequest)>;
 /// 张冠李戴，而且看着一切正常。
 pub(super) struct VirtualServerBody {
     src: RowSource,
-    weights: Vec<f32>,
+    cols: TableCols,
     cfg: RowCfg,
     win: VirtualWindow,
     signals: crate::signal::SignalScope,
@@ -1373,7 +1567,7 @@ pub(super) struct VirtualServerBody {
 impl VirtualServerBody {
     pub(super) fn new(
         src: RowSource,
-        weights: Vec<f32>,
+        cols: TableCols,
         row_h: i32,
         on_need: impl FnMut(&mut EventCtx, RowRequest) + 'static,
     ) -> Self {
@@ -1382,7 +1576,7 @@ impl VirtualServerBody {
             // 一次信号（信号一写就请求重绘）。
             last_sort: src.sort_version(),
             src,
-            weights,
+            cols,
             cfg: RowCfg::default(),
             win: VirtualWindow::new(row_h),
             signals: crate::signal::SignalScope::new(),
@@ -1441,7 +1635,7 @@ impl Widget for VirtualServerBody {
         // 数据当帧就能画出来，不必先闪一帧骨架。
         let visible = self.src.visible(first..last);
         let self_id = ctx.id();
-        let (weights, cfg) = (&self.weights, &self.cfg);
+        let (cols, cfg) = (&self.cols, &self.cfg);
         let mut signals = std::mem::take(&mut self.signals);
         self.win.rebuild(
             ctx.tree_mut(),
@@ -1451,8 +1645,8 @@ impl Widget for VirtualServerBody {
             total,
             &mut signals,
             |i| match &visible[i - first] {
-                Some(cells) => cfg.row(i, i, cells, weights),
-                None => skeleton_row(i, weights, cfg.actions_weight()),
+                Some(cells) => cfg.row(i, i, cells, cols),
+                None => skeleton_row(i, cols, cfg.actions_weight()),
             },
         );
         self.signals = signals;
@@ -1466,14 +1660,14 @@ impl Widget for VirtualServerBody {
 ///
 /// **刻意不做流光动画**：那要每帧重绘，而「空闲零 CPU」是本库的立身指标之一——为了一个
 /// 加载态把整个窗口钉在满转，不划算。参差不齐的条宽已经足够说明"这不是数据"。
-fn skeleton_row(row: usize, weights: &[f32], actions_col: Option<f32>) -> Element {
+fn skeleton_row(row: usize, cols: &TableCols, actions_col: Option<f32>) -> Element {
     let mut tr = Element::row().width_match().cross(Align::Stretch);
     // 斑马纹照常按真实行下标交替：骨架与到货的行混在一起时条纹才不会断。
     if row % 2 == 1 {
         tr = tr.bg_role(Role::SurfaceAlt);
     }
-    for (ci, &w) in weights.iter().enumerate() {
-        tr = tr.child(skeleton_cell(row, ci, w));
+    for ci in 0..cols.len() {
+        tr = tr.child(cols.weigh(skeleton_cell(row, ci), ci));
     }
     if let Some(aw) = actions_col {
         // 空的操作格：不画东西，只占住那一列，否则骨架行与数据行的列边界对不齐。
@@ -1485,12 +1679,11 @@ fn skeleton_row(row: usize, weights: &[f32], actions_col: Option<f32>) -> Elemen
         .child(Element::divider())
 }
 
-fn skeleton_cell(row: usize, col: usize, w: f32) -> Element {
+fn skeleton_cell(row: usize, col: usize) -> Element {
     // 条宽在 45%~85% 之间按下标确定性地变化：整齐划一的等宽灰条看着像"数据"，参差不齐
     // 才像"还没来"。用下标而不是随机数，是为了同一行滚出去再滚回来长得一样。
     let frac = 0.45 + ((row * 7 + col * 13) % 41) as f32 / 100.0;
     Element::row()
-        .weight(w)
         .cross(Align::Center)
         .padding_xy(TABLE_CELL_PAD_X, TABLE_CELL_PAD_Y)
         .child(
@@ -1614,7 +1807,8 @@ pub(super) fn set_body_cell_render(el: &mut Element, render: &CellRender) -> boo
 }
 
 /// 若 `el` 挂的是 HoverRow 型响应式正文（Sortable/Paged/Virtual）则设入整行双击激活回调并返回 true。
-/// 可选表格（SelectableBody/SelectableRow）不支持整行激活（首列复选框语义冲突），返回 false。
+/// 服务端多选表（`table_selectable_server`）的正文也是 `PagedBody`，同样支持：首列复选框会先
+/// 消费落在它身上的 Down，双击别处才激活整行。客户端多选表（SelectableBody）不支持，返回 false。
 #[must_use]
 pub(super) fn set_body_activate(el: &mut Element, activate: &OnRowActivate) -> bool {
     let Some(a) = el.widget.as_any_mut() else {
@@ -2008,6 +2202,137 @@ mod tests {
         assert!(sel.iter().all(|s| !s.get()), "再点全选应清空");
     }
 
+    /// 服务端多选表：两行、记录每次 `on_select` 收到的整页向量。
+    #[allow(clippy::type_complexity)]
+    fn server_selectable() -> (
+        Tree,
+        Signal<Vec<Vec<String>>>,
+        Signal<Vec<bool>>,
+        Rc<RefCell<Vec<Vec<bool>>>>,
+    ) {
+        let rows = signal(vec![vec!["a".to_string()], vec!["b".to_string()]]);
+        let sel = signal(vec![false, false]);
+        let seen: Rc<RefCell<Vec<Vec<bool>>>> = Rc::new(RefCell::new(Vec::new()));
+        let seen_c = seen.clone();
+        let tree = layout(
+            Element::table_selectable_server(
+                vec![("名称", 1.0)],
+                rows,
+                sel,
+                signal(None),
+                |_ctx, _sort| {},
+                move |_ctx, page| seen_c.borrow_mut().push(page.to_vec()),
+            )
+            .actions("操作", 1.0, |_| Element::label("x"))
+            .width(400)
+            .height(300),
+        );
+        (tree, rows, sel, seen)
+    }
+
+    #[test]
+    fn server_selectable_row_checkbox_writes_page_vector_and_notifies() {
+        let (mut tree, _rows, sel, seen) = server_selectable();
+        click(&mut tree, Point::new(20, 58));
+        assert_eq!(sel.get(), vec![true, false]);
+        assert_eq!(seen.borrow().as_slice(), &[vec![true, false]]);
+    }
+
+    #[test]
+    fn server_selectable_header_selects_page_then_clears() {
+        let (mut tree, _rows, sel, seen) = server_selectable();
+        click(&mut tree, Point::new(20, 19));
+        assert_eq!(sel.get(), vec![true, true], "点全选选中本页");
+        click(&mut tree, Point::new(20, 19));
+        assert_eq!(sel.get(), vec![false, false], "再点清空本页");
+        assert_eq!(seen.borrow().len(), 2);
+    }
+
+    /// 应用自己改勾选向量（如换页后按跨页选中集重填）：行复选框跟上，且不回调应用。
+    #[test]
+    fn server_selectable_app_set_syncs_rows_without_notifying() {
+        let (mut tree, _rows, sel, seen) = server_selectable();
+        sel.set(vec![true, false]);
+        tree.layout_root(Size::new(400, 300), &mut crate::text::NullTextEngine);
+        assert!(seen.borrow().is_empty(), "应用写入不回调");
+        // 行 0 的复选框已同步成勾上：再点一次是取消。
+        click(&mut tree, Point::new(20, 58));
+        assert_eq!(sel.get(), vec![false, false]);
+    }
+
+    /// 换页（rows 重写）时按新的勾选向量重建行。
+    #[test]
+    fn server_selectable_rebuild_uses_new_page_vector() {
+        let (mut tree, rows, sel, _seen) = server_selectable();
+        rows.set(vec![vec!["c".to_string()], vec!["d".to_string()]]);
+        sel.set(vec![false, true]);
+        tree.layout_root(Size::new(400, 300), &mut crate::text::NullTextEngine);
+        // 半选态下点全选 → 全选。
+        click(&mut tree, Point::new(20, 19));
+        assert_eq!(sel.get(), vec![true, true]);
+    }
+
+    /// 勾选向量比当前页行多（应用换页后没重填）：表头按行数算，点全选写出与行数等长的向量。
+    #[test]
+    fn server_selectable_header_counts_by_page_rows() {
+        let (mut tree, _rows, sel, seen) = server_selectable();
+        sel.set(vec![true, true, true]); // 两行的页，向量却有三位
+        tree.layout_root(Size::new(400, 300), &mut crate::text::NullTextEngine);
+        click(&mut tree, Point::new(20, 19));
+        assert_eq!(
+            sel.get(),
+            vec![false, false],
+            "前两位已全选 → 清空，长度按行数"
+        );
+        assert_eq!(seen.borrow().last().unwrap(), &vec![false, false]);
+    }
+
+    #[test]
+    fn server_selectable_rows_support_double_click_activate() {
+        use std::cell::Cell as StdCell;
+        let seen: Rc<StdCell<Option<usize>>> = Rc::new(StdCell::new(None));
+        let seen_c = seen.clone();
+        let mut tree = layout(
+            Element::table_selectable_server(
+                vec![("名称", 1.0)],
+                signal(vec![vec!["a".to_string()], vec!["b".to_string()]]),
+                signal(vec![false, false]),
+                signal(None),
+                |_ctx, _sort| {},
+                |_ctx, _page| {},
+            )
+            .on_row_activate(move |_ctx, idx| seen_c.set(Some(idx)))
+            .width(400)
+            .height(300),
+        );
+        let root = tree.root.unwrap();
+        let scroll = *tree.get(root).unwrap().children.last().unwrap();
+        let body = tree.get(scroll).unwrap().children[0];
+        let second = tree.get(body).unwrap().children[1];
+        let tr = tree.get(second).unwrap().children[0];
+        // 首格是复选框列，数据格是第二个。
+        let cell = tree.get(tr).unwrap().children[1];
+        let at = abs_center(&tree, cell).unwrap();
+        let (mut hover, mut capture) = (None, None);
+        tree.dispatch_pointer(
+            PointerEvent {
+                kind: PointerKind::Down,
+                pos: at,
+                button: MouseButton::Left,
+                click_count: 2,
+                mods: crate::event::Mods::default(),
+            },
+            &mut hover,
+            &mut capture,
+        );
+        tree.dispatch_pointer(
+            PointerEvent::single(PointerKind::Up, at, MouseButton::Left),
+            &mut hover,
+            &mut capture,
+        );
+        assert_eq!(seen.get(), Some(1));
+    }
+
     #[test]
     fn selection_tracks_original_row_across_sort() {
         // 选择按原始行身份绑定：选中某行后排序重排，该行仍选中（不随显示位置漂移）。
@@ -2258,18 +2583,17 @@ mod tests {
         tree.layout_root(Size::new(400, 300), &mut crate::text::NullTextEngine);
         let root = tree.root.unwrap();
         let header_id = tree.get(root).unwrap().children[0];
-        let cells = tree.get(header_id).unwrap().children.clone();
+        let cells = crate::ui::table_cols::header_cells(&tree, header_id);
         assert_eq!(cells.len(), 3, "重建后表头应仍有 3 个单元格");
-        let widths: Vec<Dimension> = cells.iter().map(|&c| tree.get(c).unwrap().width).collect();
-        assert_eq!(
-            widths,
-            vec![
-                Dimension::Weight(2.0),
-                Dimension::Weight(1.0),
-                Dimension::Weight(1.5)
-            ],
-            "重建后各表头单元格应保持比例宽度"
-        );
+        // 量排布后的实际宽度而不是节点上的 `Dimension`：列宽走运行期权重（`weight_fn`），
+        // 节点维度本身不再携带比例。400 按 2 : 1 : 1.5 分 ≈ 178 / 89 / 133（取整余数落末列）。
+        let widths: Vec<i32> = cells.iter().map(|&c| tree.abs_bounds(c).w).collect();
+        for (w, want) in widths.iter().zip([177.8f32, 88.9, 133.3]) {
+            assert!(
+                (*w as f32 - want).abs() <= 2.0,
+                "重建后各表头单元格应保持比例宽度，实得 {widths:?}"
+            );
+        }
     }
 
     /// 目标节点的**绝对**中心点（bounds 是局部坐标，需累加祖先 origin 才对得上
@@ -2301,7 +2625,7 @@ mod tests {
         let root = tree.root.unwrap();
         let header = tree.get(root).unwrap().children[0];
         assert_eq!(
-            tree.get(header).unwrap().children.len(),
+            crate::ui::table_cols::header_cells(&tree, header).len(),
             3,
             "表头应为 2 数据列 + 1 操作列"
         );

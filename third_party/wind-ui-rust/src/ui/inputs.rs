@@ -441,6 +441,8 @@ pub struct Switch {
     size: SwitchSize,
     /// 见 [`SwitchChangeFn`]。`RefCell` 只为在 `&self` 的 `toggle` 里取用，不改内容。
     on_change: RefCell<Option<SwitchChangeFn>>,
+    /// `Element::on_click` 的旁路通知：翻转并跑完 `on_change` 之后触发。取用方式同上。
+    on_click: RefCell<Option<ClickFn>>,
 }
 
 impl Switch {
@@ -452,6 +454,7 @@ impl Switch {
             primed: Cell::new(false),
             size: SwitchSize::Normal,
             on_change: RefCell::new(None),
+            on_click: RefCell::new(None),
         }
     }
     /// 设置翻转后的副作用钩子（供 Builder 的 `.on_switch_change()` 调用）。
@@ -474,6 +477,11 @@ impl Switch {
         if let Some(f) = cb {
             f(ctx, now);
             *self.on_change.borrow_mut() = Some(f);
+        }
+        let click = self.on_click.borrow_mut().take();
+        if let Some(mut f) = click {
+            f(ctx);
+            *self.on_click.borrow_mut() = Some(f);
         }
         ctx.mark_dirty();
     }
@@ -555,6 +563,9 @@ impl Widget for Switch {
             _ => false,
         }
     }
+    fn take_click(&mut self, f: ClickFn) {
+        *self.on_click.borrow_mut() = Some(f);
+    }
     fn reset_interaction(&mut self) {
         self.primed.set(false); // 下次显示瞬时落定位置，不回放旧的开关滑动动画
     }
@@ -578,6 +589,8 @@ pub struct RadioButton {
     primed: Cell<bool>,
     /// 标签折行溢出 bounds 时的裁剪判定（自带排版缓存）。
     overflow: super::text_fit::WrapClip,
+    /// `Element::on_click` 的旁路通知：选中**之后**触发（见 `take_click`）。
+    on_click: Option<ClickFn>,
 }
 
 impl RadioButton {
@@ -590,15 +603,21 @@ impl RadioButton {
             sel: Cell::new(Transition::new(init)),
             primed: Cell::new(false),
             overflow: Default::default(),
+            on_click: None,
         }
     }
     fn selected(&self) -> bool {
         self.group.get() == self.index
     }
-    fn select(&self, ctx: &mut EventCtx) {
+    fn select(&mut self, ctx: &mut EventCtx) {
         self.group.set(self.index);
         // 共享 group 被同组其他单选按钮读取：选中变化会改其同伴视觉，属非局部 → 整窗失效。
         ctx.mark_dirty_all();
+        // 通知在 `set` 之后：回调里读 group 拿到的已是新值。已选中的再点一下也通知
+        // （与按钮一致，「被点了」不等于「值变了」）。
+        if let Some(f) = self.on_click.as_mut() {
+            f(ctx);
+        }
     }
 }
 
@@ -699,6 +718,9 @@ impl Widget for RadioButton {
             _ => false,
         }
     }
+    fn take_click(&mut self, f: ClickFn) {
+        self.on_click = Some(f);
+    }
     fn reset_interaction(&mut self) {
         self.primed.set(false); // 下次显示瞬时落定选中态，不回放旧的单选动画
     }
@@ -728,6 +750,9 @@ pub(crate) fn value_label_w(text_w: i32) -> i32 {
 pub struct Slider {
     value: Signal<f32>, // 0.0..=1.0
     dragging: bool,
+    /// 「正在被鼠标拖动」的对外镜像（`Element::dragging_signal`）：按下置 true，抬起 / 被复位
+    /// 置 false。只反映指针拖动——键盘调值是瞬发动作，没有「正在」可言。
+    drag_signal: Option<Signal<bool>>,
     /// 是否在旋钮右侧显示当前值百分比（如 "65%"）。
     pub show_value: bool,
     /// 值标签宽度：`measure` 按当前字号实测 "100%" 后写入，`paint` 与指针换算读它——
@@ -743,6 +768,7 @@ impl Slider {
         Self {
             value,
             dragging: false,
+            drag_signal: None,
             show_value: false,
             label_w: Cell::new(VALUE_LABEL_W),
             value_fit: Default::default(),
@@ -751,6 +777,24 @@ impl Slider {
 
     pub fn set_show_value(&mut self, on: bool) {
         self.show_value = on;
+    }
+
+    /// 接上拖动态镜像信号（见 `drag_signal`）。**不在这里写信号**：构造期写会冲掉别处已置的
+    /// 值（几个滑块共用一个「任一在拖」信号时，拖动途中重建一个滑块就把 true 冲成 false）；
+    /// 信号的初值由调用方负责，通常就是 `signal(false)`。
+    pub fn set_drag_signal(&mut self, s: Signal<bool>) {
+        self.drag_signal = Some(s);
+    }
+
+    /// 改拖动态并同步镜像。值没变不写信号——写信号会触发依赖它的界面重绘；信号已失效
+    /// （所属作用域先于控件被回收）也不写，写失效句柄在 debug 下会断言。
+    fn set_dragging(&mut self, on: bool) {
+        self.dragging = on;
+        if let Some(s) = self.drag_signal {
+            if s.is_alive() && s.get() != on {
+                s.set(on);
+            }
+        }
     }
 
     /// 轨道占用的宽度：`show_value` 时右侧让给值标签。绘制与指针换算共用这一处，
@@ -764,13 +808,43 @@ impl Slider {
         }
     }
 
+    /// 写值 + 按读者位置选择失效强度。
+    ///
+    /// 值的读者有两类：本节点内的（旋钮、`show_value` 的内部值标签）——局部脏区覆盖；
+    /// 节点外的（`dragging_signal` 用法里兄弟标签读同一信号显示百分比）——`mark_dirty`
+    /// 只重画滑块自己，标签停在旧值。真机（verify_batch §5）暴露的症状是「拖动时右侧
+    /// 百分比不更新，松手或晃一下鼠标才跳变」：Down/Up 走整窗掩盖了 Move 路径的缺口，
+    /// 拖动中每帧 Move 都只局部失效滑块自身。按共享状态有非局部读者的惯例升整窗（同
+    /// [`EventCtx::mark_dirty_all`] 文档、`RadioButton::select`）。
+    ///
+    /// 失效强度拿 `show_value` 当「读者是否全在节点内」的**代理**：`show_value=true`
+    /// 视为读者全在节点内（保留局部，拖动高频，能局部则局部）。已知限制——若
+    /// `show_value=true` 同时又把同一信号接给节点外的控件（罕见组合：show_value 自带
+    /// 百分比显示，再挂外部标签是冗余），外部读者不在局部脏区里，拖动中不实时刷新，
+    /// 要等下一次整窗重绘。治本等信号读者追踪（Signal Phase 2）。
+    ///
+    /// 值没变就不写信号也不失效：指针在已饱和区域里继续移动时不空转（写信号会连带
+    /// 跨窗口脏广播，高频拖动下是纯浪费）。
     fn set_from_pos(&self, ctx: &mut EventCtx, x: i32) {
         let b = ctx.bounds();
         let r = KNOB_R;
         let usable = (self.track_w(b.w) - 2 * r).max(1);
         let v = ((x - b.x - r) as f32 / usable as f32).clamp(0.0, 1.0);
-        self.value.set(v);
-        ctx.mark_dirty();
+        self.apply_value(ctx, v);
+    }
+
+    /// 拖动与键盘步进共用的写值落点：写信号 + 按读者位置选失效强度（理由与不变式见
+    /// `set_from_pos` 文档；键盘步进的外部标签读者与拖动完全同款，verify_batch §5
+    /// 同样中招）。
+    fn apply_value(&self, ctx: &mut EventCtx, v: f32) {
+        if (v - self.value.get()).abs() > f32::EPSILON {
+            self.value.set(v);
+            if self.show_value {
+                ctx.mark_dirty();
+            } else {
+                ctx.mark_dirty_all();
+            }
+        }
     }
 }
 
@@ -861,7 +935,7 @@ impl Widget for Slider {
                 PointerKind::Down => {
                     ctx.request_focus();
                     ctx.capture();
-                    self.dragging = true;
+                    self.set_dragging(true);
                     self.set_from_pos(ctx, p.pos.x);
                     true
                 }
@@ -871,24 +945,30 @@ impl Widget for Slider {
                     true
                 }
                 PointerKind::Up => {
-                    self.dragging = false;
+                    // 只有自己在拖时才收尾：在别处按下、拖进来松开的 Up 不归本滑块管，
+                    // 否则会清掉共用信号里别的滑块置的 true。
+                    if self.dragging {
+                        self.set_dragging(false);
+                    }
                     ctx.release_capture();
                     true
                 }
                 _ => false,
             },
+            // 带修饰键的方向键（Shift+←、Ctrl+→…）是应用快捷键，不是调值：放行给
+            // `on_shortcut`。裸方向键才归滑块，否则「上一集 / 下一集」之类的组合键
+            // 一旦焦点落在滑条上就被它吞掉。
+            Event::Key(k) if k.pressed && (k.shift || k.ctrl || k.alt || k.meta) => false,
             Event::Key(k) if k.pressed => {
                 let step = 0.05;
                 let v = self.value.get();
                 match k.key {
                     Key::Left => {
-                        self.value.set((v - step).max(0.0));
-                        ctx.mark_dirty();
+                        self.apply_value(ctx, (v - step).max(0.0));
                         true
                     }
                     Key::Right => {
-                        self.value.set((v + step).min(1.0));
-                        ctx.mark_dirty();
+                        self.apply_value(ctx, (v + step).min(1.0));
                         true
                     }
                     _ => false,
@@ -896,6 +976,14 @@ impl Widget for Slider {
             }
             _ => false,
         }
+    }
+    fn reset_interaction(&mut self) {
+        // 被隐藏 / 禁用时拖动随之作废：没有 Up 会再来，不复位就一直卡在「拖动中」。
+        self.set_dragging(false);
+    }
+    fn on_removed(&mut self) {
+        // 拖动中节点被回收（整页切走、所在行被删）：同理没有 Up 会再来。
+        self.set_dragging(false);
     }
     fn focusable(&self) -> bool {
         true
@@ -910,12 +998,23 @@ impl Widget for Slider {
 
 /// 输入框内边距。与下拉框的 `PAD_X` 同为 12，同一列里文字左缘对齐。
 pub(crate) const TEXT_PAD: i32 = 12;
+
+/// 宿主控件在右侧让出的额外宽度（`trail_extra`，如单位后缀）是否放得进这个框。
+///
+/// 超过框宽的一半就**整个放弃**：框很窄而单位很长时，硬让会把文字区压成 0 宽、数字完全
+/// 看不见，比没有单位糟得多。让位方（`TextInput::paint`）与绘制方（数值框画单位）必须
+/// 用同一个判据——一边让了位、另一边没画，或反过来，都会留下一块空白或叠在一起的字。
+pub(crate) fn extra_fits(extra: i32, box_w: i32) -> bool {
+    extra * 2 <= box_w
+}
 /// 单行文本绘制用的"足够宽"矩形宽度，依赖 clip_rect 裁剪保证不溢出。
 const NO_WRAP_W: i32 = 100_000;
 /// 选区跨行时行尾延伸宽度（标示换行/折行被选中）。
 const SEL_EOL_EXTRA: i32 = 6;
 /// 密码掩码字符（U+2022 BULLET）。
 const PASSWORD_MASK: char = '\u{2022}';
+/// 眼睛按钮命中区宽度（逻辑 px，自框右沿起算）。
+const EYE_ZONE: i32 = 28;
 
 /// 插入符的竖直范围 `(y, h)`（逻辑坐标），`ly`/`line_h` 为所在视觉行的行盒，`text` 为该行文本。
 ///
@@ -967,6 +1066,9 @@ pub struct TextConfig {
     pub multiline: bool,
     /// 密码模式：显示为掩码圆点、禁止复制/剪切、强制单行。
     pub password: bool,
+    /// 密码框尾部的眼睛按钮：点击在掩码与明文显示间切换（仅 `password` 时生效，
+    /// 见 `Element::reveal_toggle`）。只改显示，复制 / 剪切仍被禁止。
+    pub reveal_toggle: bool,
     /// 多行软换行（仅 multiline 生效）；false 时仅显式 \n 换行。
     pub wrap: bool,
     /// 前置图标字形（如放大镜 🔍）：在左侧留出图标区并绘制，文字/光标/命中相应右移。
@@ -990,6 +1092,16 @@ pub struct TextConfig {
     /// 仍能点选、拖选、Ctrl+A / Ctrl+C 与右键「复制」，正文用常规色，底色换成
     /// [`InputTheme::bg_readonly`](crate::theme::InputTheme::bg_readonly) 以示不可编辑。
     pub read_only: bool,
+    /// 多行框 Enter 提交（见 [`crate::ui::Element::submit_on_enter`]）：Enter 触发
+    /// `on_submit`、Shift+Enter 换行。只对多行有意义。
+    pub submit_on_enter: bool,
+    /// 文字区左右内距（逻辑 px，负值按 0）。默认 12。
+    ///
+    /// 有 `leading` 图标时图标也从这条内距起算；`trail` 在其之外另加。
+    pub pad_x: i32,
+    /// 多行框上下内距（逻辑 px，负值按 0）。默认 12。**单行忽略**：单行文字在框内垂直居中，
+    /// 没有「内距」可言。
+    pub pad_y: i32,
 }
 
 impl Default for TextConfig {
@@ -998,12 +1110,16 @@ impl Default for TextConfig {
         Self {
             multiline: false,
             password: false,
+            reveal_toggle: false,
             wrap: true,
             leading: None,
             trail: 0,
             frameless: false,
             align: Align::Start,
             read_only: false,
+            submit_on_enter: false,
+            pad_x: TEXT_PAD,
+            pad_y: TEXT_PAD,
         }
     }
 }
@@ -1057,6 +1173,16 @@ pub struct TextInput {
     /// true 时 paint 将视口滚到光标位置（键盘移动/鼠标点击后设置）；
     /// 滚轮滚动不设置，避免 paint 每帧重置 scroll_y。
     follow_cursor: Cell<bool>,
+    /// 眼睛按钮当前为明文显示。隐藏 / 复用（`reset_interaction`）时复位为掩码。
+    revealed: bool,
+    /// 指针停在眼睛区（光标换成箭头）。
+    over_eye: Cell<bool>,
+    /// 本次按下落在眼睛区；松手时只认它，免得在文字区按下的拖选被误当成点按钮。
+    eye_down: bool,
+    /// 宿主控件在文字区**右侧**额外占用的宽度（逻辑 px），在 `config.trail` 之外另加。
+    /// 与 `trail` 的区别是它由 `measure` 实测得出（如数值框的单位后缀，宽度取决于字体），
+    /// 而 `measure` 只有 `&self`，所以用 `Cell`；`trail` 是配置期写死的整数。
+    trail_extra: Cell<i32>,
     /// 鼠标当前悬停在滚动条命中区内（影响光标形状）。
     hover_in_scrollbar: Cell<bool>,
     /// 最近一帧 paint 用的字号快照：供无 style 的命中路径换算前置图标左偏移。
@@ -1080,6 +1206,8 @@ pub struct TextInput {
     preedit: RefCell<Preedit>,
     /// 单行模式下 Enter 的出口（见 [`crate::ui::Element::on_submit`]）。
     on_submit: Option<SubmitFn>,
+    /// 粘贴时剪贴板只有图片（没有文本）的出口。
+    on_paste_image: Option<PasteImageFn>,
     /// "改完即提交"的出口：Enter 或用户失焦时、且自上次提交后被编辑过才触发
     /// （见 [`crate::ui::Element::on_commit`]）。
     on_commit: Option<SubmitFn>,
@@ -1140,6 +1268,8 @@ impl TextMark {
 
 /// 单行 Enter 回调。与 `on_click` 同形（`ctx` 在首位）。
 type SubmitFn = Box<dyn FnMut(&mut EventCtx)>;
+/// 粘贴图片回调（见 [`crate::ui::Element::on_paste_image`]）。
+type PasteImageFn = Box<dyn FnMut(&mut EventCtx, crate::render::DecodedImage)>;
 /// 导航键回调：收本控件未消费的导航键，返回是否消费。
 ///
 /// 收整个 `KeyEvent` 而不只是 `Key`：Tab 必须能区分 Shift——应用把 Tab 用作「接受补全」
@@ -1149,6 +1279,15 @@ type NavKeyFn = Box<dyn FnMut(&mut EventCtx, KeyEvent) -> bool>;
 type FilterFn = Box<dyn Fn(&str) -> bool>;
 
 impl TextInput {
+    /// 生效的左右内距：`pad_x` 是公开字段（`config_mut` 可直接写），负值在此统一按 0，
+    /// 不依赖调用方先钳过。
+    fn pad_x(&self) -> i32 {
+        self.config.pad_x.max(0)
+    }
+    /// 生效的多行上下内距，同 [`pad_x`](Self::pad_x)。
+    fn pad_y(&self) -> i32 {
+        self.config.pad_y.max(0)
+    }
     pub fn new(text: Signal<String>, placeholder: impl Into<crate::ui::TextContent>) -> Self {
         let placeholder = placeholder.into();
         let cursor = text.with(|t| t.chars().count());
@@ -1169,12 +1308,17 @@ impl TextInput {
             triple: crate::event::TripleClick::default(),
             scrollbar: VScrollbar::new(),
             follow_cursor: Cell::new(true),
+            trail_extra: Cell::new(0),
+            revealed: false,
+            over_eye: Cell::new(false),
+            eye_down: false,
             hover_in_scrollbar: Cell::new(false),
             font_size_hint: Cell::new(14.0),
             align_off: Cell::new(0),
             composing: Cell::new(false),
             preedit: RefCell::new(Preedit::default()),
             on_submit: None,
+            on_paste_image: None,
             on_commit: None,
             edited: false,
             commit_base: String::new(),
@@ -1250,6 +1394,13 @@ impl TextInput {
         self.fire_commit(ctx);
     }
 
+    /// 设置粘贴图片回调（供 Builder；下游用 [`crate::ui::Element::on_paste_image`]）。
+    pub fn set_on_paste_image(
+        &mut self,
+        f: impl FnMut(&mut EventCtx, crate::render::DecodedImage) + 'static,
+    ) {
+        self.on_paste_image = Some(Box::new(f));
+    }
     /// 设置单行 Enter 回调（供 Builder；下游用 [`crate::ui::Element::on_submit`]）。
     pub fn set_on_submit(&mut self, f: impl FnMut(&mut EventCtx) + 'static) {
         self.on_submit = Some(Box::new(f));
@@ -1263,6 +1414,22 @@ impl TextInput {
     /// 设置导航键回调（供 Builder；下游用 [`crate::ui::Element::on_nav_key`]）。
     pub fn set_on_nav_key(&mut self, f: impl FnMut(&mut EventCtx, KeyEvent) -> bool + 'static) {
         self.on_nav_key = Some(Box::new(f));
+    }
+
+    /// 只读访问配置（`config_mut` 的只读对应，给持有 `&self` 的宿主控件用）。
+    pub(crate) fn config_ref(&self) -> &TextConfig {
+        &self.config
+    }
+
+    /// 当前的额外右侧占用宽度（见 `trail_extra`）。
+    #[cfg(test)]
+    pub(crate) fn trail_extra_px(&self) -> i32 {
+        self.trail_extra.get()
+    }
+
+    /// 设置文字区右侧的额外占用宽度（见 `trail_extra`）。
+    pub(crate) fn set_trail_extra(&self, px: i32) {
+        self.trail_extra.set(px.max(0));
     }
 
     /// 设置输入准入过滤（见 [`Self::filter`]）。入参是改动后的完整正文。
@@ -1369,6 +1536,76 @@ impl TextInput {
         self.config.multiline && !self.config.password
     }
 
+    /// 眼睛按钮是否生效：只在密码框上。
+    fn eye_enabled(&self, box_w: i32) -> bool {
+        self.config.password && self.config.reveal_toggle && box_w >= EYE_ZONE * 2
+    }
+
+    /// 眼睛按钮让出的右侧留白：文字右沿停在按钮左侧 4px，随 `pad_x` 反向取值。
+    fn eye_reserve(&self, box_w: i32) -> i32 {
+        if self.eye_enabled(box_w) {
+            (EYE_ZONE + 4 - self.pad_x()).max(0)
+        } else {
+            0
+        }
+    }
+
+    fn in_eye(&self, bounds: Rect, p: crate::geometry::Point) -> bool {
+        self.eye_enabled(bounds.w) && bounds.contains(p) && p.x >= bounds.right() - EYE_ZONE
+    }
+
+    /// 当前是否明文显示（眼睛按钮状态）。
+    #[cfg(test)]
+    pub(crate) fn is_revealed(&self) -> bool {
+        self.revealed
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_dragging(&self) -> bool {
+        self.dragging
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_revealed(&mut self, on: bool) {
+        self.revealed = on;
+    }
+
+    /// 画眼睛：杏仁形轮廓 + 瞳孔；明文显示时加一道斜线（再点即遮住）。
+    fn paint_eye(&self, bounds: Rect, enabled: bool, canvas: &mut dyn Canvas) {
+        let th = crate::theme::current();
+        let color = if !enabled {
+            th.palette.text_disabled
+        } else if self.over_eye.get() {
+            th.palette.text
+        } else {
+            th.palette.placeholder
+        };
+        let paint = Paint::fill(color);
+        let cx = bounds.right() as f32 - EYE_ZONE as f32 / 2.0;
+        let cy = bounds.y as f32 + bounds.h as f32 / 2.0;
+        let (hw, hh) = (8.0f32, 4.5f32);
+        // 上下各一条二次曲线，端点在眼角；采样成折线闭合。
+        let n = 10;
+        let mut pts = Vec::with_capacity(2 * n + 1);
+        for side in [-1.0f32, 1.0] {
+            for i in 0..=n {
+                let t = i as f32 / n as f32;
+                let (t, sx) = if side < 0.0 { (t, -hw) } else { (1.0 - t, -hw) };
+                // 二次贝塞尔：P0=(-hw,0) P1=(0,±2*hh) P2=(hw,0)
+                let u = 1.0 - t;
+                let x = u * u * sx + t * t * hw;
+                let y = 2.0 * u * t * (side * 2.0 * hh);
+                pts.push((cx + x, cy + y));
+            }
+        }
+        pts.push(pts[0]);
+        canvas.draw_polyline(&pts, 1.4, &paint);
+        canvas.fill_circle(cx, cy, 2.3, &paint);
+        if self.revealed {
+            canvas.draw_line(cx - 7.0, cy + 7.0, cx + 7.0, cy - 7.0, 1.4, &paint);
+        }
+    }
+
     /// 前置图标占用的左侧内宽（图标区 ≈ 字号 + 间距）；无图标为 0。
     /// paint 的 `inner` 与命中的 `local_x` 都按此右移，保证文字/光标/点击一致。
     fn lead_inset(&self, fsize: f32) -> i32 {
@@ -1392,7 +1629,7 @@ impl TextInput {
     /// 那 5 处换算点都在 paint 里。
     fn display_string(&self) -> String {
         let base = self.text.with(|t| {
-            if self.config.password {
+            if self.config.password && !self.revealed {
                 t.chars().map(|_| PASSWORD_MASK).collect()
             } else {
                 t.clone()
@@ -1742,11 +1979,11 @@ impl TextInput {
         // 减掉 paint 那一帧实际用的对齐偏移：不减的话居中/右对齐时点击落点整体偏移，
         // 点第一个字符会选到中间去。
         let local_x =
-            screen_x - (b.x + TEXT_PAD + lead) + self.scroll_x.get() - self.align_off.get();
+            screen_x - (b.x + self.pad_x() + lead) + self.scroll_x.get() - self.align_off.get();
         // 垂直按多行内边距换算行号。单行只有一行、下方 clamp 恒为 0，故单行垂直
         // 居中（vpad=0）与此处用 TEXT_PAD 的不一致不影响命中；若将来单行支持多视觉
         // 行，需与 paint 的 first_line_y 同步。
-        let local_y = screen_y - (b.y + TEXT_PAD) + self.scroll_y.get();
+        let local_y = screen_y - (b.y + self.pad_y()) + self.scroll_y.get();
         let li = if lay.line_h > 0 {
             (local_y / lay.line_h).clamp(0, lay.lines.len() as i32 - 1) as usize
         } else {
@@ -1905,8 +2142,96 @@ fn char_to_byte(s: &str, char_idx: usize) -> usize {
 }
 
 /// 把一个段落 [p,q)（不含换行符）按内框宽度切成视觉行，返回每行的
+/// 不能出现在行首的字符（收尾标点、省略号等，含常见 ASCII 对应物）。
+fn is_no_line_start(c: char) -> bool {
+    matches!(
+        c,
+        '，' | '。'
+            | '、'
+            | '；'
+            | '：'
+            | '？'
+            | '！'
+            | '）'
+            | '】'
+            | '》'
+            | '」'
+            | '』'
+            | '〉'
+            | '〕'
+            | '”'
+            | '’'
+            | '…'
+            | '‥'
+            | '·'
+            | '％'
+            | '〜'
+            | ','
+            | '.'
+            | ';'
+            | ':'
+            | '?'
+            | '!'
+            | ')'
+            | ']'
+            | '}'
+            | '>'
+            | '%'
+    )
+}
+
+/// 不能出现在行尾的字符（起头标点）。
+fn is_no_line_end(c: char) -> bool {
+    matches!(
+        c,
+        '（' | '【' | '《' | '「' | '『' | '〈' | '〔' | '“' | '‘' | '(' | '[' | '{' | '<'
+    )
+}
+
+/// 「词」内字符：ASCII 字母数字，以及把编号、版本号、网址、数值粘成一个整体的连接符。
+/// 这些串在没有空格的中文里本无断点，从中间劈开（`v1.2` / `3.14` / `a/b`）就读不了。
+fn is_ascii_word(c: char) -> bool {
+    c.is_ascii_alphanumeric()
+        || matches!(
+            c,
+            '.' | '_' | '-' | '\'' | '/' | ':' | '%' | '@' | '#' | '+' | '=' | '&' | '~' | '?'
+        )
+}
+
+/// 在默认落点 `brk`（下一行从 `chars[brk]` 起）上套中文排版的断行规则，只**回退**不前进：
+/// - 收尾标点不落行首：下一行首字符是收尾标点 ⇒ 把前一个字一起带下去；
+/// - 起头标点不落行尾；
+/// - 连续 ASCII 字母数字串（含 `.`/`-`/`/` 等连接符）不从中间劈开，整串退到下一行。
+///
+/// 回退会让本行空掉（串或标点堆比一行还宽）时放弃调整，返回原落点——宁可违规硬拆，
+/// 也不能造空行、死循环或丢字。返回值恒落在 `(ls, brk]` 内，故行首单调推进。
+fn kinsoku_break(chars: &[char], ls: usize, brk: usize) -> usize {
+    // 默认落点已经在空格之后：那是更强的天然断点，不动。
+    if brk > ls && chars[brk - 1] == ' ' {
+        return brk;
+    }
+    let mut b = brk;
+    while b > ls {
+        let (prev, next) = (chars[b - 1], chars[b]);
+        if is_no_line_start(next) && !is_ascii_word(prev) || is_no_line_end(prev) {
+            b -= 1;
+        } else if is_ascii_word(prev) && is_ascii_word(next) {
+            // 退到串首：串首之前那个字符不再属于词。
+            while b > ls && is_ascii_word(chars[b - 1]) {
+                b -= 1;
+            }
+        } else if is_no_line_start(next) {
+            b -= 1;
+        } else {
+            return b;
+        }
+    }
+    brk
+}
+
 /// `(start, end, hard)` 字符区间。`prefix[k-p]` 是 chars[p..k] 的累计宽度。
-/// `wrap=false` 时整段一行。优先在空格后断行（词换行），否则按字符断（含超宽单字符兜底）。
+/// `wrap=false` 时整段一行。优先在空格后断行（词换行），否则按字符断（含超宽单字符兜底），
+/// 并套 [`kinsoku_break`] 的中文禁则（标点不落错位置、ASCII 串不拆）。
 /// 末行 `hard=true`（段落以真实换行/文末结束）；软换行行 `hard=false`。
 fn wrap_paragraph(
     chars: &[char],
@@ -1941,6 +2266,7 @@ fn wrap_paragraph(
             if let Some(sp) = (ls..e).rev().find(|&k| chars[k] == ' ') {
                 brk = sp + 1;
             }
+            brk = kinsoku_break(chars, ls, brk);
         }
         let hard = brk == q;
         out.push((ls, brk, hard));
@@ -2104,7 +2430,7 @@ impl Widget for TextInput {
             .max(style.font_size() as i32);
         // 多行默认约 5 行高（用户可 .height() 覆盖）；单行沿用紧凑高度。
         let h = if self.is_multiline() {
-            lh * 5 + 2 * TEXT_PAD
+            lh * 5 + 2 * self.pad_y()
         } else {
             crate::theme::current()
                 .metrics
@@ -2172,12 +2498,22 @@ impl Widget for TextInput {
         let multiline = self.is_multiline();
         // 单行：仅水平内边距，垂直占满并居中（避免矮控件被垂直裁掉文字）；
         // 多行：四周都留内边距，使多行文本不贴边。
-        let vpad = if multiline { TEXT_PAD } else { 0 };
+        let vpad = if multiline { self.pad_y() } else { 0 };
         let lead = self.lead_inset(style.font_size());
         let inner = Rect::new(
-            bounds.x + TEXT_PAD + lead,
+            bounds.x + self.pad_x() + lead,
             bounds.y + vpad,
-            bounds.w - 2 * TEXT_PAD - lead - self.config.trail.max(0),
+            (bounds.w
+                - 2 * self.pad_x()
+                - lead
+                - self.config.trail.max(0)
+                - self.eye_reserve(bounds.w)
+                - if extra_fits(self.trail_extra.get(), bounds.w) {
+                    self.trail_extra.get()
+                } else {
+                    0
+                })
+            .max(0),
             bounds.h - 2 * vpad,
         );
         // 文字属性打包传递：字重与行高随 `Style` 自动带上，不必在每个调用点重列。
@@ -2187,7 +2523,7 @@ impl Widget for TextInput {
         // 前置图标（搜索框等）：绘于左侧留白区，垂直居中，弱化色。
         if let Some(g) = self.config.leading {
             let mut buf = [0u8; 4];
-            let icon_rect = Rect::new(bounds.x + TEXT_PAD, bounds.y, lead, bounds.h);
+            let icon_rect = Rect::new(bounds.x + self.pad_x(), bounds.y, lead, bounds.h);
             canvas.draw_text(
                 g.encode_utf8(&mut buf),
                 icon_rect,
@@ -2195,6 +2531,9 @@ impl Widget for TextInput {
                 Align::Center,
                 ts,
             );
+        }
+        if self.eye_enabled(bounds.w) {
+            self.paint_eye(bounds, enabled, canvas);
         }
         let wrap = self.config.wrap && multiline;
         // 光标在**显示串**中的位置。合成期间它落在合成串内部——IME 边打边移动
@@ -2614,13 +2953,22 @@ impl Widget for TextInput {
         match ev {
             Event::Pointer(p) => match p.kind {
                 PointerKind::Down => {
+                    // 眼睛按钮：只记按下，不取焦点、不动光标与选区；松手才切换。
+                    if p.button == MouseButton::Left && self.in_eye(ctx.bounds(), p.pos) {
+                        self.eye_down = true;
+                        ctx.capture();
+                        return true;
+                    }
+                    // 非眼睛按下：清掉可能残留的眼睛状态与悬停高亮。
+                    self.eye_down = false;
+                    self.over_eye.set(false);
                     ctx.request_focus();
                     // 同按键入口：右键落在选区内与否要按钳过的选区判。
                     self.clamp_selection();
                     // 多行：滚动条命中优先于文字交互。右键跳过（不拖滚动条）。
                     if self.is_multiline() && p.button != MouseButton::Right {
                         let b = ctx.bounds();
-                        let view_h = b.h - 2 * TEXT_PAD;
+                        let view_h = b.h - 2 * self.pad_y();
                         let (content_h, _) = {
                             let lay = self.layout.borrow();
                             let lh = lay.line_h.max(1);
@@ -2696,6 +3044,9 @@ impl Widget for TextInput {
                     true
                 }
                 PointerKind::Move => {
+                    if self.eye_enabled(ctx.bounds().w) {
+                        self.over_eye.set(self.in_eye(ctx.bounds(), p.pos));
+                    }
                     // 滚动条拖动优先。
                     if self.scrollbar.dragging {
                         if let Some(new_sy) = self.scrollbar.on_move(p.pos) {
@@ -2708,7 +3059,7 @@ impl Widget for TextInput {
                     if self.dragging {
                         if self.is_multiline() {
                             let b = ctx.bounds();
-                            let inner_h = b.h - 2 * TEXT_PAD;
+                            let inner_h = b.h - 2 * self.pad_y();
                             let (content_h, line_h) = {
                                 let lay = self.layout.borrow();
                                 let lh = lay.line_h.max(1);
@@ -2717,8 +3068,8 @@ impl Widget for TextInput {
                             let max_scroll = (content_h - inner_h).max(0);
                             if max_scroll > 0 {
                                 let sy = self.scroll_y.get();
-                                let top_edge = b.y + TEXT_PAD;
-                                let bot_edge = b.y + b.h - TEXT_PAD;
+                                let top_edge = b.y + self.pad_y();
+                                let bot_edge = b.y + b.h - self.pad_y();
                                 if p.pos.y < top_edge && sy > 0 {
                                     // 鼠标在上边界外：按超出距离比例向上滚（最少 1px，最多一行）。
                                     let step = ((top_edge - p.pos.y) / 5).clamp(1, line_h);
@@ -2748,12 +3099,23 @@ impl Widget for TextInput {
                     false
                 }
                 PointerKind::Leave => {
+                    self.over_eye.set(false);
                     if self.hover_in_scrollbar.get() {
                         self.hover_in_scrollbar.set(false);
                     }
                     false
                 }
                 PointerKind::Up => {
+                    if std::mem::take(&mut self.eye_down) {
+                        ctx.release_capture();
+                        let inside = self.in_eye(ctx.bounds(), p.pos);
+                        if inside {
+                            self.revealed = !self.revealed;
+                        }
+                        self.over_eye.set(inside);
+                        ctx.mark_dirty();
+                        return true;
+                    }
                     // 释放滚动条拖动。
                     if self.scrollbar.on_up(ctx) {
                         ctx.mark_dirty();
@@ -2771,7 +3133,7 @@ impl Widget for TextInput {
                 PointerKind::Wheel(delta) if self.is_multiline() => {
                     // 不设 follow_cursor，避免 paint 把视口重置到光标。
                     let b = ctx.bounds();
-                    let inner_h = b.h - 2 * TEXT_PAD;
+                    let inner_h = b.h - 2 * self.pad_y();
                     let (content_h, line_h) = {
                         let lay = self.layout.borrow();
                         let lh = lay.line_h.max(1);
@@ -2854,6 +3216,22 @@ impl Widget for TextInput {
                     // 于是能冒到 `App::on_shortcut`——那正是应用级「提交」该待的地方。
                     // 只读多行框没有换行可插：Enter 落到下面单行那条臂，交 `on_submit`
                     // 或照常上达 `on_shortcut`（对话框的默认按钮）。
+                    // 开启 `submit_on_enter` 后：裸 Enter 提交、Shift+Enter 才换行（落到下一条臂）。
+                    // 组字中（Linux/macOS 的 preedit、win32 的 composing）的 Enter 属于输入法，
+                    // 用来确认候选——此处吞掉，既不提交半截消息也不插换行。
+                    Key::Enter
+                        if self.is_multiline()
+                            && self.config.submit_on_enter
+                            && !k.ctrl
+                            && !k.shift
+                            && !self.config.read_only =>
+                    {
+                        if self.preedit.borrow().is_active() || self.composing.get() {
+                            return true;
+                        }
+                        self.fire_commit(ctx);
+                        self.fire_submit(ctx)
+                    }
                     Key::Enter if self.is_multiline() && !k.ctrl && !self.config.read_only => {
                         self.insert_newline(ctx);
                         true
@@ -2969,8 +3347,19 @@ impl Widget for TextInput {
                         if self.config.read_only {
                             return true;
                         }
-                        if let Some(s) = ctx.clipboard_get() {
-                            self.paste(ctx, &s);
+                        match ctx.clipboard_get().filter(|s| !s.is_empty()) {
+                            // 有文本一律粘文本（浏览器复制的内容常是「文本 + 图片」并存）。
+                            Some(s) => self.paste(ctx, &s),
+                            // 没有文本才看图片；先查文本再查图片，没挂回调时不付读图的代价。
+                            None => {
+                                if self.on_paste_image.is_some() {
+                                    if let Some(img) = ctx.clipboard_get_image() {
+                                        if let Some(f) = &mut self.on_paste_image {
+                                            ctx.app_callback(|ctx| f(ctx, img));
+                                        }
+                                    }
+                                }
+                            }
                         }
                         true
                     }
@@ -3080,6 +3469,10 @@ impl Widget for TextInput {
         self.dragging = false;
         self.goal_x.set(None);
         self.follow_cursor.set(true);
+        // 隐藏 / 复用即遮回：别让上一次露出的口令跟着对话框留下来。
+        self.revealed = false;
+        self.eye_down = false;
+        self.over_eye.set(false);
     }
     fn frame_shows_focus(&self) -> bool {
         // 无框时没有外框可变色，焦点只能靠焦点环。
@@ -3090,7 +3483,7 @@ impl Widget for TextInput {
     }
     fn cursor(&self) -> CursorShape {
         // 悬停在滚动条区域或正在拖动滚动条时，显示普通箭头。
-        if self.scrollbar.dragging || self.hover_in_scrollbar.get() {
+        if self.scrollbar.dragging || self.hover_in_scrollbar.get() || self.over_eye.get() {
             CursorShape::Arrow
         } else {
             CursorShape::Text
@@ -3192,6 +3585,83 @@ mod tests {
         });
         let _ = consumed;
         assert_eq!(seen.get(), 1, "Escape 应转发给 on_nav_key");
+    }
+
+    /// 构造多行输入框（正文 "ab"、光标在末尾），可选开启 Enter 提交，返回 (输入框, 正文信号, 提交计数)。
+    fn submit_fixture(
+        submit_on_enter: bool,
+    ) -> (
+        TextInput,
+        crate::signal::Signal<String>,
+        std::rc::Rc<std::cell::Cell<u32>>,
+    ) {
+        let text = signal(String::from("ab"));
+        let mut ti = TextInput::new(text, String::new());
+        ti.config_mut().multiline = true;
+        ti.config_mut().submit_on_enter = submit_on_enter;
+        ti.cursor = 2;
+        let fired = std::rc::Rc::new(std::cell::Cell::new(0u32));
+        let f = fired.clone();
+        ti.set_on_submit(move |_| f.set(f.get() + 1));
+        (ti, text, fired)
+    }
+
+    /// 向输入框送一次 Enter（可带 Shift），返回是否被消费。
+    fn press_enter(ti: &mut TextInput, shift: bool) -> bool {
+        use crate::core::Widget;
+        use crate::event::{Event, Key, KeyEvent};
+        let ev = Event::Key(KeyEvent {
+            key: Key::Enter,
+            pressed: true,
+            shift,
+            ctrl: false,
+            alt: false,
+            meta: false,
+        });
+        let mut consumed = false;
+        crate::testing::run_with_ctx(|ctx| {
+            consumed = ti.on_event(ctx, &ev);
+        });
+        consumed
+    }
+
+    #[test]
+    fn enter_submits_multiline_when_enabled() {
+        let (mut ti, text, fired) = submit_fixture(true);
+        assert!(press_enter(&mut ti, false), "提交应报已消费");
+        assert_eq!(fired.get(), 1);
+        assert_eq!(text.get(), "ab", "提交时不插入换行");
+    }
+
+    #[test]
+    fn shift_enter_inserts_newline() {
+        let (mut ti, text, fired) = submit_fixture(true);
+        press_enter(&mut ti, true);
+        assert_eq!(text.get(), "ab\n");
+        assert_eq!(fired.get(), 0);
+    }
+
+    #[test]
+    fn enter_during_preedit_does_not_submit() {
+        use crate::core::Widget;
+        let (mut ti, text, fired) = submit_fixture(true);
+        ti.set_preedit(&preedit("zhong", 5));
+        press_enter(&mut ti, false);
+        assert_eq!(fired.get(), 0, "组字中的 Enter 只属于输入法");
+        assert_eq!(text.get(), "ab", "也不该插入换行");
+        // win32 路径：系统输入法组合中（composing）同样不提交。
+        let (mut ti, _text, fired) = submit_fixture(true);
+        ti.set_composing(true);
+        press_enter(&mut ti, false);
+        assert_eq!(fired.get(), 0);
+    }
+
+    #[test]
+    fn multiline_without_flag_keeps_newline_behavior() {
+        let (mut ti, text, fired) = submit_fixture(false);
+        press_enter(&mut ti, false);
+        assert_eq!(text.get(), "ab\n");
+        assert_eq!(fired.get(), 0);
     }
 
     #[test]
@@ -3453,6 +3923,77 @@ mod tests {
         );
     }
 
+    /// 取每字 10 宽下 `chars` 的折行结果，`inner_w` 为行内可用宽度。
+    fn wrap10(text: &str, inner_w: i32) -> Vec<(usize, usize, bool)> {
+        let chars: Vec<char> = text.chars().collect();
+        let pre = prefix10(chars.len());
+        wrap_paragraph(&chars, 0, chars.len(), &pre, inner_w, true)
+    }
+
+    /// 禁则：收尾标点不落行首——默认会断成「甲乙 / 。丙」，应把「乙」连同「。」一起带下去。
+    #[test]
+    fn wrap_closing_punct_does_not_start_a_line() {
+        assert_eq!(
+            wrap10("甲乙。丙", 25),
+            vec![(0, 1, false), (1, 3, false), (3, 4, true)]
+        );
+    }
+
+    /// 禁则：起头标点不落行尾。
+    #[test]
+    fn wrap_opening_punct_does_not_end_a_line() {
+        assert_eq!(wrap10("甲乙（丙", 35), vec![(0, 2, false), (2, 4, true)]);
+    }
+
+    /// 连续的收尾标点要一路回退到不违规的位置，不能只退一格就停。
+    #[test]
+    fn wrap_stacked_closing_punct_backs_off_until_legal() {
+        // 默认 (0,2)|。」丙…：「乙。」整体回退无处可退时放弃调整，保证单调推进。
+        let lines = wrap10("甲乙。」丙", 25);
+        assert_eq!(lines, vec![(0, 1, false), (1, 3, false), (3, 5, true)]);
+    }
+
+    /// 连续 ASCII 字母数字串不被劈开：整串退到下一行。
+    #[test]
+    fn wrap_ascii_run_moves_to_next_line_whole() {
+        assert_eq!(wrap10("甲乙12", 35), vec![(0, 2, false), (2, 4, true)]);
+        assert_eq!(wrap10("甲乙v1.2.3", 65), vec![(0, 2, false), (2, 8, true)]);
+    }
+
+    /// 串本身比行宽还宽时无处可退：放弃调整，按字符硬拆（不死循环、不丢字）。
+    #[test]
+    fn wrap_overlong_ascii_run_is_hard_split() {
+        assert_eq!(
+            wrap10("甲12345", 35),
+            vec![(0, 1, false), (1, 4, false), (4, 6, true)]
+        );
+    }
+
+    /// 空格断行优先且不被禁则冲掉：落点已经是空格之后，不再回退。
+    #[test]
+    fn wrap_space_break_is_untouched_by_kinsoku() {
+        assert_eq!(
+            wrap10("ab cd ef", 45),
+            vec![(0, 3, false), (3, 6, false), (6, 8, true)]
+        );
+    }
+
+    /// 每个字符都恰好归入某一行：任何折行结果都无缝拼回原段落、行区间严格递增。
+    #[test]
+    fn wrap_is_a_partition_for_mixed_text() {
+        let text = "甲乙。」丙（丁）abc123，戊己 庚v1.2.3！？辛……壬癸、";
+        for w in [15, 25, 35, 45, 55, 85] {
+            let lines = wrap10(text, w);
+            let mut at = 0;
+            for &(s, e, _) in &lines {
+                assert_eq!(s, at, "宽 {w}：行必须首尾相接 {lines:?}");
+                assert!(e > s, "宽 {w}：每行至少一个字符 {lines:?}");
+                at = e;
+            }
+            assert_eq!(at, text.chars().count(), "宽 {w}：不丢字 {lines:?}");
+        }
+    }
+
     fn dummy_input() -> TextInput {
         TextInput::new(signal(String::new()), String::new())
     }
@@ -3520,6 +4061,32 @@ mod tests {
         ti.config.password = true;
         let disp = ti.display_string();
         assert_eq!(disp, "\u{2022}\u{2022}pin", "正文掩码、合成串明文");
+    }
+
+    /// 显示切换只改显示串：掩码 ↔ 明文，正文与光标不变。
+    #[test]
+    fn revealed_password_displays_plain_text() {
+        let mut ti = input_with("abc", 2, Preedit::default());
+        ti.config.password = true;
+        ti.config.reveal_toggle = true;
+        assert_eq!(ti.display_string(), "\u{2022}\u{2022}\u{2022}");
+        ti.set_revealed(true);
+        assert_eq!(ti.display_string(), "abc");
+        assert_eq!(ti.cursor, 2, "光标不动");
+        ti.set_revealed(false);
+        assert_eq!(ti.display_string(), "\u{2022}\u{2022}\u{2022}");
+    }
+
+    /// 隐藏 / 复用（reset_interaction）时遮回明文。
+    #[test]
+    fn reset_interaction_re_masks_revealed_password() {
+        use crate::core::Widget;
+        let mut ti = input_with("abc", 3, Preedit::default());
+        ti.config.password = true;
+        ti.config.reveal_toggle = true;
+        ti.set_revealed(true);
+        ti.reset_interaction();
+        assert!(!ti.is_revealed());
     }
 
     /// 逻辑索引 ↔ 显示索引的往返一致性。
@@ -4777,5 +5344,380 @@ mod slider_value_overflow_tests {
             let (pm, b) = paint_first_child(el, win_w, 150);
             assert_no_ink_outside(&pm, b, &format!("Slider 值标签 {what}"));
         }
+    }
+}
+
+/// Slider 对修饰键的让路，以及 Radio / Switch 的 `on_click` 旁路通知。
+///
+/// 两件事共同的毛病是「静默」：Shift+← 被滑块吞了 `on_shortcut` 永远收不到，
+/// `radio(..).on_click(..)` 链上去不报错也不生效。经真实的 `dispatch_key` /
+/// `dispatch_pointer` 验证，不 mock。
+#[cfg(test)]
+mod modifier_and_click_tests {
+    use crate::core::Tree;
+    use crate::event::{Key, KeyEvent, MouseButton, PointerEvent, PointerKind};
+    use crate::geometry::{Point, Size};
+    use crate::signal::signal;
+    use crate::ui::Element;
+
+    /// 把 `el` 建成根节点（不设宽：Wrap 宽），返回树与根 id。
+    fn build(el: Element) -> (Tree, crate::core::NodeId) {
+        let mut tree = Tree::new();
+        let root = el.build(&mut tree);
+        tree.root = Some(root);
+        tree.layout_root(Size::new(300, 80), &mut crate::text::NullTextEngine);
+        (tree, root)
+    }
+
+    fn click_center(tree: &mut Tree, root: crate::core::NodeId) {
+        let b = tree.abs_bounds(root);
+        let pos = Point::new(b.x + 5, b.y + b.h / 2);
+        for kind in [PointerKind::Down, PointerKind::Up] {
+            tree.dispatch_pointer(
+                PointerEvent::single(kind, pos, MouseButton::Left),
+                &mut None,
+                &mut None,
+            );
+        }
+    }
+
+    fn key(k: Key) -> KeyEvent {
+        KeyEvent::pressed(k)
+    }
+
+    #[test]
+    fn slider_bare_arrow_still_adjusts() {
+        let v = signal(0.5f32);
+        let (mut tree, root) = build(Element::slider(v));
+        let r = tree.dispatch_key(key(Key::Right), Some(root));
+        assert!(r.consumed, "裸方向键归滑块");
+        assert!(
+            (v.get() - 0.55).abs() < 1e-4,
+            "值应 +0.05，实际 {}",
+            v.get()
+        );
+    }
+
+    #[test]
+    fn slider_lets_modified_arrows_through() {
+        type Mod = fn(&mut KeyEvent);
+        let mods: [(&str, Mod); 4] = [
+            ("shift", |k| k.shift = true),
+            ("ctrl", |k| k.ctrl = true),
+            ("alt", |k| k.alt = true),
+            ("meta", |k| k.meta = true),
+        ];
+        for (name, set) in mods {
+            for arrow in [Key::Left, Key::Right] {
+                let v = signal(0.5f32);
+                let (mut tree, root) = build(Element::slider(v));
+                let mut ev = key(arrow);
+                set(&mut ev);
+                let r = tree.dispatch_key(ev, Some(root));
+                assert!(
+                    !r.consumed,
+                    "{name}+{arrow:?} 不该被滑块消费，否则到不了 on_shortcut"
+                );
+                assert_eq!(v.get(), 0.5, "{name}+{arrow:?} 不该改值");
+            }
+        }
+    }
+
+    /// 在滑块上依次派发指针事件（x 是相对滑块左缘的偏移）。
+    fn slider_ptr(
+        tree: &mut Tree,
+        root: crate::core::NodeId,
+        cap: &mut Option<crate::core::NodeId>,
+        kind: PointerKind,
+        dx: i32,
+    ) {
+        let b = tree.abs_bounds(root);
+        tree.dispatch_pointer(
+            PointerEvent::single(kind, Point::new(b.x + dx, b.y + b.h / 2), MouseButton::Left),
+            &mut None,
+            cap,
+        );
+    }
+
+    #[test]
+    fn slider_dragging_signal_follows_the_pointer() {
+        let (v, grabbed) = (signal(0.0f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        let mut cap = None;
+        assert!(!grabbed.get(), "没按下时是 false");
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Down, 60);
+        assert!(grabbed.get(), "按下即拖动中");
+        let at_down = v.get();
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Move, 100);
+        assert!(grabbed.get(), "移动中保持");
+        assert!(v.get() > at_down, "前提：拖动确实改了值");
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Up, 100);
+        assert!(!grabbed.get(), "抬起即结束");
+    }
+
+    #[test]
+    fn slider_dragging_signal_ignores_keyboard_adjustment() {
+        let (v, grabbed) = (signal(0.5f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        tree.dispatch_key(key(Key::Right), Some(root));
+        assert!(v.get() > 0.5, "前提：键盘调值生效");
+        assert!(!grabbed.get(), "键盘调值是瞬发动作，不算拖动");
+    }
+
+    #[test]
+    fn slider_dragging_signal_resets_when_the_slider_is_reset() {
+        // 被隐藏 / 禁用时没有 Up 会再来；不复位就一直卡在「拖动中」。
+        let (v, grabbed) = (signal(0.0f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        let mut cap = None;
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Down, 60);
+        assert!(grabbed.get(), "前提：拖动中");
+        tree.get_mut(root).unwrap().widget.reset_interaction();
+        assert!(!grabbed.get());
+    }
+
+    #[test]
+    fn slider_dragging_signal_resets_when_the_node_is_removed() {
+        // 拖动中整页切走 / 所在行被删：配对的 Up 再也派发不到它，信号不能一直停在 true。
+        let (v, grabbed) = (signal(0.0f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        let mut cap = None;
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Down, 60);
+        assert!(grabbed.get(), "前提：拖动中");
+        tree.remove(root);
+        assert!(!grabbed.get(), "节点被回收时拖动随之作废");
+    }
+
+    /// 拖动 / 键盘写值必须覆盖**节点外**的读者：非 show_value 滑块写值升整窗失效。
+    ///
+    /// 突变目标：`apply_value` 的非 show_value 分支改回 `ctx.mark_dirty()`（局部）→
+    /// 本测试红（damage 从 Full 降级为滑块自身的局部 Rect，兄弟标签读者漏刷）。
+    /// 对照组：show_value 的读者全在节点内，保留局部——同一操作断言**不**升整窗，
+    /// 钉住「能局部则局部」不被顺手回退。
+    #[test]
+    fn slider_value_writes_cover_external_readers() {
+        // 兄弟标签读同一信号：verify_batch §5「拖动时才显示百分比」的最小复现树。
+        let (v, grabbed) = (signal(0.0f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        let b = tree.abs_bounds(root);
+        let mut cap = None;
+        let at = |x| Point::new(b.x + x, b.y + b.h / 2);
+        let dptr = |tree: &mut Tree, cap: &mut Option<_>, pos| {
+            tree.dispatch_pointer(
+                PointerEvent::single(PointerKind::Move, pos, MouseButton::Left),
+                &mut None,
+                cap,
+            )
+        };
+        // Down 走 Layout（非 Move 事件）→ 本就是整窗；缺口在 Move：此前只局部失效滑块。
+        tree.dispatch_pointer(
+            PointerEvent::single(PointerKind::Down, at(60), MouseButton::Left),
+            &mut None,
+            &mut cap,
+        );
+        let v0 = v.get();
+        let r = dptr(&mut tree, &mut cap, at(120));
+        assert!(v.get() > v0, "前提：拖动确实改了值");
+        assert_eq!(
+            r.damage,
+            crate::core::DamageReq::Full,
+            "拖动写值升整窗，节点外的标签读者才能跟着刷"
+        );
+        // 对照：show_value 的读者全在节点内——保留局部，不升整窗。
+        let v2 = signal(0.0f32);
+        let (mut tree, root) = build(Element::slider(v2).show_value(true));
+        let b = tree.abs_bounds(root);
+        let mut cap = None;
+        tree.dispatch_pointer(
+            PointerEvent::single(
+                PointerKind::Down,
+                Point::new(b.x + 60, b.y + b.h / 2),
+                MouseButton::Left,
+            ),
+            &mut None,
+            &mut cap,
+        );
+        let r = tree.dispatch_pointer(
+            PointerEvent::single(
+                PointerKind::Move,
+                Point::new(b.x + 120, b.y + b.h / 2),
+                MouseButton::Left,
+            ),
+            &mut None,
+            &mut cap,
+        );
+        assert!(v2.get() > 0.0, "前提：show_value 拖动同样改值");
+        assert_ne!(
+            r.damage,
+            crate::core::DamageReq::Full,
+            "show_value 读者在节点内，应保持局部失效"
+        );
+        // 值没变不失效：同一位置重复 Move，画面没变就不该产生任何脏区。
+        let r = tree.dispatch_pointer(
+            PointerEvent::single(
+                PointerKind::Move,
+                Point::new(b.x + 120, b.y + b.h / 2),
+                MouseButton::Left,
+            ),
+            &mut None,
+            &mut cap,
+        );
+        assert_eq!(
+            r.damage,
+            crate::core::DamageReq::None,
+            "值不变时不写信号不失效：同位置 Move 不空转"
+        );
+        // 键盘步进同口径：外部标签读者同样要跟上。
+        let vk = v2.get();
+        let rk = tree.dispatch_key(key(Key::Left), Some(root));
+        assert!(v2.get() < vk, "前提：键盘步进生效");
+        assert_ne!(
+            rk.damage,
+            crate::core::DamageReq::Full,
+            "show_value 的键盘步进同样保持局部"
+        );
+    }
+
+    #[test]
+    fn slider_capture_lost_synthetic_up_ends_the_drag() {
+        // 失焦 / Alt-Tab 中松手：宿主给捕获节点派一个远处坐标的合成 Up 收尾。
+        let (v, grabbed) = (signal(0.0f32), signal(false));
+        let (mut tree, root) = build(Element::slider(v).dragging_signal(grabbed));
+        let mut cap = None;
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Down, 60);
+        assert!(grabbed.get() && cap.is_some(), "前提：拖动中且持有捕获");
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Up, -1_000_000);
+        assert!(!grabbed.get(), "合成 Up 应结束拖动");
+    }
+
+    #[test]
+    fn slider_up_without_its_own_press_does_not_clear_a_shared_flag() {
+        // 几个滑块共用一个「任一在拖」信号：别处按下、拖进来松开的 Up 不归这个滑块管。
+        let shared = signal(true); // 别的滑块正在拖
+        let (mut tree, root) = build(Element::slider(signal(0.0f32)).dragging_signal(shared));
+        assert!(shared.get(), "构造时不该去冲掉别处置的 true");
+        let mut cap = None;
+        slider_ptr(&mut tree, root, &mut cap, PointerKind::Up, 60);
+        assert!(shared.get(), "没按下过的滑块收到 Up 不该清信号");
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "dragging_signal")]
+    fn dragging_signal_on_a_non_slider_is_rejected_in_debug() {
+        let _ = Element::button("x").dragging_signal(signal(false));
+    }
+
+    #[test]
+    fn radio_on_click_fires_after_select() {
+        let group = signal(0usize);
+        let seen = signal(usize::MAX);
+        let (mut tree, root) =
+            build(Element::radio("r", group, 1).on_click(move |_| seen.set(group.get())));
+        click_center(&mut tree, root);
+        assert_eq!(group.get(), 1, "前提：照常选中");
+        assert_eq!(seen.get(), 1, "回调触发，且读到的是已选中的新值");
+    }
+
+    #[test]
+    fn switch_on_click_fires_after_toggle() {
+        let on = signal(false);
+        let seen = signal(None::<bool>);
+        let (mut tree, root) =
+            build(Element::switch(on).on_click(move |_| seen.set(Some(on.get()))));
+        click_center(&mut tree, root);
+        assert!(on.get(), "前提：照常翻转");
+        assert_eq!(seen.get(), Some(true), "回调触发，且读到的是翻转后的值");
+        // 键盘激活同一条路径。
+        tree.dispatch_key(key(Key::Space), Some(root));
+        assert_eq!(seen.get(), Some(false));
+    }
+
+    /// 不支持点击回调的控件：debug 下喊出来，而不是静默丢弃。
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "on_click")]
+    fn on_click_on_unsupported_widget_panics_in_debug() {
+        let mut tree = Tree::new();
+        let _ = Element::slider(signal(0.0f32))
+            .on_click(|_| {})
+            .build(&mut tree);
+    }
+}
+
+/// `pad_x` / `pad_y`：文字区离框边的距离可配，且绘制真的跟着动。
+///
+/// 量的是墨的位置而非配置值本身——配置读了没人用（改了字段、绘制仍写死 12）是这类特性最
+/// 典型的假绿。用拉丁字母，免得 CI 没有 CJK 字体时空跑；框设显式宽（文字在框内起笔位置
+/// 与 Wrap 宽无关，只依赖内距）。
+#[cfg(test)]
+mod text_pad_tests {
+    use crate::geometry::Rect;
+    use crate::signal::signal;
+    use crate::ui::text_fit::ink::*;
+    use crate::ui::Element;
+
+    fn input(pad: impl FnOnce(Element) -> Element, multiline: bool) -> Element {
+        let mut el = Element::text_input(signal(String::from("WWWW")), "")
+            .frameless()
+            .width(200)
+            .height(60);
+        if multiline {
+            el = el.multiline();
+        }
+        Element::col().children([pad(el), Element::col().height(20).width_match()])
+    }
+
+    /// 最左一列有墨的 x、最上一行有墨的 y。
+    fn ink_origin(pm: &tiny_skia::Pixmap, area: Rect) -> (i32, i32) {
+        let (mut min_x, mut min_y) = (i32::MAX, i32::MAX);
+        for y in area.y..area.bottom() {
+            for x in area.x..area.right() {
+                if ink_in(pm, Rect::new(x, y, 1, 1)) > 0 {
+                    min_x = min_x.min(x);
+                    min_y = min_y.min(y);
+                }
+            }
+        }
+        (min_x, min_y)
+    }
+
+    #[test]
+    fn pad_x_moves_the_text_horizontally() {
+        let at = |px| {
+            let (pm, b) = paint_first_child(input(|e| e.pad_x(px), false), 240, 100);
+            ink_origin(&pm, b).0
+        };
+        let (wide, narrow) = (at(12), at(2));
+        assert!(wide < i32::MAX && narrow < i32::MAX, "前提：确实画出了字");
+        assert_eq!(wide - narrow, 10, "内距少 10，字应左移 10");
+    }
+
+    #[test]
+    fn pad_y_moves_multiline_text_vertically() {
+        let at = |py| {
+            let (pm, b) = paint_first_child(input(|e| e.pad_y(py), true), 240, 100);
+            ink_origin(&pm, b).1
+        };
+        assert_eq!(at(12) - at(2), 10, "多行：上内距少 10，字应上移 10");
+    }
+
+    /// 单行垂直居中，`pad_y` 不起作用（文档承诺的「单行忽略」）。
+    #[test]
+    fn pad_y_is_ignored_by_single_line() {
+        let at = |py| {
+            let (pm, b) = paint_first_child(input(|e| e.pad_y(py), false), 240, 100);
+            ink_origin(&pm, b)
+        };
+        assert_eq!(at(0), at(30));
+    }
+
+    #[test]
+    fn negative_pad_is_treated_as_zero() {
+        let at = |px| {
+            let (pm, b) = paint_first_child(input(|e| e.pad_x(px), false), 240, 100);
+            ink_origin(&pm, b)
+        };
+        assert_eq!(at(-8), at(0));
     }
 }

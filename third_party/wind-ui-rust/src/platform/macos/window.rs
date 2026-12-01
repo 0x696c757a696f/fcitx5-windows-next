@@ -153,6 +153,28 @@ pub(super) fn run_window_op_on_main(op: WindowOp) {
     apply_window_op(&win, op, mtm);
 }
 
+/// [`crate::event::main_window_state`] 的 macOS 落地：读主窗 NSWindow 的属性
+/// （isZoomed / isMiniaturized / isVisible / styleMask），任何时机成立。
+///
+/// 非主线程返回 `None`（AppKit 只在主线程可用）；无主窗（常驻模式）同样返回 `None`
+/// ——「无窗可谈状态」是事实陈述，不是失败。
+pub(crate) fn query_main_window_state() -> Option<crate::event::WindowState> {
+    let win = MAIN_WINDOW.with(|w| w.borrow().clone())?;
+    Some(crate::event::WindowState {
+        maximized: win.isZoomed(),
+        minimized: win.isMiniaturized(),
+        visible: win.isVisible(),
+        // win32 的 WS_MAXIMIZEBOX 与 macOS styleMask 的 Resizable 是同一能力的两面
+        // （win32 的 resizable(false) 同时剥掉 WS_THICKFRAME 与 WS_MAXIMIZEBOX；macOS
+        // 的 zoom 恒可用，缩放/最大化能力都随 Resizable 位）。口径与 x11 的 report_state
+        //（maximizable: w.resizable）一致。
+        maximizable: win.styleMask().contains(NSWindowStyleMask::Resizable),
+        minimizable: win.styleMask().contains(NSWindowStyleMask::Miniaturizable),
+        // 全屏时 styleMask 带 FullScreen 位（用户经绿色按钮 / 系统快捷键进入的同样成立）。
+        fullscreen: win.styleMask().contains(NSWindowStyleMask::FullScreen),
+    })
+}
+
 /// 在某个具体窗口上落地一个 [`WindowOp`]——**窗口操作语义的唯一实现**。
 ///
 /// 两条入口（托盘/热键走 [`run_window_op_on_main`]、控件请求走视图的 `after_event`）此前
@@ -163,6 +185,8 @@ pub(super) fn apply_window_op(win: &NSWindow, op: WindowOp, mtm: MainThreadMarke
     match op {
         WindowOp::Minimize => win.miniaturize(None),
         WindowOp::ToggleMaximize => win.zoom(None),
+        // AppKit 自带全屏切换：进入独立 Space、带系统动画；动画期间再切会被系统忽略。
+        WindowOp::ToggleFullscreen => win.toggleFullScreen(None),
         // macOS 的 `zoom` 是开关式的，故"只最大化"必须先问状态——直接调会把已经放大的
         // 窗口缩回去，与本 op 的语义正好相反。
         WindowOp::Maximize => {
@@ -170,9 +194,12 @@ pub(super) fn apply_window_op(win: &NSWindow, op: WindowOp, mtm: MainThreadMarke
                 win.zoom(None);
             }
         }
-        // 还原覆盖两种"非常规态"：最小化优先（此时 `isZoomed` 的值没有意义）。
+        // 还原覆盖三种"非常规态"：全屏优先（退出后回到原 Space），其次最小化（此时
+        // `isZoomed` 的值没有意义）。
         WindowOp::Restore => {
-            if win.isMiniaturized() {
+            if win.styleMask().contains(NSWindowStyleMask::FullScreen) {
+                win.toggleFullScreen(None);
+            } else if win.isMiniaturized() {
                 win.deminiaturize(None);
             } else if win.isZoomed() {
                 win.zoom(None);
@@ -854,6 +881,16 @@ define_class!(
                 debug_assert!(false, "windowWillClose: 取不到 window，窗口无法注销");
                 return;
             };
+            // 关的是主窗本体：把 MAIN_WINDOW 置回 None。Retained 是强引用，不清的话
+            // 已关窗口的对象会一直活着，`main_window_state()` 与全局热键路径照样能读
+            // 它的属性、执行操作——状态是过时的，热键还会把僵尸窗重新唤出。对照 win32：
+            // WM_DESTROY 时销毁的是窗口本身，`AppHost::main` 里悬空的 HWND 由
+            // IsWindow 语义兜底；这边对象不死，必须显式清。
+            if MAIN_WINDOW.with(|w| {
+                w.borrow().as_ref().map(Retained::as_ptr) == Some(Retained::as_ptr(&win))
+            }) {
+                MAIN_WINDOW.with(|w| *w.borrow_mut() = None);
+            }
             // 模态对话框关闭：owner 重新接收输入；owner 关闭：阻断作废。
             modal_release(&win);
             // owner 关闭时连带关掉归属窗口（对照 Windows 销毁 owner 时级联销毁 owned
@@ -1895,6 +1932,12 @@ impl ContentView {
         }
     }
 
+    /// 文件拖出会话结束：会话吞掉了那次 `mouseUp:`，按捕获丢失收尾，见
+    /// [`notify_drag_out_ended`]。
+    fn drag_out_ended(&self) {
+        self.notify_capture_lost();
+    }
+
     /// 窗口失去 key 状态时通知上层的逻辑捕获方收尾（复位拖动态）。对照 win32 的
     /// `WM_CAPTURECHANGED`：那边是 OS 真把 `SetCapture` 抢走了，macOS 没有显式捕获可抢
     /// （见 `ViewState::capturing`），但"手还按着、抬起事件却永远不会来"这件事一样会发生
@@ -2080,9 +2123,26 @@ impl ContentView {
             crate::event::CursorShape::SizeNS => NSCursor::resizeUpDownCursor(),
             crate::event::CursorShape::SizeAll => move_cursor(),
             crate::event::CursorShape::Arrow => NSCursor::arrowCursor(),
+            crate::event::CursorShape::Hidden => blank_cursor(),
         };
         cursor.set();
     }
+}
+
+/// 全透明光标，用来实现 `CursorShape::Hidden`。
+///
+/// 不用 `NSCursor::hide()`：它按次数计数，必须与 `unhide()` 严格配对，而光标形状是每次
+/// 悬停都重算的无状态映射——窗口失焦、指针离开时漏一次 `unhide` 就让指针在整个系统里
+/// 消失。换一张空图的光标则随 `set()` 自然切走，没有需要配平的状态。
+fn blank_cursor() -> Retained<NSCursor> {
+    thread_local! {
+        static BLANK: Retained<NSCursor> = {
+            // 没有任何 representation 的 1×1 图像：绘制时什么都不出。
+            let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(1.0, 1.0));
+            NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, NSPoint::new(0.0, 0.0))
+        };
+    }
+    BLANK.with(|c| c.clone())
 }
 
 /// 四向移动光标（CSS `cursor: move`）。
@@ -2183,6 +2243,16 @@ extern "C" {
         context: *mut c_void,
         work: extern "C" fn(*mut c_void),
     );
+}
+
+/// 文件拖出（`dragdrop`）结束后调用：AppKit 的拖动会话吞掉了那次 `mouseUp:`，上层的
+/// 按下态永远等不到抬起，下一次移动又会被当成拖动、再起一次拖出。按捕获丢失收尾，
+/// 对照 win32 上 `DoDragDrop` 抢走捕获时的 `WM_CAPTURECHANGED`。`view` 不是本库的
+/// 内容视图时什么都不做。
+pub(super) fn notify_drag_out_ended(view: &NSView) {
+    if let Some(v) = view.downcast_ref::<ContentView>() {
+        v.drag_out_ended();
+    }
 }
 
 /// 主线程蹦床：dispatch 回主线程后标脏所有窗口。此刻必在主线程，thread_local 的登记表
@@ -2456,6 +2526,27 @@ fn create_window(
             width: cfg.min_width.max(0) as f64,
             height: cfg.min_height.max(0) as f64,
         });
+    }
+    // 锁定内容区宽高比：AppKit 在交互缩放时自动按比例修正；只对可缩放窗口有意义。
+    if cfg.resizable {
+        if let Some((w, h)) = cfg.aspect_ratio {
+            window.setContentAspectRatio(NSSize {
+                width: w as f64,
+                height: h as f64,
+            });
+        }
+    }
+    // 最大客户区尺寸，语义同上；AppKit 的「不限」是 `f64::MAX`（setContentMaxSize 的默认值），
+    // 某轴为 0 时取它。与最小值矛盾时由 `size_limits` 抬到最小值。不可缩放窗口没有拖拽缩放，
+    // 不设（其尺寸本就固定）。
+    if cfg.resizable {
+        if let Some((w, h)) = cfg.size_limits().max {
+            let axis = |v: i32| if v > 0 { v as f64 } else { f64::MAX };
+            window.setContentMaxSize(NSSize {
+                width: axis(w),
+                height: axis(h),
+            });
+        }
     }
 
     // 无边框窗口：隐藏系统标题栏与三枚标准按钮（应用自绘标题栏与按钮），客户区铺满整窗，
