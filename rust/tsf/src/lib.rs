@@ -3759,14 +3759,13 @@ impl Fcitx5TsfService {
 
     fn request_edit(&self, context: &ITfContext, action: TextEditAction) -> Result<bool> {
         // Ending a composition must happen even where the host refuses a
-        // synchronous lock, such as during a focus change; the result is not
-        // needed right away, so TSF may run it as soon as the lock is free.
-        let lock_flags = match action {
-            TextEditAction::ApplyEngineResult(_) => TF_ES_SYNC | TF_ES_READWRITE,
-            TextEditAction::ClearComposition | TextEditAction::CommitComposition => {
-                TF_ES_ASYNCDONTCARE | TF_ES_READWRITE
-            }
-        };
+        // synchronous lock, such as during a focus change. Its result is not
+        // needed right away, so it falls back to a session TSF runs as soon
+        // as the lock is free.
+        let may_defer = matches!(
+            action,
+            TextEditAction::ClearComposition | TextEditAction::CommitComposition
+        );
         let (client_id, current_composition) = {
             let runtime = self.runtime.borrow();
             (runtime.client_id, runtime.composition.clone())
@@ -3776,20 +3775,40 @@ impl Fcitx5TsfService {
         }
         let resulting_composition = Rc::new(RefCell::new(current_composition.clone()));
         let applied = Rc::new(RefCell::new(false));
-        let session = ComObject::new(Fcitx5TextEditSession::new(
-            context.clone(),
-            action,
-            self.composition_sink.clone(),
-            current_composition,
-            resulting_composition.clone(),
-            applied.clone(),
-        ));
-        let edit_session = session.to_interface::<ITfEditSession>();
-        // SAFETY: The edit session is a live COM object. TSF keeps its own
-        // reference when it runs the session later, so the local references
-        // may be released before it runs.
-        let session_result =
-            unsafe { context.RequestEditSession(client_id, &edit_session, lock_flags)? };
+        let new_session = || {
+            ComObject::new(Fcitx5TextEditSession::new(
+                context.clone(),
+                action.clone(),
+                self.composition_sink.clone(),
+                current_composition.clone(),
+                resulting_composition.clone(),
+                applied.clone(),
+            ))
+            .to_interface::<ITfEditSession>()
+        };
+        let edit_session = new_session();
+        // SAFETY: The edit session is a live COM object and TF_ES_SYNC ensures it
+        // completes before the local references are released.
+        let synchronous = unsafe {
+            context.RequestEditSession(client_id, &edit_session, TF_ES_SYNC | TF_ES_READWRITE)
+        };
+        let session_result = match synchronous {
+            Ok(session_result) if session_result.is_ok() || !may_defer => session_result,
+            Err(error) if !may_defer => return Err(error),
+            _ => {
+                trace_event("edit_session_deferred");
+                let deferred = new_session();
+                // SAFETY: The edit session is a live COM object. TSF keeps its
+                // own reference when it runs the session later.
+                unsafe {
+                    context.RequestEditSession(
+                        client_id,
+                        &deferred,
+                        TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
+                    )?
+                }
+            }
+        };
         if session_result.is_err() || !*applied.borrow() {
             return Ok(false);
         }
