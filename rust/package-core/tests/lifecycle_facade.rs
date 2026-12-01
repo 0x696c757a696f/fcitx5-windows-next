@@ -16,9 +16,13 @@ struct FixtureRoot(PathBuf);
 
 impl FixtureRoot {
     fn new() -> Self {
+        // Tests run in parallel and can read the same clock tick, so a
+        // per-process counter keeps their roots apart.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let unique = format!(
-            "fcitx5-package-facade-{}-{}",
+            "fcitx5-package-facade-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .expect("fixture clock should be after epoch")
