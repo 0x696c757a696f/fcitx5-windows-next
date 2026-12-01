@@ -64,6 +64,7 @@ if ($selected.Count -eq 0) {
 
 $report = @()
 $changed = 0
+$bumped = @{}
 foreach ($entry in $selected) {
   $remote = (& git.exe ls-remote $entry.Url HEAD 2>$null | Out-String).Trim()
   $head = if ($remote) { ($remote -split '\s+')[0] } else { '' }
@@ -78,6 +79,7 @@ foreach ($entry in $selected) {
   if ($drifted -and -not $ReportOnly) {
     $newLine = $entry.Line -replace [regex]::Escape($entry.Commit), $head
     $bootstrapText = $bootstrapText.Replace($entry.Line, $newLine)
+    $bumped[$entry.Commit] = $head
     $changed++
   }
 }
@@ -90,6 +92,20 @@ if (-not $ReportOnly -and $changed -gt 0) {
   $normalized = $bootstrapText -replace "`r`n", "`n"
   if (-not $normalized.EndsWith("`n")) { $normalized += "`n" }
   [System.IO.File]::WriteAllText($bootstrap, $normalized, [System.Text.UTF8Encoding]::new($false))
+  # The release plugin inventory and the dependency inventory record the same
+  # source commits, and the release gate requires them to match the pins.
+  foreach ($relative in @('tools/release-plugin-inventory.json', 'third_party/dependencies.json')) {
+    $path = Join-Path $repoRoot $relative
+    $text = [System.IO.File]::ReadAllText($path)
+    $updated = $text
+    foreach ($old in $bumped.Keys) {
+      $updated = $updated.Replace($old, $bumped[$old])
+    }
+    if ($updated -cne $text) {
+      [System.IO.File]::WriteAllText($path, $updated, [System.Text.UTF8Encoding]::new($false))
+      Write-Output "updated source commits in $relative"
+    }
+  }
   Write-Output "bumped $changed source pin(s)"
 }
 if ($ReportOnly -and $report.Count -gt 0 -and ($report | Where-Object drifted)) {

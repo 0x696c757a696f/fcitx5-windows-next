@@ -129,7 +129,10 @@ jobs:
         run: |
           ./tools/prepare-rust.ps1
           ./tools/prepare-package-dependencies.ps1
-          rustup target add x86_64-pc-windows-gnu --toolchain 1.99.1-x86_64-pc-windows-msvc
+          # The toolchain comes from rust-toolchain.toml, so the weekly toolchain
+          # bump never has to edit a workflow file.
+          $toolchain = (Select-String -LiteralPath rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          rustup target add x86_64-pc-windows-gnu --toolchain "$toolchain-x86_64-pc-windows-msvc"
           # native-engine invokes cargo from the repository CARGO_HOME. The
           # runner's rustup lives elsewhere, so give that bin directory rustup
           # proxies of its own.

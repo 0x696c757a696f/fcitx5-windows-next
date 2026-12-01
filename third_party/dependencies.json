@@ -16,7 +16,7 @@
     {
       "name": "fcitx5-chinese-addons",
       "version": "5.1.15",
-      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/e8d930f402e359cfd76a101ee3e46815d1331d83",
+      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/4836e698890ec093dc8fe94506f1e2311ede171b",
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later"
     },
     {

@@ -99,7 +99,8 @@ jobs:
           $env:RUSTC_WRAPPER = ''
           $env:FCITX_MLDSA_NATIVE_SOURCE_DIR = Join-Path $PWD 'out/toolchains/mldsa-native-2.0.0/mldsa-native-2.0.0'
           $env:FCITX_MINIZ_SOURCE_DIR = Join-Path $PWD 'out/toolchains/miniz-3.1.2'
-          $cargo = Join-Path $env:RUSTUP_HOME 'toolchains/1.99.1-x86_64-pc-windows-msvc/bin/cargo.exe'
+          $toolchain = (Select-String -LiteralPath rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $cargo = Join-Path $env:RUSTUP_HOME "toolchains/$toolchain-x86_64-pc-windows-msvc/bin/cargo.exe"
           & $cargo build --locked --release --target x86_64-pc-windows-msvc `
             -p fcitx5-release-pqc-signer --bin fcitx5-release-pqc-signer `
             -p fcitx5-package-core --bin fcitx5-package-core
