@@ -589,13 +589,14 @@ fn run_candidate_ui_and_navigation(
 /// Engine-side switch hotkeys through the routing layer (every scenario).
 fn run_hotkeys(client: &mut EngineClient) -> Result<(), String> {
     let hotkey_context = 0x0048_4F54_4B45_5953_u64;
-    let ctrl = KEY_FLAG_CONTROL;
-    let ctrl_release = ctrl | KEY_FLAG_RELEASE;
+    let shift = KEY_FLAG_SHIFT;
+    let shift_release = shift | KEY_FLAG_RELEASE;
+    // The default toggle is a Shift tap, which the TSF sends as a Shift press.
     let toggle = client
-        .process_key(hotkey_context, VK_SPACE, ctrl, 0)
-        .ok_or("Ctrl+Space toggle hotkey transport failed")?;
+        .process_key(hotkey_context, VK_SHIFT, shift, 0)
+        .ok_or("Shift toggle hotkey transport failed")?;
     if !toggle.handled {
-        return Err("Ctrl+Space toggle hotkey was not handled".to_owned());
+        return Err("Shift toggle hotkey was not handled".to_owned());
     }
     let passthrough = client
         .process_key(hotkey_context, b'N' as u32, 0, 0)
@@ -606,18 +607,18 @@ fn run_hotkeys(client: &mut EngineClient) -> Result<(), String> {
             utf8(&passthrough.preedit)
         ));
     }
-    let _ = client.process_key(hotkey_context, VK_SPACE, ctrl_release, 0);
+    let _ = client.process_key(hotkey_context, VK_SHIFT, shift_release, 0);
     let still_passthrough = client
         .process_key(hotkey_context, b'N' as u32, 0, 0)
         .ok_or("passthrough-after-release probe transport failed")?;
     if still_passthrough.handled {
-        return Err("key-up of Ctrl+Space changed the input method".to_owned());
+        return Err("key-up of Shift changed the input method".to_owned());
     }
     let restore = client
-        .process_key(hotkey_context, VK_SPACE, ctrl, 0)
-        .ok_or("Ctrl+Space restore transport failed")?;
+        .process_key(hotkey_context, VK_SHIFT, shift, 0)
+        .ok_or("Shift restore transport failed")?;
     if !restore.handled {
-        return Err("Ctrl+Space restore hotkey was not handled".to_owned());
+        return Err("Shift restore hotkey was not handled".to_owned());
     }
     let ctrl_shift = KEY_FLAG_CONTROL | KEY_FLAG_SHIFT;
     let next = client

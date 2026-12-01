@@ -669,7 +669,9 @@ pub struct HotkeysConfig {
 impl Default for HotkeysConfig {
     fn default() -> Self {
         Self {
-            toggle_input_method: "Ctrl+Space".to_owned(),
+            // A lone Shift tap, as in most Chinese input methods; the switch
+            // commits the code typed so far.
+            toggle_input_method: "Shift".to_owned(),
             next_input_method: "Ctrl+Shift".to_owned(),
         }
     }
