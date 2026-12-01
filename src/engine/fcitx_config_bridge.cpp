@@ -1,7 +1,11 @@
 #include "fcitx_config_bridge.h"
 
 #include <fcitx-config/configuration.h>
+#include <fcitx-config/option.h>
 #include <fcitx-config/rawconfig.h>
+#include <fcitx-utils/fdstreambuf.h>
+#include <fcitx-utils/standardpaths.h>
+#include <fcitx-utils/unixfd.h>
 #include <fcitx/addoninfo.h>
 #include <fcitx/addoninstance.h>
 #include <fcitx/addonmanager.h>
@@ -13,6 +17,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <istream>
+#include <iterator>
+#include <ostream>
 #include <vector>
 
 namespace fcitx::windows::engine {
@@ -23,6 +30,13 @@ constexpr std::string_view kAddonsUri = "fcitx://config/addons";
 constexpr std::string_view kInputMethodsUri = "fcitx://config/inputmethods";
 constexpr std::string_view kAddonPrefix = "fcitx://config/addon/";
 constexpr std::string_view kInputMethodPrefix = "fcitx://config/inputmethod/";
+// Pinyin's custom phrase file as text ("abbreviation,position=phrase" per
+// line). Settings edits it here because only the engine knows where Fcitx
+// keeps its user data.
+constexpr std::string_view kCustomPhraseUri = "fcitx://config/addon/pinyin/customphrase";
+constexpr std::string_view kCustomPhraseFile = "pinyin/customphrase";
+// Leaves room in one engine frame for the rest of the reply.
+constexpr std::size_t kCustomPhraseLimit = 128 * 1024;
 
 void appendJsonString(std::string& out, std::string_view value) {
     out.push_back('"');
@@ -194,9 +208,66 @@ std::optional<RawConfig> parseValueLines(std::string_view text) {
     return config;
 }
 
+// Shown as one list option, one phrase per line, so Settings edits it with
+// its ordinary option page.
+FCITX_CONFIGURATION(CustomPhraseText,
+                    Option<std::vector<std::string>> phrases{
+                        this, "Phrases",
+                        "每行一条：缩写,位置=短语（例如 dz,1=北京市海淀区）", {}};);
+
+std::optional<std::string> readCustomPhrase() {
+    auto file = StandardPaths::global().open(StandardPathsType::PkgData,
+                                             std::string(kCustomPhraseFile));
+    CustomPhraseText config;
+    if (file.isValid()) {
+        IFDStreamBuf buffer(file.fd());
+        std::istream in(&buffer);
+        std::vector<std::string> lines;
+        std::size_t total = 0;
+        for (std::string line; std::getline(in, line);) {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            total += line.size() + 1;
+            if (total > kCustomPhraseLimit)
+                return std::nullopt;
+            lines.push_back(std::move(line));
+        }
+        config.phrases.setValue(std::move(lines));
+    }
+    return configurationJson(config);
+}
+
+bool writeCustomPhrase(Instance& instance, const RawConfig& raw) {
+    CustomPhraseText config;
+    config.load(raw, true);
+    std::string text;
+    for (const auto& line : *config.phrases) {
+        text.append(line);
+        text.push_back('\n');
+    }
+    if (text.size() > kCustomPhraseLimit)
+        return false;
+    const bool saved = StandardPaths::global().safeSave(
+        StandardPathsType::PkgData, std::string(kCustomPhraseFile), [&text](int fd) {
+            OFDStreamBuf buffer(fd);
+            std::ostream out(&buffer);
+            out.write(text.data(), static_cast<std::streamsize>(text.size()));
+            out.flush();
+            return static_cast<bool>(out);
+        });
+    if (!saved)
+        return false;
+    // Pinyin reloads the file when this sub-configuration is set.
+    if (auto* pinyin = instance.addonManager().addon("pinyin"))
+        pinyin->setSubConfig("customphrase", RawConfig{});
+    return true;
+}
+
 } // namespace
 
 std::optional<std::string> fcitxConfigGet(Instance& instance, std::string_view uri) {
+    if (uri == kCustomPhraseUri)
+        return readCustomPhrase();
     if (uri == kGlobalUri)
         return configurationJson(instance.globalConfig().config());
     if (uri == kAddonsUri)
@@ -233,6 +304,8 @@ bool fcitxConfigSet(Instance& instance, std::string_view uri, std::string_view v
     auto config = parseValueLines(value);
     if (!config)
         return false;
+    if (uri == kCustomPhraseUri)
+        return writeCustomPhrase(instance, *config);
     if (uri == kGlobalUri) {
         auto& global = instance.globalConfig();
         RawConfig previous;
