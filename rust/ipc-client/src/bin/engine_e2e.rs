@@ -1116,7 +1116,9 @@ fn run_input_helpers(client: &mut EngineClient) -> Result<(), String> {
     let committed = client
         .process_key(context, VK_RETURN, 0, 0)
         .ok_or("quick input commit transport failed")?;
-    if committed.commit != b"abc" {
+    // Pinyin's v mode types text that starts with v ("vim", "vs"), which pinyin
+    // itself never forms.
+    if committed.commit != b"vabc" {
         return Err(format!(
             "the v mode did not commit the typed letters: {}",
             utf8(&committed.commit)
