@@ -205,10 +205,12 @@ std::optional<std::string> inputMethodAddon(const std::filesystem::path& file) {
 std::string startupAddonList(const EngineConfig& config,
                              const std::set<std::string>& packageAddons) {
     // fullwidth: Shift+Space full/half width. quickphrase: the pinyin "v" mode
-    // and quick phrases. unicode: Ctrl+Alt+Shift+U character search.
+    // and quick phrases. unicode: Ctrl+Alt+Shift+U character search. spell:
+    // English word candidates in pinyin.
     std::set<std::string> addons{
-        "windowskeyboard", "pinyin",  "punctuation", "pinyinhelper", "chttrans",
-        "luaaddonloader",  "imeapi",  "fullwidth",   "quickphrase",  "unicode",
+        "windowskeyboard", "pinyin",      "punctuation", "pinyinhelper", "chttrans",
+        "luaaddonloader",  "imeapi",      "fullwidth",   "quickphrase",  "unicode",
+        "spell",
     };
     addons.insert(packageAddons.begin(), packageAddons.end());
     for (const auto& id : config.enabled) {

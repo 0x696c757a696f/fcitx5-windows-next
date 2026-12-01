@@ -111,7 +111,7 @@ Copy-Item -LiteralPath (Join-Path $core 'share') -Destination $root -Recurse
 foreach ($relative in @('lib/cmake', 'lib/pkgconfig', 'share/cmake', 'share/metainfo',
                          'share/applications', 'share/fcitx5/testing',
                          'bin/fcitx5-configtool', 'bin/fcitx5-diagnose',
-                         'bin/scel2org5.exe')) {
+                         'bin/scel2org5.exe', 'lib/fcitx5/libexec')) {
   $path = Join-Path $root $relative
   if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }

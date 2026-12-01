@@ -371,7 +371,7 @@ $msysSources = Convert-ToMsysPath $sources
 $msysStage = Convert-ToMsysPath $stage
 $msysBuild = Convert-ToMsysPath $buildRoot
 $common = "-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX='$msysStage'"
-Invoke-Msys "cmake -S '$msysSources/fcitx5' -B '$msysBuild/fcitx5-core' $common -DCMAKE_CXX_FLAGS=-fexperimental-library -DENABLE_DBUS=OFF -DENABLE_X11=OFF -DENABLE_WAYLAND=OFF -DENABLE_KEYBOARD=OFF -DENABLE_SERVER=OFF -DENABLE_TEST=OFF -DENABLE_TESTING_ADDONS=OFF -DBUILD_SPELL_DICT=OFF -DENABLE_DOC=OFF -DENABLE_LIBUUID=OFF -DENABLE_ENCHANT=OFF -DENABLE_EMOJI=OFF -DENABLE_XDGAUTOSTART=OFF; cmake --build '$msysBuild/fcitx5-core' --parallel; cmake --install '$msysBuild/fcitx5-core' --strip"
+Invoke-Msys "cmake -S '$msysSources/fcitx5' -B '$msysBuild/fcitx5-core' $common -DCMAKE_CXX_FLAGS=-fexperimental-library -DENABLE_DBUS=OFF -DENABLE_X11=OFF -DENABLE_WAYLAND=OFF -DENABLE_KEYBOARD=OFF -DENABLE_SERVER=OFF -DENABLE_TEST=OFF -DENABLE_TESTING_ADDONS=OFF -DBUILD_SPELL_DICT=ON -DENABLE_DOC=OFF -DENABLE_LIBUUID=OFF -DENABLE_ENCHANT=OFF -DENABLE_EMOJI=OFF -DENABLE_XDGAUTOSTART=OFF; cmake --build '$msysBuild/fcitx5-core' --parallel; cmake --install '$msysBuild/fcitx5-core' --strip"
 Invoke-Msys "PATH='$msysBuild/libime/bin:$msysStage/bin:/clang64/bin:/usr/bin:`$PATH' cmake -S '$msysSources/libime' -B '$msysBuild/libime' $common -DCMAKE_PREFIX_PATH='$msysStage' -DENABLE_TEST=OFF -DENABLE_DOC=OFF; PATH='$msysBuild/libime/bin:$msysStage/bin:/clang64/bin:/usr/bin:`$PATH' cmake --build '$msysBuild/libime' --parallel; cmake --install '$msysBuild/libime' --strip"
 foreach ($tool in @('libime_pinyindict', 'libime_tabledict', 'libime_slm_build_binary',
     'libime_prediction', 'libime_history', 'libime_migrate_fcitx4_table',
