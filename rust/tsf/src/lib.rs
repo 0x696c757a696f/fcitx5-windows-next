@@ -70,7 +70,8 @@ use windows::Win32::UI::TextServices::{
     GUID_PROP_INPUTSCOPE, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT, GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
     GUID_TFCAT_TIPCAP_UIELEMENTENABLED, GUID_TFCAT_TIP_KEYBOARD, IS_ALPHANUMERIC_PIN,
     IS_ALPHANUMERIC_PIN_SET, IS_NUMERIC_PASSWORD, IS_NUMERIC_PIN, IS_PASSWORD, IS_PRIVATE,
-    TF_ANCHOR_END, TF_DEFAULT_SELECTION, TF_ES_READ, TF_ES_READWRITE, TF_ES_SYNC, TF_SELECTION,
+    TF_ANCHOR_END, TF_DEFAULT_SELECTION, TF_ES_ASYNCDONTCARE, TF_ES_READ, TF_ES_READWRITE,
+    TF_ES_SYNC, TF_SELECTION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
 use windows_core::{
@@ -1424,6 +1425,10 @@ struct EngineKeyResult {
     delete_surrounding_offset: i32,
     delete_surrounding_size: u32,
     forward_key: bool,
+    /// The engine had no state for this context before the key: it was just
+    /// reconnected or restarted, so any preedit the TSF still shows is gone
+    /// on the engine side.
+    fresh_context: bool,
 }
 
 fn should_begin_candidate_ui(applied: bool, result: &EngineKeyResult) -> bool {
@@ -1433,12 +1438,52 @@ fn should_begin_candidate_ui(applied: bool, result: &EngineKeyResult) -> bool {
         && !result.candidates.is_empty()
 }
 
+/// Whether the composition the TSF holds no longer matches the engine: the
+/// engine gave no answer (timeout, back-off, restart), answered from a fresh
+/// context, or ignored the key while reporting no preedit. Left alone, the
+/// underlined text would stay in the document and Enter would only add a
+/// new line after it.
+fn composition_out_of_sync(result: Option<&EngineKeyResult>) -> bool {
+    match result {
+        None => true,
+        Some(result) => {
+            result.fresh_context
+                || (!result.handled && result.commit.is_empty() && result.preedit.is_empty())
+        }
+    }
+}
+
+/// How the TSF ends a composition the engine lost track of, so no key leaves
+/// the preedit stuck in the document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OrphanedComposition {
+    /// Keep the shown text in the document, as Enter does for raw input.
+    Commit,
+    /// Remove the shown text, as Escape does.
+    Clear,
+}
+
+fn orphaned_composition_action(virtual_key: u16) -> OrphanedComposition {
+    if virtual_key == VK_ESCAPE.0 {
+        OrphanedComposition::Clear
+    } else {
+        OrphanedComposition::Commit
+    }
+}
+
+/// Enter and Escape only end the composition; any other key still reaches
+/// the engine or the app after the shown text is committed.
+fn orphaned_composition_consumes_key(virtual_key: u16) -> bool {
+    virtual_key == VK_RETURN.0 || virtual_key == VK_ESCAPE.0
+}
+
 #[derive(Clone, Debug)]
 struct CachedKeyResult {
     context_id: u64,
     virtual_key: u32,
     key_flags: u32,
-    result: EngineKeyResult,
+    /// `None` when the engine gave no answer while a composition was open.
+    result: Option<EngineKeyResult>,
 }
 
 #[derive(Default)]
@@ -1957,6 +2002,9 @@ impl EngineClient {
                 .unwrap_or_default()
         ));
         let deadline = self.begin_request(new_context)?;
+        // A reconnect inside begin_request forgets every context, and the
+        // engine starts this one empty.
+        let fresh_context = !self.contexts.contains_key(&context_id);
         let request_id = common::engine_client::next_pipe_client_request_id();
         let mut context_state = self.contexts.get(&context_id).cloned().unwrap_or_default();
         let request = protocol::KeyRequest {
@@ -2076,6 +2124,7 @@ impl EngineClient {
                 delete_surrounding_offset: scalars.delete_surrounding_offset,
                 delete_surrounding_size: scalars.delete_surrounding_size,
                 forward_key: scalars.forward_key != 0,
+                fresh_context,
             }
             .tap_trace(),
         )
@@ -2139,6 +2188,7 @@ impl EngineClient {
                 delete_surrounding_offset: response.delete_surrounding_offset,
                 delete_surrounding_size: response.delete_surrounding_size,
                 forward_key: response.forward_key,
+                fresh_context: false,
             }
             .tap_trace(),
         )
@@ -2496,6 +2546,8 @@ struct TsfRuntimeState {
     modifier_chord: Option<ModifierChord>,
     engine_client: Option<EngineClient>,
     pending_key: Option<CachedKeyResult>,
+    /// A switch chord release eaten by OnTestKeyUp, applied in OnKeyUp.
+    pending_key_up: Option<CachedKeyResult>,
     candidate_context_id: Option<u64>,
     candidate_context: Option<ITfContext>,
     candidate_dispatch_window: *mut c_void,
@@ -2525,6 +2577,7 @@ impl TsfRuntimeState {
         self.modifier_chord = None;
         self.engine_client = None;
         self.pending_key = None;
+        self.pending_key_up = None;
         self.candidate_context_id = None;
         self.candidate_context = None;
         self.candidate_dispatch_window = null_mut();
@@ -2677,6 +2730,8 @@ impl ITfCandidateListUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
 enum TextEditAction {
     ApplyEngineResult(EngineKeyResult),
     ClearComposition,
+    /// Ends the composition and leaves its text in the document.
+    CommitComposition,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -3059,6 +3114,14 @@ impl ITfEditSession_Impl for Fcitx5TextEditSession_Impl {
                         let composition_range = unsafe { composition.GetRange()? };
                         Fcitx5TextEditSession::set_range_text(&composition_range, edit_cookie, "")?;
                         // SAFETY: Focus loss must terminate the composition.
+                        unsafe { composition.EndComposition(edit_cookie)? };
+                    }
+                    *self.resulting_composition.borrow_mut() = None;
+                }
+                TextEditAction::CommitComposition => {
+                    if let Some(composition) = &self.current_composition {
+                        // SAFETY: The composition belongs to this active edit
+                        // session; ending it keeps the text of its range.
                         unsafe { composition.EndComposition(edit_cookie)? };
                     }
                     *self.resulting_composition.borrow_mut() = None;
@@ -3593,7 +3656,13 @@ impl Fcitx5TsfService {
         )
     }
 
-    fn cached_key_result(&self, context: &ITfContext, wparam: WPARAM) -> Option<EngineKeyResult> {
+    /// The engine answer OnTestKeyDown kept for this key. The outer `None`
+    /// means nothing was kept; the inner one that the engine gave no answer.
+    fn cached_key_result(
+        &self,
+        context: &ITfContext,
+        wparam: WPARAM,
+    ) -> Option<Option<EngineKeyResult>> {
         let context_id = Self::context_id(context);
         let virtual_key = wparam.0 as u32;
         let key_flags = Self::keyboard_state_flags(false);
@@ -3609,7 +3678,12 @@ impl Fcitx5TsfService {
         None
     }
 
-    fn store_pending_key(&self, context: &ITfContext, wparam: WPARAM, result: EngineKeyResult) {
+    fn store_pending_key(
+        &self,
+        context: &ITfContext,
+        wparam: WPARAM,
+        result: Option<EngineKeyResult>,
+    ) {
         let context_id = Self::context_id(context);
         self.runtime.borrow_mut().pending_key = Some(CachedKeyResult {
             context_id,
@@ -3684,6 +3758,15 @@ impl Fcitx5TsfService {
     }
 
     fn request_edit(&self, context: &ITfContext, action: TextEditAction) -> Result<bool> {
+        // Ending a composition must happen even where the host refuses a
+        // synchronous lock, such as during a focus change; the result is not
+        // needed right away, so TSF may run it as soon as the lock is free.
+        let lock_flags = match action {
+            TextEditAction::ApplyEngineResult(_) => TF_ES_SYNC | TF_ES_READWRITE,
+            TextEditAction::ClearComposition | TextEditAction::CommitComposition => {
+                TF_ES_ASYNCDONTCARE | TF_ES_READWRITE
+            }
+        };
         let (client_id, current_composition) = {
             let runtime = self.runtime.borrow();
             (runtime.client_id, runtime.composition.clone())
@@ -3702,11 +3785,11 @@ impl Fcitx5TsfService {
             applied.clone(),
         ));
         let edit_session = session.to_interface::<ITfEditSession>();
-        // SAFETY: The edit session is a live COM object and TF_ES_SYNC ensures it
-        // completes before the local references are released.
-        let session_result = unsafe {
-            context.RequestEditSession(client_id, &edit_session, TF_ES_SYNC | TF_ES_READWRITE)?
-        };
+        // SAFETY: The edit session is a live COM object. TSF keeps its own
+        // reference when it runs the session later, so the local references
+        // may be released before it runs.
+        let session_result =
+            unsafe { context.RequestEditSession(client_id, &edit_session, lock_flags)? };
         if session_result.is_err() || !*applied.borrow() {
             return Ok(false);
         }
@@ -3839,18 +3922,73 @@ impl Fcitx5TsfService {
         self.end_candidate_ui();
     }
 
-    /// Sends a held "Ctrl+Shift" or "Alt+Shift" switch hotkey to the engine
-    /// when its modifier is released with no other key pressed in between,
-    /// so Ctrl+Shift+T and similar shortcuts keep working.
-    fn finish_modifier_chord(&self, context: &ITfContext) {
-        let Some(chord) = self.runtime.borrow_mut().modifier_chord.take() else {
-            return;
+    /// Whether the TSF shows a composition in `context`.
+    fn composing_in(&self, context: &ITfContext) -> bool {
+        let runtime = self.runtime.borrow();
+        runtime.composition.is_some()
+            && runtime
+                .composition_context
+                .as_ref()
+                .is_some_and(|owner| Self::context_id(owner) == Self::context_id(context))
+    }
+
+    /// Whether `result` for a key in `context` leaves the TSF's composition
+    /// behind; see [`composition_out_of_sync`].
+    fn leaves_composition_behind(
+        &self,
+        context: &ITfContext,
+        result: Option<&EngineKeyResult>,
+    ) -> bool {
+        self.composing_in(context) && composition_out_of_sync(result)
+    }
+
+    /// Ends a composition the engine no longer knows about, then lets the
+    /// key do what the engine says, or what the app would do with it.
+    /// Returns whether the key is eaten.
+    fn resolve_out_of_sync_composition(
+        &self,
+        context: &ITfContext,
+        virtual_key: u16,
+        result: Option<EngineKeyResult>,
+    ) -> Result<bool> {
+        let action = orphaned_composition_action(virtual_key);
+        trace_event(&format!(
+            "composition_out_of_sync vk={virtual_key} action={action:?} engine_result={}",
+            result.is_some()
+        ));
+        let edit = match action {
+            OrphanedComposition::Commit => TextEditAction::CommitComposition,
+            OrphanedComposition::Clear => TextEditAction::ClearComposition,
         };
-        let Some(flags) = chord.released(common::engine_client::tick_milliseconds()) else {
-            return;
-        };
+        let _ = self.request_edit(context, edit);
+        {
+            let mut runtime = self.runtime.borrow_mut();
+            runtime.composition = None;
+            runtime.composition_context = None;
+        }
+        self.end_candidate_ui();
+        match result {
+            // A fresh engine context started a new preedit with this key.
+            Some(result)
+                if result.handled || !result.commit.is_empty() || !result.preedit.is_empty() =>
+            {
+                self.apply_engine_result(context, result)
+            }
+            _ => Ok(orphaned_composition_consumes_key(virtual_key)),
+        }
+    }
+
+    /// Sends a released switch chord ("Shift", "Ctrl+Shift" or "Alt+Shift")
+    /// to the engine when no other key was pressed while it was held, so
+    /// Ctrl+Shift+T and capital letters keep working. Returns the answer to
+    /// apply in OnKeyUp, which may change the document: the engine commits
+    /// the typed code when the hotkey switches the input method.
+    /// OnTestKeyUp may not edit the document itself.
+    fn take_modifier_chord_result(&self, context: &ITfContext) -> Option<Option<EngineKeyResult>> {
+        let chord = self.runtime.borrow_mut().modifier_chord.take()?;
+        let flags = chord.released(common::engine_client::tick_milliseconds())?;
         if Fcitx5TsfService::context_has_sensitive_input_scope(context) {
-            return;
+            return None;
         }
         let context_id = Self::context_id(context);
         let (virtual_key, scan_code, extended_key, keyboard_layout) =
@@ -3872,11 +4010,36 @@ impl Fcitx5TsfService {
                 )
             })
         };
-        if let Some(result) = result.filter(|result| result.handled) {
+        if result.as_ref().is_some_and(|result| result.handled) {
             trace_event("modifier_chord_switched_input_method");
-            let _ = self.apply_engine_result(context, result);
-            self.refresh_input_mode(context_id);
+            return Some(result);
         }
+        // A Shift tap is how many users leave a composition; never leave the
+        // preedit behind when the engine cannot answer it.
+        if flags == protocol::KEY_FLAG_SHIFT
+            && self.leaves_composition_behind(context, result.as_ref())
+        {
+            return Some(result);
+        }
+        None
+    }
+
+    /// Applies a chord answer kept by OnTestKeyUp. Returns whether the key
+    /// release is eaten.
+    fn apply_modifier_chord_result(
+        &self,
+        context: &ITfContext,
+        result: Option<EngineKeyResult>,
+    ) -> Result<bool> {
+        if self.leaves_composition_behind(context, result.as_ref()) {
+            self.resolve_out_of_sync_composition(context, VK_SHIFT.0, result)?;
+        } else if let Some(result) = result {
+            self.apply_engine_result(context, result)?;
+        } else {
+            return Ok(false);
+        }
+        self.refresh_input_mode(Self::context_id(context));
+        Ok(true)
     }
 }
 
@@ -3950,7 +4113,11 @@ impl ITfThreadMgrEventSink_Impl for Fcitx5TsfService_Impl {
             // another field, or to none, cancels it there.
             self.reconcile_terminated_composition();
             self.abandon_composition(focused_id);
-            self.runtime.borrow_mut().modifier_chord = None;
+            {
+                let mut runtime = self.runtime.borrow_mut();
+                runtime.modifier_chord = None;
+                runtime.pending_key_up = None;
+            }
             if let Some(context_id) = focused_id {
                 self.refresh_input_mode(context_id);
             }
@@ -4020,19 +4187,24 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
             if let Some(cached) = &self.runtime.borrow().pending_key {
                 let context_id = Fcitx5TsfService::context_id(context);
                 let key_flags = Fcitx5TsfService::keyboard_state_flags(false);
+                // Only eaten keys are kept.
                 if cached.context_id == context_id
                     && cached.virtual_key == wparam.0 as u32
                     && cached.key_flags == key_flags
                 {
-                    trace_event(if cached.result.handled {
-                        "on_test_key_down_cached_handled"
-                    } else {
-                        "on_test_key_down_cached_not_handled"
-                    });
-                    return Ok(BOOL(cached.result.handled as i32));
+                    trace_event("on_test_key_down_cached_handled");
+                    return Ok(BOOL(1));
                 }
             }
-            let Some(result) = self.engine_key_result(context, wparam, lparam, false) else {
+            let result = self.engine_key_result(context, wparam, lparam, false);
+            // OnKeyDown ends a composition the engine lost track of; the
+            // test may not edit the document itself.
+            if self.leaves_composition_behind(context, result.as_ref()) {
+                trace_event("on_test_key_down_composition_out_of_sync");
+                self.store_pending_key(context, wparam, result);
+                return Ok(BOOL(1));
+            }
+            let Some(result) = result else {
                 trace_event("on_test_key_down_no_engine_result");
                 return Ok(BOOL(0));
             };
@@ -4041,7 +4213,7 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
             // for any other key would answer a later press of the same key
             // without asking the engine, after a mouse mode switch, say.
             if handled {
-                self.store_pending_key(context, wparam, result);
+                self.store_pending_key(context, wparam, Some(result));
             } else {
                 self.runtime.borrow_mut().pending_key = None;
             }
@@ -4068,11 +4240,22 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                 let runtime = self.runtime.borrow();
                 runtime.active && !runtime.guard_fail_open
             };
-            match context.as_ref() {
-                Some(context) if usable => self.finish_modifier_chord(context),
-                _ => self.runtime.borrow_mut().modifier_chord = None,
-            }
-            Ok(BOOL(0))
+            let Some(context) = context.as_ref().filter(|_| usable) else {
+                self.runtime.borrow_mut().modifier_chord = None;
+                return Ok(BOOL(0));
+            };
+            let Some(result) = self.take_modifier_chord_result(context) else {
+                return Ok(BOOL(0));
+            };
+            // Eat the release so TSF calls OnKeyUp, where the document may
+            // be edited: the switch commits the typed code there.
+            self.runtime.borrow_mut().pending_key_up = Some(CachedKeyResult {
+                context_id: Fcitx5TsfService::context_id(context),
+                virtual_key: wparam.0 as u32,
+                key_flags: 0,
+                result,
+            });
+            Ok(BOOL(1))
         })
     }
 
@@ -4091,9 +4274,15 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                 trace_event("on_key_down_passthrough_scope_or_key");
                 return Ok(BOOL(0));
             }
-            let result = self
-                .cached_key_result(context, wparam)
-                .or_else(|| self.engine_key_result(context, wparam, lparam, false));
+            let result = match self.cached_key_result(context, wparam) {
+                Some(cached) => cached,
+                None => self.engine_key_result(context, wparam, lparam, false),
+            };
+            if self.leaves_composition_behind(context, result.as_ref()) {
+                let eaten =
+                    self.resolve_out_of_sync_composition(context, wparam.0 as u16, result)?;
+                return Ok(BOOL(eaten as i32));
+            }
             let Some(result) = result else {
                 self.state.borrow_mut().key_down(EngineResult::timeout());
                 trace_event("on_key_down_no_engine_result");
@@ -4130,18 +4319,40 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
     fn OnKeyUp(&self, context: Ref<ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         com_guard(Ok(BOOL(0)), || {
             trace_event("on_key_up_enter");
+            let mut eaten = false;
             if !context.is_null()
                 && self.runtime.borrow().active
                 && !self.runtime.borrow().guard_fail_open
             {
                 if let Ok(context) = context.ok() {
-                    if !Fcitx5TsfService::context_has_sensitive_input_scope(context) {
+                    let virtual_key = wparam.0 as u16;
+                    let context_id = Fcitx5TsfService::context_id(context);
+                    let kept = {
+                        let mut runtime = self.runtime.borrow_mut();
+                        runtime
+                            .pending_key_up
+                            .take()
+                            .filter(|kept| {
+                                kept.context_id == context_id
+                                    && kept.virtual_key == u32::from(virtual_key)
+                            })
+                            .map(|kept| kept.result)
+                    };
+                    // A host may call OnKeyUp without testing the key first.
+                    let chord = kept.or_else(|| {
+                        is_modifier_key(virtual_key)
+                            .then(|| self.take_modifier_chord_result(context))
+                            .flatten()
+                    });
+                    if let Some(result) = chord {
+                        eaten = self.apply_modifier_chord_result(context, result)?;
+                    } else if !Fcitx5TsfService::context_has_sensitive_input_scope(context) {
                         let _ = self.engine_key_result(context, wparam, lparam, true);
                     }
                 }
             }
             self.state.borrow_mut().key_up();
-            Ok(BOOL(0))
+            Ok(BOOL(eaten as i32))
         })
     }
 
@@ -4700,6 +4911,69 @@ mod tests {
             ModifierChord::pressed(Some(tap), protocol::KEY_FLAG_CONTROL, 1_200),
             None
         );
+    }
+
+    #[test]
+    fn a_composition_the_engine_lost_is_detected() {
+        // No answer at all: timeout, back-off or a stopped engine.
+        assert!(composition_out_of_sync(None));
+        // The engine ignored the key and has no preedit: it forgot the
+        // composition, for example after switching to English.
+        let forgotten = EngineKeyResult::default();
+        assert!(composition_out_of_sync(Some(&forgotten)));
+        // A reconnect gave the engine an empty context.
+        let fresh = EngineKeyResult {
+            handled: true,
+            preedit: "m".to_owned(),
+            fresh_context: true,
+            ..EngineKeyResult::default()
+        };
+        assert!(composition_out_of_sync(Some(&fresh)));
+        // Ordinary answers keep the composition in step.
+        let typing = EngineKeyResult {
+            handled: true,
+            preedit: "ni'hao".to_owned(),
+            ..EngineKeyResult::default()
+        };
+        assert!(!composition_out_of_sync(Some(&typing)));
+        let enter_commits_raw_code = EngineKeyResult {
+            handled: true,
+            commit: "nihao".to_owned(),
+            ..EngineKeyResult::default()
+        };
+        assert!(!composition_out_of_sync(Some(&enter_commits_raw_code)));
+        let escape_clears = EngineKeyResult {
+            handled: true,
+            ..EngineKeyResult::default()
+        };
+        assert!(!composition_out_of_sync(Some(&escape_clears)));
+        // A key the engine passes on while it still composes is not a loss.
+        let tab_passed_on = EngineKeyResult {
+            preedit: "ni'hao".to_owned(),
+            ..EngineKeyResult::default()
+        };
+        assert!(!composition_out_of_sync(Some(&tab_passed_on)));
+    }
+
+    #[test]
+    fn a_lost_composition_is_committed_except_on_escape() {
+        assert_eq!(
+            orphaned_composition_action(VK_ESCAPE.0),
+            OrphanedComposition::Clear
+        );
+        for key in [VK_RETURN.0, VK_SHIFT.0, VK_SPACE.0, VK_BACK.0, b'A' as u16] {
+            assert_eq!(
+                orphaned_composition_action(key),
+                OrphanedComposition::Commit
+            );
+        }
+        // Enter and Escape only end the composition: no new line, no
+        // Escape reaching the app.
+        assert!(orphaned_composition_consumes_key(VK_RETURN.0));
+        assert!(orphaned_composition_consumes_key(VK_ESCAPE.0));
+        for key in [VK_SPACE.0, VK_BACK.0, b'A' as u16, VK_OEM_PERIOD.0] {
+            assert!(!orphaned_composition_consumes_key(key));
+        }
     }
 
     #[test]
