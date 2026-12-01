@@ -26,6 +26,7 @@
 #include <ShlObj.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -676,6 +677,11 @@ class FcitxRuntime::Impl final {
     // Fcitx copies a switch to the other input contexts that share input state
     // (Settings > Advanced > Share Input State). Those contexts must then keep the
     // shared input method instead of being reset to the default on their next key.
+    // Pinyin learns from every commit, but Fcitx saves only after a long idle
+    // period or on exit; a crash or forced restart would lose what it learned.
+    bool userDataUnsaved{};
+    std::chrono::steady_clock::time_point lastCommit;
+
     bool switchedForAll{};
     std::set<std::string> switchedPrograms;
 
@@ -827,6 +833,10 @@ class FcitxRuntime::Impl final {
             contentLocaleToString(fcitx5_engine_core_content_locale_for_input_method(
                 instance ? instance->inputMethod(&context).c_str() : ""));
         output.commitUtf8 = context.takeCommit();
+        if (!output.commitUtf8.empty()) {
+            lastCommit = std::chrono::steady_clock::now();
+            userDataUnsaved = true;
+        }
         auto [preedit, caretOffset] = readPreedit(context);
         output.preeditUtf8 = std::move(preedit);
         output.preeditCaretUtf8 = caretOffset;
@@ -1476,6 +1486,15 @@ void FcitxRuntime::reloadConfigIfChanged() {
         throw;
     }
     impl_->configReadStamp = stamp;
+}
+
+void FcitxRuntime::saveUserDataWhenIdle() {
+    constexpr auto kQuietTime = std::chrono::seconds(10);
+    if (!impl_->instance || !impl_->userDataUnsaved ||
+        std::chrono::steady_clock::now() - impl_->lastCommit < kQuietTime)
+        return;
+    impl_->userDataUnsaved = false;
+    impl_->instance->save();
 }
 
 std::optional<std::string> FcitxRuntime::configGet(std::string_view uri) {

@@ -103,6 +103,9 @@ class FcitxRuntime final {
     // so enabled input methods, the default and candidate options take
     // effect without restarting the engine.
     void reloadConfigIfChanged();
+    // Saves what the input methods learned (user words, history) once typing
+    // has paused for a few seconds, so a crash or restart does not lose it.
+    void saveUserDataWhenIdle();
     // Settings' access to Fcitx configurations; see fcitx_config_bridge.h.
     [[nodiscard]] std::optional<std::string> configGet(std::string_view uri);
     [[nodiscard]] bool configSet(std::string_view uri, std::string_view value);

@@ -96,6 +96,10 @@ void FcitxDispatcher::watch() {
                 runtime_->reloadConfigIfChanged();
             } catch (...) {
             }
+            try {
+                runtime_->saveUserDataWhenIdle();
+            } catch (...) {
+            }
         });
         if (std::chrono::steady_clock::now() < nextHeartbeat)
             continue;
