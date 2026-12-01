@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "입력기 엔진이 응답하지 않습니다"
   ,"settings.fcitx.error.invalid": "엔진이 읽을 수 없는 옵션을 보냈습니다"
   ,"settings.input.options": "옵션"
+  ,"settings.excluded_apps.section": "입력기를 사용하지 않는 앱"
+  ,"settings.excluded_apps.hint": "한 줄에 프로그램 이름 하나(예: game.exe). 이 앱에서는 키가 그대로 영문으로 입력되어 입력기와 충돌하는 게임에 적합합니다. 이후에 시작한 앱부터 적용됩니다."
+  ,"settings.excluded_apps.save_failed": "앱 목록을 저장할 수 없습니다: {error}"
 }

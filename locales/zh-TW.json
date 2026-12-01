@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "輸入法引擎沒有回應"
   ,"settings.fcitx.error.invalid": "引擎傳回的設定無法辨識"
   ,"settings.input.options": "選項"
+  ,"settings.excluded_apps.section": "不使用輸入法的程式"
+  ,"settings.excluded_apps.hint": "每行一個程式名稱，例如 game.exe。這些程式裡按鍵直接輸入英文，適合與輸入法衝突的遊戲。變更對之後啟動的程式生效。"
+  ,"settings.excluded_apps.save_failed": "無法儲存程式清單：{error}"
 }

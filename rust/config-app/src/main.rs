@@ -1823,6 +1823,68 @@ fn windui_sign_in_startup_settings(locale: &LocaleCatalog) -> WindUiElement {
     )
 }
 
+/// The TSF reads this file (one executable name per line) when an app starts
+/// and leaves the apps it lists without key handling.
+const EXCLUDED_APPS_FILE_NAME: &str = "tsf-excluded-apps.txt";
+
+fn excluded_apps_path() -> Option<PathBuf> {
+    fcitx5_windows_common_core::default_fcitx5_data_root_for_current_process()
+        .map(|root| root.join(EXCLUDED_APPS_FILE_NAME))
+}
+
+/// Writes the list through a temporary file so the TSF never reads half of it.
+fn save_excluded_apps(path: &Path, text: &str) -> std::io::Result<()> {
+    let mut body = text.trim_end().to_owned();
+    if !body.is_empty() {
+        body.push('\n');
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let staged = path.with_extension("txt.new");
+    fs::write(&staged, body)?;
+    fs::rename(&staged, path)
+}
+
+/// Apps where keys should reach the app unchanged, such as games whose
+/// anti-cheat does not get along with input methods.
+fn windui_excluded_apps_settings(locale: &LocaleCatalog) -> WindUiElement {
+    let path = excluded_apps_path();
+    let initial = path
+        .as_deref()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    let text = windui_signal(initial);
+    let failed = locale.text("settings.excluded_apps.save_failed");
+    let mut saved = text.get();
+    save_on_change(
+        move || text.version(),
+        SETTINGS_SAVE_DELAY,
+        move |ctx| {
+            let next = text.get();
+            if next == saved {
+                return;
+            }
+            let result = path
+                .as_deref()
+                .ok_or_else(|| std::io::Error::other("no data directory"))
+                .and_then(|path| save_excluded_apps(path, &next));
+            match result {
+                Ok(()) => saved = next,
+                Err(error) => ctx.toast_err(failed.replace("{error}", &error.to_string())),
+            }
+        },
+    );
+    windui_settings_card(WindUiElement::setting_row_desc(
+        locale.text("settings.excluded_apps.section"),
+        locale.text("settings.excluded_apps.hint"),
+        WindUiElement::text_input(text, "game.exe")
+            .multiline()
+            .width(260)
+            .height(120),
+    ))
+}
+
 fn windui_settings_root(
     plugin_snapshot: WindUiSignal<PluginManagerSnapshot>,
     plugin_busy: WindUiSignal<bool>,
@@ -1913,7 +1975,8 @@ fn windui_settings_root(
                 &locale.text("settings.input.subtitle"),
             ))
             .child(input_method_settings)
-            .child(windui_sign_in_startup_settings(&locale)),
+            .child(windui_sign_in_startup_settings(&locale))
+            .child(windui_excluded_apps_settings(&locale)),
     );
 
     let appearance_page = WindUiElement::scroll().fill().child(
