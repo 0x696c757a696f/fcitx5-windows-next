@@ -23,19 +23,26 @@
 //! - `sys`：`poll(2)` 与跨线程唤醒管道。
 //! - 文字渲染见 `crate::text::linux`。
 //!
+//! - `tray_sni` / `notify`：系统托盘（StatusNotifierItem + dbusmenu）与桌面通知
+//!   （`org.freedesktop.Notifications`），走会话总线；仅 X11 后端接入（见 `docs/LINUX_PORTING.md`）。
+//!
 //! 尚未实现（调用处均为空操作并记日志，API 形状与其它平台一致，下游不必分支）：
-//! 系统托盘、文件拖出、零窗口常驻模式、GPU 后端。
+//! 文件拖出、GPU 后端；原生 Wayland 后端下的托盘与零窗口常驻（常驻模式固定走 X11 / XWayland）。
 //! 现状与路线见 `docs/LINUX_PORTING.md`。
 
 pub mod clipboard;
 mod dnd;
+mod dnd_source;
+mod drag_image;
 pub(crate) mod file_dialog;
 mod host;
 mod hotkey;
 mod ime;
 mod keys;
+mod notify;
 pub(crate) mod startup;
 pub(crate) mod sys;
+mod tray_sni;
 #[cfg(feature = "wayland")]
 mod wayland;
 mod x11;
@@ -43,13 +50,14 @@ mod x11;
 use super::{AppHandler, WindowConfig};
 
 /// 运行应用：截屏模式离屏渲染存盘；否则按 [`choose_backend`] 连接合成器 / X 服务器，
-/// 创建窗口进入事件循环。
+/// 创建窗口进入事件循环。返回 `false` = 没能（继续）运行：连不上显示 / 显示连接丢失；
+/// 其余（含二次实例转发后退出、截图、用户退出）为 `true`。
 pub(crate) fn run(
     cfg: WindowConfig,
     mut handler: Box<dyn AppHandler>,
     waker: Option<std::sync::Arc<crate::sync::WakerShared>>,
     single: Option<crate::single_instance::SingleInstance>,
-) {
+) -> bool {
     super::apply_motion_level(&cfg, system_reduces_motion);
     crate::ui::caret::set_blink_period_ms(if super::motion_forced_off(&cfg) {
         None
@@ -59,18 +67,11 @@ pub(crate) fn run(
 
     if let Some(path) = cfg.screenshot.clone() {
         super::run_offscreen(&cfg, &mut handler, &path);
-        return;
-    }
-    // 与 macOS 同理：常驻模式尚未落地时明确拒绝，而不是退化成开一个窗口。
-    if cfg.resident {
-        eprintln!(
-            "[windui] 常驻模式（App::run_resident）目前仅支持 Windows，Linux 尚未实现，进程退出"
-        );
-        return;
+        return true;
     }
     if let Some(si) = &single {
         if !crate::single_instance::arbitrate(&si.app_id) {
-            return;
+            return true;
         }
     }
     let forced = std::env::var("WINDUI_BACKEND").ok();
@@ -86,10 +87,18 @@ pub(crate) fn run(
         ),
         None => {}
     }
-    if choice == Choice::Wayland {
+    // 常驻（零窗口）模式与托盘目前只接入了 X11 后端：Wayland 会话经 XWayland 运行。
+    if choice == Choice::Wayland && cfg.resident {
+        eprintln!(
+            "[windui] 常驻模式暂只支持 X11 后端，忽略 WINDUI_BACKEND=wayland（经 XWayland 运行）"
+        );
+    } else if choice == Choice::Wayland {
         #[cfg(feature = "wayland")]
         match wayland::connect() {
-            Ok(session) => return wayland::run_windowed(session, cfg, handler, waker, single),
+            Ok(session) => {
+                wayland::run_windowed(session, cfg, handler, waker, single);
+                return true;
+            }
             // 显式指定也回退：程序起不来比「还是 XWayland」糟得多。eprintln 而非只记日志，
             // 点名要 Wayland 的人需要看得见这次没如愿。
             Err(e) => {
@@ -97,7 +106,18 @@ pub(crate) fn run(
             }
         }
     }
-    x11::run_windowed(cfg, handler, waker, single);
+    x11::run_windowed(cfg, handler, waker, single)
+}
+
+/// 系统托盘此刻是否可用：会话总线上有 `org.kde.StatusNotifierWatcher`。
+/// 连不上总线、没有 Watcher（未装扩展的 GNOME、无头机器）都返回 `false`，不 panic。
+pub(crate) fn tray_supported() -> bool {
+    tray_sni::supported_on(&tray_sni::Bus::Session)
+}
+
+/// 此刻能否连上 X 显示（常驻模式只走 X11，Wayland 会话经 XWayland）。连上即断开。
+pub(crate) fn resident_available() -> bool {
+    x11::can_connect(None)
 }
 
 /// 运行期选定的显示后端。
@@ -231,21 +251,22 @@ pub fn open_url(url: &str) {
     }
 }
 
-/// 拖出到外部程序。Linux 侧（XDND 源端）尚未接入：返回 `None`，语义同 macOS 侧。
+/// 拖出到外部程序。X11 后端走 XDND 源端（见 `dnd_source`）；原生 Wayland 后端尚未接入，
+/// 返回 `None`。
 pub fn drag_files(
-    _paths: &[impl AsRef<std::path::Path>],
-    _allow_move: bool,
+    paths: &[impl AsRef<std::path::Path>],
+    allow_move: bool,
 ) -> crate::platform::DragEffect {
-    crate::platform::DragEffect::None
+    drag_files_with(paths, allow_move, None)
 }
 
-/// 见 win32 `drag_files_with`。拖出未接入，`before_drop` 不会被调。
+/// 见 win32 `drag_files_with`。`before_drop` 的调用时机见 `dnd_source` 模块文档。
 pub fn drag_files_with(
-    _paths: &[impl AsRef<std::path::Path>],
-    _allow_move: bool,
-    _before_drop: Option<Box<dyn FnOnce() -> bool>>,
+    paths: &[impl AsRef<std::path::Path>],
+    allow_move: bool,
+    before_drop: Option<Box<dyn FnOnce() -> bool>>,
 ) -> crate::platform::DragEffect {
-    crate::platform::DragEffect::None
+    dnd_source::drag_files_with(paths, allow_move, before_drop)
 }
 
 /// 见 `win32::single_window_open`。Linux 的窗口登记表还没接常驻模式，恒为 `false`
@@ -257,6 +278,48 @@ pub(crate) fn single_window_open(_key: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 在「没有 DISPLAY」的环境里跑 `f`，跑完还原。环境变量是进程级的，测试并行，故串行加锁。
+    fn without_display<R>(f: impl FnOnce() -> R) -> R {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        /// 出作用域（含 `f` panic）时还原被清掉的环境变量。
+        struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                for (k, v) in self.0.drain(..) {
+                    match v {
+                        Some(v) => std::env::set_var(k, v),
+                        None => std::env::remove_var(k),
+                    }
+                }
+            }
+        }
+        let _restore = Restore(
+            ["DISPLAY", "WINDUI_BACKEND"]
+                .map(|k| (k, std::env::var_os(k)))
+                .into(),
+        );
+        std::env::remove_var("DISPLAY");
+        std::env::remove_var("WINDUI_BACKEND");
+        f()
+    }
+
+    #[test]
+    fn resident_unavailable_without_display() {
+        assert!(!without_display(resident_available));
+    }
+
+    #[test]
+    fn run_resident_returns_false_without_display() {
+        use crate::platform::Tray;
+        let started = without_display(|| {
+            crate::app::App::resident("t")
+                .tray(Tray::new())
+                .run_resident()
+        });
+        assert!(!started, "连不上 X 显示：必须告诉调用方没起来");
+    }
 
     #[test]
     fn unset_defaults_to_x11_even_with_wayland_compiled() {

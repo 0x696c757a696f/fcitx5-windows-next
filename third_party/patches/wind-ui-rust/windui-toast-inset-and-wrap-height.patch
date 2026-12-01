@@ -1,8 +1,8 @@
 diff --git a/src/app/toast.rs b/src/app/toast.rs
-index 4548924..1508a9f 100644
+index 682bfc9..d2599e3 100644
 --- a/src/app/toast.rs
 +++ b/src/app/toast.rs
-@@ -233,7 +233,7 @@ impl ToastHost {
+@@ -244,7 +244,7 @@ impl ToastHost {
      /// （过期条已由 `retain_live_toasts` 在建 canvas 前清除）。命中矩形逐帧重算，
      /// 写回每条自己的 `hit` 字段供点击测试使用。
      pub(super) fn paint(&mut self, canvas: &mut dyn Canvas, theme: &Theme, ws: Size, now_ms: u64) {
@@ -12,10 +12,10 @@ index 4548924..1508a9f 100644
              let alpha = toast.alpha(now_ms);
              let pal = &theme.palette;
 diff --git a/src/core.rs b/src/core.rs
-index b79c638..9f499f0 100644
+index 0e78ea4..79a0d30 100644
 --- a/src/core.rs
 +++ b/src/core.rs
-@@ -8089,6 +8089,26 @@ mod tests {
+@@ -9125,6 +9125,26 @@ mod tests {
          assert_eq!(tree.get(sid).unwrap().measured.h, 40);
      }
  
@@ -43,10 +43,10 @@ index b79c638..9f499f0 100644
      #[test]
      fn line_height_scales_text_node_height() {
 diff --git a/src/theme.rs b/src/theme.rs
-index 65813ec..d3819f9 100644
+index a53121c..c0b9506 100644
 --- a/src/theme.rs
 +++ b/src/theme.rs
-@@ -1513,6 +1513,9 @@ pub struct ToastTheme {
+@@ -1566,6 +1566,9 @@ pub struct ToastTheme {
      pub shadow_dy: Option<f32>,
      pub shadow_blur: Option<f32>,
      pub shadow_color: Option<Color>,
@@ -56,7 +56,7 @@ index 65813ec..d3819f9 100644
  }
  
  impl ToastTheme {
-@@ -1555,6 +1558,10 @@ impl ToastTheme {
+@@ -1608,6 +1611,10 @@ impl ToastTheme {
      pub fn corner(&self, m: &Metrics) -> f32 {
          self.corner.unwrap_or(m.corner_md)
      }
@@ -67,7 +67,7 @@ index 65813ec..d3819f9 100644
  }
  
  /// 完整主题：base（palette/metrics）+ 各控件覆盖层。
-@@ -1634,6 +1641,17 @@ pub fn set_current(theme: Rc<Theme>) {
+@@ -1687,6 +1694,17 @@ pub fn set_current(theme: Rc<Theme>) {
  
  #[cfg(test)]
  mod tests {
@@ -86,10 +86,10 @@ index 65813ec..d3819f9 100644
      /// 表后面，`to_toml` 会直接报错。往返一次钉住两头。
      #[test]
 diff --git a/src/ui/mod.rs b/src/ui/mod.rs
-index cbc8ecd..9fbf9b9 100644
+index 0a53d59..de662d9 100644
 --- a/src/ui/mod.rs
 +++ b/src/ui/mod.rs
-@@ -4828,6 +4828,13 @@ impl Element {
+@@ -5415,6 +5415,13 @@ impl Element {
          self.height = Dimension::Match;
          self
      }

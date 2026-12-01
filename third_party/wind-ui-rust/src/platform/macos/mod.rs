@@ -10,12 +10,15 @@
 //!   多窗口也在此：登记表 `WINDOWS` 兼任子窗 `NSWindow` 的所有者（对照 win32 那张只存
 //!   `HWND` 的名册——差别的来由见该常量的说明）。
 //! - `clipboard`：`NSPasteboard`。
+//! - `dragdrop`：拖出文件到外部程序（`NSDraggingSession`）。
 //! - `tray`：`NSStatusItem` 托盘（图标 + 左键/双击 + 原生右键菜单）。
 //! - 文字渲染见 `crate::text::coretext`（Core Text）。
 //!
 //! 逐项对照实现见 `docs/MACOS_PORTING.md` 与 `platform/win32/mod.rs`。
 
 pub mod clipboard;
+mod dragdrop;
+pub(crate) mod file_icon;
 pub mod hotkey;
 pub mod open_files;
 pub mod tray;
@@ -30,7 +33,7 @@ pub(crate) fn run(
     mut handler: Box<dyn AppHandler>,
     waker: Option<std::sync::Arc<crate::sync::WakerShared>>,
     single: Option<crate::single_instance::SingleInstance>,
-) {
+) -> bool {
     super::apply_motion_level(&cfg, os_reduce_motion);
     // 光标闪烁走**插入符**设置（`NSTextInsertionPointBlinkPeriod*`），不跟"减弱动态效果"
     // 走：两者在系统里本就是分开的开关。应用把动效强制关死时连它一起关。
@@ -43,7 +46,7 @@ pub(crate) fn run(
     if let Some(path) = cfg.screenshot.clone() {
         // 离屏渲染走平台无关的共享实现（与 win32 后端共用）。
         super::run_offscreen(&cfg, &mut handler, &path);
-        return;
+        return true;
     }
     // TODO(macOS): 零窗口常驻模式（`App::run_resident`）尚未实现。
     //
@@ -61,7 +64,7 @@ pub(crate) fn run(
         eprintln!(
             "[windui] 常驻模式（App::run_resident）目前仅支持 Windows，macOS 尚未实现，进程退出"
         );
-        return;
+        return false;
     }
     // 单实例仲裁（应用若已在 main 里 claim_instance 过，这里直接放行）：二次实例把 argv
     // 转发给首实例后直接返回、不建窗口。
@@ -71,10 +74,11 @@ pub(crate) fn run(
     // 时失效。argv 的转发必须由这一层自己做，不能指望系统的单实例语义。
     if let Some(si) = &single {
         if !crate::single_instance::arbitrate(&si.app_id) {
-            return;
+            return true;
         }
     }
     window::run_windowed(cfg, handler, waker, single);
+    true
 }
 
 /// 把应用带到前台。**所有激活都必须走这里，不要直接 `app.activate()`。**
@@ -154,24 +158,7 @@ pub(crate) fn system_prefers_dark() -> bool {
         .is_some_and(|s| s.to_string().eq_ignore_ascii_case("dark"))
 }
 
-/// 拖出到外部程序。macOS 侧（`NSDraggingSession`）尚未接入：暂时什么都不做、
-/// 返回 [`DragEffect::None`](crate::platform::DragEffect::None)，让调用方按"没落到任何
-/// 地方"处理，API 形状与 win32 一致，下游不必按平台分支。
-pub fn drag_files(
-    _paths: &[impl AsRef<std::path::Path>],
-    _allow_move: bool,
-) -> crate::platform::DragEffect {
-    crate::platform::DragEffect::None
-}
-
-/// 见 win32 `drag_files_with`。拖出未接入，`before_drop` 不会被调。
-pub fn drag_files_with(
-    _paths: &[impl AsRef<std::path::Path>],
-    _allow_move: bool,
-    _before_drop: Option<Box<dyn FnOnce() -> bool>>,
-) -> crate::platform::DragEffect {
-    crate::platform::DragEffect::None
-}
+pub use dragdrop::{drag_files, drag_files_with};
 
 /// 用户偏好的界面语言（BCP-47，按优先级排序）。对照 win32 `GetUserPreferredUILanguages`。
 ///

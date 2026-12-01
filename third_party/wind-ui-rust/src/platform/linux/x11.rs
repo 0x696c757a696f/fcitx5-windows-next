@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use tiny_skia::Pixmap;
 use x11rb::connection::{Connection, RequestConnection};
-use x11rb::properties::{WmSizeHints, WmSizeHintsSpecification};
+use x11rb::properties::{AspectRatio, WmSizeHints, WmSizeHintsSpecification};
 use x11rb::protocol::xproto::{
     self, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConfigureWindowAux,
     ConnectionExt as _, CreateGCAux, CreateWindowAux, EventMask, Gravity, ImageFormat, ImageOrder,
@@ -45,11 +45,12 @@ use super::host::{
 use super::hotkey::Hotkeys;
 use super::ime::{Ime, ImeOut};
 use super::keys::{self, Keymap};
+use super::tray_sni::{Bus, TrayHost};
 use crate::event::{
     CursorShape, Key, KeyEvent, MouseButton, PointerEvent, PointerKind, Preedit, WindowOp,
 };
 use crate::geometry::{Color, Point, Rect};
-use crate::platform::{AppHandler, NewWindow, WindowConfig};
+use crate::platform::{AppHandler, NewWindow, TrayAction, WindowConfig};
 
 x11rb::atom_manager! {
     pub(super) Atoms: AtomsCookie {
@@ -64,6 +65,7 @@ x11rb::atom_manager! {
         _NET_WM_STATE,
         _NET_WM_STATE_MAXIMIZED_VERT,
         _NET_WM_STATE_MAXIMIZED_HORZ,
+        _NET_WM_STATE_FULLSCREEN,
         _NET_WM_STATE_HIDDEN,
         _NET_WM_STATE_MODAL,
         _NET_WM_STATE_SKIP_TASKBAR,
@@ -119,6 +121,8 @@ struct Win {
     /// `on_window_shown`——契约是「隐藏→可见」的跃迁，不含首次显示与从最小化还原。
     hidden: bool,
     maximized: bool,
+    /// 是否已进入 EWMH 全屏（`_NET_WM_STATE_FULLSCREEN`）。全屏时不画外框与圆角、没有缩放边。
+    fullscreen: bool,
     minimized: bool,
     intervals: Intervals,
     capturing: bool,
@@ -174,6 +178,14 @@ struct X11 {
     upload_buf: Vec<u8>,
     /// 主窗口：托盘 / 热键的「唤出窗口」指的是它。
     main: Window,
+    /// 零窗口常驻模式：没有主窗，窗口全关也不退出（见 `WindowConfig::resident`）。
+    resident: bool,
+    /// 托盘「退出」已执行：常驻模式靠它结束事件循环（那里窗口集合为空是常态）。
+    quit: bool,
+    /// 系统托盘（未配置为 `None`；总线 / Watcher 不可用时内部降级，见 `tray_sni`）。
+    tray: Option<TrayHost>,
+    /// 应用级周期回调（`App::on_interval`）：常驻模式下没有主窗可挂，归这里。
+    app_intervals: Intervals,
     atoms: Atoms,
     root: Window,
     screen_w: i32,
@@ -186,8 +198,9 @@ struct X11 {
     /// 的角没人混合会成黑块，此时退回方角（像素 alpha 全 255，不重建窗口也能正常显示）。
     composited: bool,
     scale: f32,
-    /// 前 6 个按 `cursor_index` 对应 `CursorShape`，其后 8 个是缩放边方向（`RESIZE_CURSOR_BASE + dir`）。
-    cursors: [xproto::Cursor; CURSOR_COUNT],
+    /// 前 6 个按 `cursor_index` 对应 `CursorShape`，其后 8 个是缩放边方向（`RESIZE_CURSOR_BASE + dir`），
+    /// 最后一个（`HIDDEN_CURSOR`）是全透明光标，对应 `CursorShape::Hidden`。
+    cursors: [xproto::Cursor; CURSOR_TOTAL],
     keymap: Keymap,
     windows: Vec<Win>,
     last_anim_frame: Instant,
@@ -196,13 +209,19 @@ struct X11 {
     alt_down: bool,
 }
 
-/// 连接 X 服务器并运行，阻塞至最后一个窗口关闭。
+/// 能否连上 X 服务器（连上即断开）。`display` 为 `None` 时按 `DISPLAY` 环境变量。
+pub(super) fn can_connect(display: Option<&str>) -> bool {
+    RustConnection::connect(display).is_ok()
+}
+
+/// 连接 X 服务器并运行，阻塞至最后一个窗口关闭。返回 `false` = 没能启动（连不上 / 初始化
+/// 失败）或运行中 X 连接丢失；窗口全关 / 托盘退出等正常结束为 `true`。
 pub(super) fn run_windowed(
     mut cfg: WindowConfig,
     handler: Box<dyn AppHandler>,
     waker: Option<std::sync::Arc<crate::sync::WakerShared>>,
     single: Option<crate::single_instance::SingleInstance>,
-) {
+) -> bool {
     let (conn, screen_num) = match RustConnection::connect(None) {
         Ok(c) => c,
         Err(e) => {
@@ -210,28 +229,42 @@ pub(super) fn run_windowed(
                 "[windui] 无法连接 X 服务器（DISPLAY={:?}）：{e}。Wayland 会话需要启用 XWayland。",
                 std::env::var("DISPLAY").ok()
             );
-            return;
+            return false;
         }
     };
     let Some(mut x) = X11::new(conn, screen_num) else {
         eprintln!("[windui] X 服务器初始化失败（不支持的像素格式或原子请求失败）");
-        return;
+        return false;
     };
-    if cfg.tray.is_some() {
-        log::warn!("Linux 后端暂不支持系统托盘，托盘配置被忽略");
+    if let Some(t) = cfg.tray.take() {
+        x.tray = Some(TrayHost::install(t, &Bus::Session));
     }
     if cfg.renderer.requires_gpu() {
         eprintln!("[windui] Renderer::Gpu 在 Linux 后端尚不可用，改用软件渲染");
     }
-    let main = x.create_window(&cfg, handler, None);
-    x.main = main;
+    x.resident = cfg.resident;
+    if cfg.resident {
+        x.app_intervals = Intervals::new(crate::app::app_interval_durations(), Instant::now());
+    }
+    // 常驻模式不建主窗（`main` 恒为 0，即「没有」），窗口日后由托盘 / 热键回调按需建出。
+    let main = if cfg.resident {
+        0
+    } else {
+        let main = x.create_window(&cfg, handler, None);
+        x.main = main;
+        main
+    };
     // 桌面启动器给的启动 id（见 `startup`）：映射前挂到主窗口上，映射后广播 remove——两者都是
     // 启动器停止转圈的信号（WM 认前者、启动器的监视端认后者）。隐藏启动也照发 remove。
-    let startup_id = super::startup::take(false);
+    let startup_id = if main != 0 {
+        super::startup::take(false)
+    } else {
+        None
+    };
     if let Some(id) = &startup_id {
         x.set_startup_id(main, id);
     }
-    if cfg.start_hidden {
+    if cfg.start_hidden && main != 0 {
         if let Some(i) = x.idx(main) {
             x.windows[i].hidden = true;
         }
@@ -240,7 +273,7 @@ pub(super) fn run_windowed(
         let bindings = std::mem::take(&mut cfg.hotkeys);
         x.hotkeys = Some(Hotkeys::install(&x.conn, x.root, &x.keymap, bindings));
     }
-    if !cfg.start_hidden {
+    if !cfg.start_hidden && main != 0 {
         let time = startup_id.as_deref().and_then(super::startup::timestamp);
         x.show_at(main, time.unwrap_or(CURRENT_TIME));
     }
@@ -254,7 +287,11 @@ pub(super) fn run_windowed(
     if let Some(si) = single {
         crate::single_instance::install_listener(&si.app_id, main as isize, si.on_second);
     }
-    x.run_loop(main);
+    // 常驻模式的「启动即开窗」（`App::start_window`）：请求已排在旁路队列上，进循环前取走建出来。
+    if cfg.resident {
+        x.run_callback_window_requests(0);
+    }
+    x.run_loop(main)
 }
 
 impl X11 {
@@ -263,6 +300,7 @@ impl X11 {
         let screen = &setup.roots[screen_num];
         let root = screen.root;
         let depth = screen.root_depth;
+        let root_visual = screen.root_visual;
         let bpp = setup
             .pixmap_formats
             .iter()
@@ -287,15 +325,47 @@ impl X11 {
         conn.create_gc(gc, root, &CreateGCAux::new().graphics_exposures(0))
             .ok()?;
         let scale = detect_scale(&conn, root, &atoms);
-        let cursors = create_cursors(&conn).unwrap_or([0; CURSOR_COUNT]);
+        let cursors = create_cursors(&conn, root).unwrap_or([0; CURSOR_TOTAL]);
         let argb = argb_visual(&conn, screen_num);
         let conn = Rc::new(conn);
         let ime = Ime::connect(conn.clone(), screen_num);
+        // 文件拖出在后端被借用时运行，自带一份连接（见 `dnd_source` 模块文档）。
+        let icon = match &argb {
+            Some(v) => super::dnd_source::IconVisual {
+                depth: 32,
+                visual: v.visual,
+                colormap: v.colormap,
+                gc: v.gc,
+                argb: true,
+                lsb: fmt.lsb,
+            },
+            None => super::dnd_source::IconVisual {
+                depth: fmt.depth,
+                visual: root_visual,
+                colormap: x11rb::NONE,
+                gc,
+                argb: false,
+                lsb: fmt.lsb,
+            },
+        };
+        super::dnd_source::install(super::dnd_source::SourceCtx {
+            conn: conn.clone(),
+            screen: screen_num,
+            root,
+            atoms: dnd_atoms,
+            scale,
+            icon,
+        });
+        super::dnd_source::set_composited(argb.is_some());
         let mut x = X11 {
             conn,
             ime,
             hotkeys: None,
             main: 0,
+            resident: false,
+            quit: false,
+            tray: None,
+            app_intervals: Intervals::new(Vec::new(), Instant::now()),
             dnd_atoms,
             drag: None,
             upload_buf: Vec::new(),
@@ -449,11 +519,19 @@ impl X11 {
         if !cfg.resizable {
             hints.min_size = Some((pw, ph));
             hints.max_size = Some((pw, ph));
-        } else if cfg.min_width > 0 || cfg.min_height > 0 {
-            hints.min_size = Some((
-                (cfg.min_width.max(0) as f32 * s).round() as i32,
-                (cfg.min_height.max(0) as f32 * s).round() as i32,
-            ));
+        } else {
+            let limits = cfg.size_limits();
+            let phys = |v: i32| (v.max(0) as f32 * s).round() as i32;
+            hints.min_size = limits.min.map(|(w, h)| (phys(w), phys(h)));
+            // WM_NORMAL_HINTS 的最大尺寸没有「某轴不限」：不限的轴给一个远超任何屏幕的值。
+            const UNBOUNDED: i32 = 1 << 24;
+            let axis = |v: i32| if v > 0 { phys(v) } else { UNBOUNDED };
+            hints.max_size = limits.max.map(|(w, h)| (axis(w), axis(h)));
+            // 比例提示：最小 = 最大 = 目标比例即锁定。WM 在交互缩放时据此修正尺寸。
+            if let Some((n, d)) = cfg.aspect_ratio {
+                let ratio = AspectRatio::new(n as i32, d as i32);
+                hints.aspect = Some((ratio, ratio));
+            }
         }
         let _ = hints.set_normal_hints(&*self.conn, id);
         if cfg.frameless {
@@ -514,6 +592,7 @@ impl X11 {
             mapped: false,
             hidden: false,
             maximized: false,
+            fullscreen: false,
             minimized: false,
             intervals,
             capturing: false,
@@ -720,6 +799,16 @@ impl X11 {
         );
     }
 
+    /// EWMH `_NET_WM_STATE` 全屏消息：`action` 0=remove、1=add、2=toggle。
+    fn set_fullscreen(&self, id: Window, action: u32) {
+        let a = self.atoms;
+        self.client_message(
+            id,
+            a._NET_WM_STATE,
+            [action, a._NET_WM_STATE_FULLSCREEN, 0, 1, 0],
+        );
+    }
+
     fn set_maximized(&self, id: Window, action: u32) {
         let a = self.atoms;
         self.client_message(
@@ -744,11 +833,18 @@ impl X11 {
             }
             WindowOp::ToggleMaximize => self.set_maximized(id, 2),
             WindowOp::Maximize => self.set_maximized(id, 1),
+            WindowOp::ToggleFullscreen => self.set_fullscreen(id, 2),
             WindowOp::Restore => {
                 if self.windows[i].minimized || !self.windows[i].mapped {
                     self.show(id);
                 } else {
-                    self.set_maximized(id, 0);
+                    // 全屏中只退出全屏（回到进入前的状态，含此前的最大化），与 win32 / macOS
+                    // 一致；同时发两条 remove，落点要看窗口管理器怎么排。
+                    if self.windows[i].fullscreen {
+                        self.set_fullscreen(id, 0);
+                    } else {
+                        self.set_maximized(id, 0);
+                    }
                 }
             }
             WindowOp::Show => self.show(id),
@@ -782,7 +878,8 @@ impl X11 {
 
     // ── 事件循环 ──────────────────────────────────────────────────────────
 
-    fn run_loop(&mut self, main: Window) {
+    /// 返回 `false` = X 连接断开（异常结束）；用户 / 程序退出为 `true`。
+    fn run_loop(&mut self, main: Window) -> bool {
         let xfd = self.conn.stream().as_raw_fd();
         let pipe = super::sys::pipe();
         let mut fds = vec![xfd];
@@ -790,14 +887,19 @@ impl X11 {
             fds.push(p.read.as_raw_fd());
         }
         loop {
-            // 1. 排空 X 事件（含等回复期间被读进内部队列的那些）。
+            // 1. 排空 X 事件（含等回复期间被读进内部队列的那些）。文件拖出的嵌套循环
+            //    留下的事件先处理，它们比连接里的新事件早。
             loop {
+                if let Some(p) = super::dnd_source::take_pending() {
+                    self.handle_pending(p);
+                    continue;
+                }
                 match self.conn.poll_for_event() {
                     Ok(Some(ev)) => self.handle_event(ev),
                     Ok(None) => break,
                     Err(e) => {
                         log::error!("X 连接断开：{e}");
-                        return;
+                        return false;
                     }
                 }
             }
@@ -824,13 +926,33 @@ impl X11 {
                 for w in &mut self.windows {
                     w.needs_paint = true;
                 }
+                // 常驻模式没有窗口出帧就没人排空 `App::channel`：一个都没有能出帧的窗口时
+                // 走应用级路径（有窗口时通道随帧由持消费权的宿主排空，这里再排会消费两遍）。
+                if self.resident && !self.windows.iter().any(|w| w.mapped && !w.minimized) {
+                    let repaint = crate::app::drain_app_channels();
+                    self.apply_app_effects(repaint);
+                }
+                // 托盘 / 菜单事件：D-Bus 线程写完事件才写唤醒管道，所以到这里必能取到。
+                self.process_tray();
+            }
+            if self.quit {
+                return true;
             }
             // 3. 定时器与动画。
             let timeout = self.tick_timers();
             // 4. 出帧。
             self.paint_dirty();
-            if self.windows.is_empty() {
-                return;
+            if self.windows.is_empty() && !self.resident {
+                return true;
+            }
+            // 本轮里任何回调排的托盘意图（改提示 / 换图标 / 通知）与菜单状态变化在此落地。
+            self.apply_tray_ops();
+            if let Some(t) = &mut self.tray {
+                t.refresh_menu();
+            }
+            // `TrayHandle::quit` 可能在上面的定时器 / 出帧回调里排队并在此落地。
+            if self.quit {
+                return true;
             }
             let _ = self.conn.flush();
             // 出帧期间宿主可能已把新事件读进队列：有就不睡。
@@ -839,7 +961,8 @@ impl X11 {
                 continue;
             }
             let any_dirty = self.windows.iter().any(|w| w.needs_paint && w.mapped);
-            let timeout = if any_dirty {
+            // 文件拖出若在出帧 / 定时器回调里发起，它留下的事件此刻还在队列里，不能去睡。
+            let timeout = if any_dirty || super::dnd_source::has_pending() {
                 Some(Duration::ZERO)
             } else {
                 timeout
@@ -862,6 +985,15 @@ impl X11 {
                     .into_iter()
                     .map(|idx| (id, idx)),
             );
+        }
+        // 应用级周期回调（常驻模式）：与窗口定时器同一条截止线，睡眠时长一并收拢。
+        let app_fired = self.app_intervals.fire_due(now, &mut next);
+        if !app_fired.is_empty() {
+            let mut repaint = false;
+            for idx in app_fired {
+                repaint |= crate::app::dispatch_app_interval(idx);
+            }
+            self.apply_app_effects(repaint);
         }
         for (id, idx) in fired {
             let Some(wi) = self.idx(id) else { continue };
@@ -931,8 +1063,8 @@ impl X11 {
             (w.w, w.h),
             w.bg,
             RimWant {
-                outline: w.frameless && !w.maximized,
-                radius: if w.argb && self.composited && !w.maximized {
+                outline: w.frameless && !w.maximized && !w.fullscreen,
+                radius: if w.argb && self.composited && !w.maximized && !w.fullscreen {
                     WINDOW_CORNER * self.scale
                 } else {
                     0.0
@@ -1030,6 +1162,7 @@ impl X11 {
                 if self.argb.as_ref().is_some_and(|v| v.cm == e.selection) =>
             {
                 let on = e.owner != x11rb::NONE;
+                super::dnd_source::set_composited(on);
                 if std::mem::replace(&mut self.composited, on) != on {
                     log::debug!(
                         "合成器{}：无边框窗口圆角随之开关",
@@ -1092,9 +1225,18 @@ impl X11 {
                     self.request_close(e.window);
                 }
             }
-            Event::ButtonPress(e) => self.on_button(e, true),
+            Event::ButtonPress(e) => {
+                if e.detail == 1 {
+                    super::dnd_source::note_pointer(e.event, e.time);
+                }
+                self.on_button(e, true)
+            }
             Event::ButtonRelease(e) => self.on_button(e, false),
             Event::MotionNotify(e) => {
+                // 左键按着：文件拖出若在这次移动里发起，要用它的时间戳。
+                if u16::from(e.state) & u16::from(xproto::KeyButMask::BUTTON1) != 0 {
+                    super::dnd_source::note_pointer(e.event, e.time);
+                }
                 if self.pending_drag_motion(e.event, (e.root_x, e.root_y)) {
                     return;
                 }
@@ -1256,6 +1398,37 @@ impl X11 {
         }
     }
 
+    /// 文件拖出的嵌套循环留给主循环的事，见 `dnd_source::Pending`。
+    fn handle_pending(&mut self, p: super::dnd_source::Pending) {
+        use super::dnd_source::Pending;
+        match p {
+            Pending::Event(ev) => self.handle_event(ev),
+            Pending::CaptureLost(id) => {
+                let Some(i) = self.idx(id) else { return };
+                let w = &mut self.windows[i];
+                if w.capturing {
+                    w.capturing = false;
+                    if w.handler.on_capture_lost() {
+                        w.needs_paint = true;
+                    }
+                }
+                self.after_event(id);
+            }
+            Pending::LocalDrop { window, pos, paths } => {
+                let Some(i) = self.idx(window) else { return };
+                let w = &mut self.windows[i];
+                let r = {
+                    let _g = crate::platform::EventDispatchGuard::enter();
+                    w.handler.on_drop_files(Point::new(pos.0, pos.1), paths)
+                };
+                if r {
+                    w.needs_paint = true;
+                }
+                self.after_event(window);
+            }
+        }
+    }
+
     /// 拖放数据到了：解析路径交宿主，回 XdndFinished。
     fn on_dnd_data(&mut self, requestor: Window, property: xproto::Atom) {
         let Some(g) = self.drag.take() else { return };
@@ -1334,31 +1507,162 @@ impl X11 {
             .filter_map(|w| w.single.clone())
             .collect();
         for item in crate::app::take_callback_windows(&|k| open.iter().any(|o| o == k)) {
-            match item {
-                NewWindow::Focus(key) => {
-                    if let Some(w) = self
-                        .windows
-                        .iter()
-                        .find(|w| w.single.as_deref() == Some(key.as_str()))
-                    {
-                        let wid = w.id;
-                        self.show(wid);
-                    }
+            self.realize_callback_window(item, owner);
+        }
+    }
+
+    /// 把一个托盘 / 热键回调要开的窗口落成真窗口（单例命中则前置已有的）。
+    fn realize_callback_window(&mut self, item: NewWindow, owner: Window) {
+        match item {
+            NewWindow::Focus(key) => {
+                if let Some(w) = self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(key.as_str()))
+                {
+                    let wid = w.id;
+                    self.show(wid);
                 }
-                NewWindow::Create(cfg, handler) => {
-                    let o = (cfg.owned || cfg.modal)
-                        .then_some(owner)
-                        .filter(|o| self.idx(*o).is_some());
-                    let modal = cfg.modal;
-                    let nid = self.create_window(&cfg, handler, o);
-                    self.show(nid);
-                    // 模态子窗挡住了父窗：父窗上的缩放光标当场收掉。
-                    if let (true, Some(o)) = (modal, o) {
-                        self.set_edge_hover(o, None);
-                    }
+            }
+            NewWindow::Create(cfg, handler) => {
+                let o = (cfg.owned || cfg.modal)
+                    .then_some(owner)
+                    .filter(|o| self.idx(*o).is_some());
+                let modal = cfg.modal;
+                let nid = self.create_window(&cfg, handler, o);
+                self.show(nid);
+                // 模态子窗挡住了父窗：父窗上的缩放光标当场收掉。
+                if let (true, Some(o)) = (modal, o) {
+                    self.set_edge_hover(o, None);
                 }
             }
         }
+    }
+
+    /// 落地**应用级**回调（通道、周期、托盘、热键）产生的副作用：运行期托盘 / 热键意图、
+    /// 关窗与开窗请求、跨窗口脏标记。对应 win32 的 `apply_app_effects`。
+    fn apply_app_effects(&mut self, repaint: bool) {
+        self.apply_tray_ops();
+        if let Some(hk) = &mut self.hotkeys {
+            for (hid, op) in crate::app::take_app_hotkey_ops() {
+                hk.apply(&self.conn, self.root, &self.keymap, hid, op);
+            }
+        }
+        let main = self.main;
+        self.run_callback_window_requests(main);
+        let dirty = crate::signal::take_cross_window_dirty();
+        if repaint || dirty {
+            for w in &mut self.windows {
+                w.needs_paint = true;
+            }
+        }
+    }
+
+    /// 把运行期托盘意图（`TrayHandle`）交给托盘；没装托盘就丢弃（与 Windows 一致）。
+    fn apply_tray_ops(&mut self) {
+        // 在 `Quit` 处切开：退出不依赖托盘，其后的意图丢弃。
+        let (ops, quit) =
+            crate::platform::tray::split_at_quit(crate::platform::tray::take_tray_ops());
+        if let Some(t) = &mut self.tray {
+            for op in ops {
+                t.apply_op(op);
+            }
+        }
+        if quit {
+            self.quit_all();
+        }
+    }
+
+    /// 退出应用：截断旁路队列、销毁全部窗口、置退出标志。托盘「退出」与
+    /// `TrayHandle::quit` 共用，两条退出路径同义。托盘图标随 `self.tray` 的 Drop 移除。
+    fn quit_all(&mut self) {
+        let _ = crate::event::take_callback_windows();
+        let _ = crate::event::take_callback_closes();
+        let ids: Vec<Window> = self.windows.iter().map(|w| w.id).collect();
+        for id in ids {
+            self.close_window(id);
+        }
+        self.quit = true;
+    }
+
+    /// 跑托盘 / 菜单事件的回调并执行它们排的意图。
+    fn process_tray(&mut self) {
+        let Some(t) = &mut self.tray else { return };
+        let actions = t.poll_actions();
+        if actions.is_empty() {
+            return;
+        }
+        for a in actions {
+            if !self.run_tray_action(a) {
+                break;
+            }
+        }
+        if !self.quit {
+            self.apply_app_effects(false);
+        }
+    }
+
+    /// 执行一条托盘意图；返回 false 表示应丢弃其后的意图（退出）。
+    fn run_tray_action(&mut self, action: TrayAction) -> bool {
+        let main = self.main;
+        if main == 0
+            && matches!(
+                action,
+                TrayAction::Show | TrayAction::Hide | TrayAction::Toggle
+            )
+        {
+            log::debug!("托盘意图 {action:?} 被忽略：常驻模式没有主窗（唤起界面请用 open_window）");
+        }
+        match action {
+            // 常驻模式没有主窗，显隐意图无处可施（唤起界面靠 `open_window`）。
+            TrayAction::Show => self.apply_window_op(main, WindowOp::Show),
+            TrayAction::Hide => self.apply_window_op(main, WindowOp::Hide),
+            TrayAction::Toggle => {
+                let visible = self
+                    .idx(main)
+                    .is_some_and(|i| self.windows[i].mapped && !self.windows[i].minimized);
+                let op = if visible {
+                    WindowOp::Hide
+                } else {
+                    WindowOp::Show
+                };
+                self.apply_window_op(main, op);
+            }
+            TrayAction::OpenWindow => {
+                let open: Vec<String> = self
+                    .windows
+                    .iter()
+                    .filter_map(|w| w.single.clone())
+                    .collect();
+                if let Some(item) =
+                    crate::app::take_callback_window(&|k| open.iter().any(|o| o == k))
+                {
+                    self.realize_callback_window(item, main);
+                }
+            }
+            TrayAction::CloseWindow(key) => {
+                if let Some(id) = self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(key.as_str()))
+                    .map(|w| w.id)
+                {
+                    self.request_close(id);
+                }
+            }
+            TrayAction::Notify { title, body, tag } => {
+                if let Some(t) = &mut self.tray {
+                    t.notify(&title, &body, tag.as_deref());
+                }
+            }
+            // 刻意绕过 `hide_on_close` 与各窗口的关闭确认：托盘「退出」是常驻应用唯一的出口。
+            // 连旁路队列一起截断，免得退出途中又开出窗口。
+            TrayAction::Quit => {
+                self.quit_all();
+                return false;
+            }
+        }
+        true
     }
 
     /// 派发 XIM 回调的产出。
@@ -1704,13 +2008,15 @@ impl X11 {
         let atoms: Vec<u32> = r.value32().map(|v| v.collect()).unwrap_or_default();
         let maximized = atoms.contains(&a._NET_WM_STATE_MAXIMIZED_VERT)
             && atoms.contains(&a._NET_WM_STATE_MAXIMIZED_HORZ);
+        let fullscreen = atoms.contains(&a._NET_WM_STATE_FULLSCREEN);
         let minimized = atoms.contains(&a._NET_WM_STATE_HIDDEN);
         let w = &mut self.windows[i];
         let became_min = minimized && !w.minimized;
         w.maximized = maximized;
+        w.fullscreen = fullscreen;
         w.minimized = minimized;
         // 最大化后没有缩放边：停在边上的缩放光标要当场收掉，不等指针再动。
-        let clear_edge = maximized && w.edge_hover.is_some();
+        let clear_edge = (maximized || fullscreen) && w.edge_hover.is_some();
         if became_min && w.handler.hide_on_minimize() {
             w.hidden = true;
             let _ = self.conn.unmap_window(id);
@@ -1726,6 +2032,7 @@ impl X11 {
         let w = &mut self.windows[i];
         let st = crate::event::WindowState {
             maximized: w.maximized,
+            fullscreen: w.fullscreen,
             minimized: w.minimized,
             visible: w.mapped || w.minimized,
             maximizable: w.resizable,
@@ -1739,6 +2046,7 @@ impl X11 {
 
     /// 事件分发后的收尾：窗口操作、标题、对话框、开窗、光标、关窗、跨窗口脏。
     fn after_event(&mut self, id: Window) {
+        self.apply_tray_ops();
         let Some(i) = self.idx(id) else { return };
         let open: Vec<String> = self
             .windows
@@ -1832,6 +2140,7 @@ fn cursor_index(s: CursorShape) -> usize {
         CursorShape::SizeWE => 3,
         CursorShape::SizeNS => 4,
         CursorShape::SizeAll => 5,
+        CursorShape::Hidden => HIDDEN_CURSOR,
     }
 }
 
@@ -1839,7 +2148,7 @@ fn cursor_index(s: CursorShape) -> usize {
 /// （`try_frameless_drag`）与悬停换光标共用。
 fn resize_edge_at(w: &Win, pos: Point, scale: f32) -> Option<u32> {
     host::frameless_resize_edge(
-        w.frameless && w.resizable && !w.maximized,
+        w.frameless && w.resizable && !w.maximized && !w.fullscreen,
         pos,
         (w.w, w.h),
         (RESIZE_BORDER * scale).round() as i32,
@@ -1932,20 +2241,24 @@ fn argb_visual(conn: &RustConnection, screen_num: usize) -> Option<ArgbVisual> {
 /// `cursors` 里缩放边光标的起始下标与总数。
 const RESIZE_CURSOR_BASE: usize = 6;
 const CURSOR_COUNT: usize = RESIZE_CURSOR_BASE + 8;
+/// 全透明光标（`CursorShape::Hidden`）排在字体光标之后：它不是字形，建法不同，
+/// 也就不进 `CURSOR_GLYPHS`。
+const HIDDEN_CURSOR: usize = CURSOR_COUNT;
+const CURSOR_TOTAL: usize = CURSOR_COUNT + 1;
 
 /// `cursor` 字体里的字形号，下标即 `cursors` 的下标（排列见 `create_cursors` 的注释）。
 const CURSOR_GLYPHS: [u16; CURSOR_COUNT] =
     [68, 60, 152, 108, 116, 52, 134, 138, 136, 96, 14, 16, 12, 70];
 
 /// 核心协议的 `cursor` 字体光标（不依赖 Xcursor 主题，所有 X 服务器都有）。
-fn create_cursors(conn: &RustConnection) -> Option<[xproto::Cursor; CURSOR_COUNT]> {
+fn create_cursors(conn: &RustConnection, root: Window) -> Option<[xproto::Cursor; CURSOR_TOTAL]> {
     let font = conn.generate_id().ok()?;
     conn.open_font(font, b"cursor").ok()?;
     // XC_left_ptr, XC_hand2, XC_xterm, XC_sb_h_double_arrow, XC_sb_v_double_arrow, XC_fleur，
     // 然后按方向码 0..8（左上起顺时针）：XC_top_left_corner, XC_top_side,
     // XC_top_right_corner, XC_right_side, XC_bottom_right_corner, XC_bottom_side,
     // XC_bottom_left_corner, XC_left_side——与 WM 画缩放边时用的是同一组。
-    let mut out = [0u32; CURSOR_COUNT];
+    let mut out = [0u32; CURSOR_TOTAL];
     for (i, g) in CURSOR_GLYPHS.iter().enumerate() {
         let c = conn.generate_id().ok()?;
         conn.create_glyph_cursor(c, font, font, *g, g + 1, 0, 0, 0, 0xffff, 0xffff, 0xffff)
@@ -1953,7 +2266,39 @@ fn create_cursors(conn: &RustConnection) -> Option<[xproto::Cursor; CURSOR_COUNT
         out[i] = c;
     }
     let _ = conn.close_font(font);
+    // 全透明光标：1×1、1 位深的空位图作 source 与 mask，xcb 的惯用做法。建不成就退回
+    // 箭头，宁可光标没藏住也别让它变成 0（无光标 = 继承父窗口，同样是显示）。
+    out[HIDDEN_CURSOR] = create_blank_cursor(conn, root).unwrap_or(out[0]);
     Some(out)
+}
+
+/// 全透明光标：1×1、1 位深的空位图同时作 source 与 mask，不画任何像素。
+fn create_blank_cursor(conn: &RustConnection, root: Window) -> Option<xproto::Cursor> {
+    let pix = conn.generate_id().ok()?;
+    conn.create_pixmap(1, pix, root, 1, 1).ok()?;
+    // 新建 pixmap 的内容协议里是未定义的：显式清成 0（mask 全 0 即全透明），
+    // 否则热点处可能露出一个黑点。
+    let gc = conn.generate_id().ok()?;
+    conn.create_gc(gc, pix, &CreateGCAux::new().foreground(0))
+        .ok()?;
+    let _ = conn.poly_fill_rectangle(
+        pix,
+        gc,
+        &[xproto::Rectangle {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+        }],
+    );
+    let _ = conn.free_gc(gc);
+    let cur = conn.generate_id().ok()?;
+    let made = conn
+        .create_cursor(cur, pix, pix, 0, 0, 0, 0, 0, 0, 0, 0)
+        .ok()
+        .map(|c| c.check().is_ok());
+    let _ = conn.free_pixmap(pix);
+    (made == Some(true)).then_some(cur)
 }
 
 /// DPI 缩放：`WINDUI_SCALE` 环境变量优先，其次 X 资源库里的 `Xft.dpi`（桌面环境的
@@ -2034,6 +2379,24 @@ mod tests {
             70,
             "XC_left_side 收尾"
         );
+    }
+
+    /// 透明光标排在字体光标之后，不与任何字形或缩放边光标共用下标。
+    #[test]
+    fn hidden_cursor_has_its_own_slot() {
+        let i = cursor_index(CursorShape::Hidden);
+        assert_eq!(i, CURSOR_COUNT);
+        assert!(i < CURSOR_TOTAL);
+        for s in [
+            CursorShape::Arrow,
+            CursorShape::Hand,
+            CursorShape::Text,
+            CursorShape::SizeWE,
+            CursorShape::SizeNS,
+            CursorShape::SizeAll,
+        ] {
+            assert_ne!(cursor_index(s), i, "{s:?}");
+        }
     }
 
     #[test]

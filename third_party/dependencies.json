@@ -274,31 +274,31 @@
     },
     {
       "name": "rust-crate-x11rb",
-      "version": "0.13.2",
+      "version": "0.14.0",
       "source": "https://github.com/psychon/x11rb",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-x11rb-protocol",
-      "version": "0.13.2",
+      "version": "0.14.0",
       "source": "https://github.com/psychon/x11rb",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-xim",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "source": "https://github.com/Riey/xim-rs",
       "license": "MIT"
     },
     {
       "name": "rust-crate-xim-ctext",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "source": "https://github.com/Riey/xim-rs",
       "license": "MIT"
     },
     {
       "name": "rust-crate-xim-parser",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "source": "https://github.com/Riey/xim-rs",
       "license": "MIT"
     },
@@ -400,8 +400,8 @@
     },
     {
       "name": "wind-ui-rust",
-      "version": "0.31.0+57391b64",
-      "source": "https://github.com/huanfeng/wind-ui-rust/tree/57391b6446eb027d1129d3c47519a159d937c7cb",
+      "version": "0.39.1+e94780c4",
+      "source": "https://github.com/huanfeng/wind-ui-rust/tree/e94780cee10328dbc596ccc435896eb3008ecd9a",
       "license": "MIT OR Apache-2.0"
     },
     {
@@ -445,12 +445,6 @@
       "version": "0.3.1",
       "source": "https://github.com/madsmtm/objc2",
       "license": "Zlib OR Apache-2.0 OR MIT"
-    },
-    {
-      "name": "rust-crate-embed-resource",
-      "version": "3.0.12",
-      "source": "https://github.com/nabijaczleweli/rust-embed-resource",
-      "license": "MIT"
     },
     {
       "name": "rust-crate-fdeflate",
@@ -633,21 +627,9 @@
       "license": "MIT"
     },
     {
-      "name": "rust-crate-rustc_version",
-      "version": "0.4.1",
-      "source": "https://github.com/djc/rustc-version-rs",
-      "license": "MIT OR Apache-2.0"
-    },
-    {
       "name": "rust-crate-rustversion",
       "version": "1.0.23",
       "source": "https://github.com/dtolnay/rustversion",
-      "license": "MIT OR Apache-2.0"
-    },
-    {
-      "name": "rust-crate-semver",
-      "version": "1.0.28",
-      "source": "https://github.com/dtolnay/semver",
       "license": "MIT OR Apache-2.0"
     },
     {
@@ -742,18 +724,6 @@
       "license": "MIT OR Apache-2.0"
     },
     {
-      "name": "rust-crate-vswhom",
-      "version": "0.1.0",
-      "source": "https://github.com/nabijaczleweli/vswhom.rs",
-      "license": "MIT"
-    },
-    {
-      "name": "rust-crate-vswhom-sys",
-      "version": "0.1.3",
-      "source": "https://github.com/nabijaczleweli/vswhom-sys.rs",
-      "license": "MIT"
-    },
-    {
       "name": "rust-crate-wasm-bindgen",
       "version": "0.2.130",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen",
@@ -808,12 +778,6 @@
       "version": "1.0.23",
       "source": "https://github.com/dtolnay/zmij",
       "license": "MIT OR Apache-2.0"
-    },
-    {
-      "name": "rust-crate-winreg",
-      "version": "0.56.0",
-      "source": "https://github.com/gentoo90/winreg-rs",
-      "license": "MIT"
     },
     {
       "name": "rust-crate-allocator-api2",
@@ -1250,6 +1214,441 @@
       "version": "0.6.8",
       "source": "https://github.com/trifectatechfoundation/zlib-rs",
       "license": "Zlib"
+    },
+    {
+      "name": "rust-crate-async-broadcast",
+      "version": "0.7.2",
+      "source": "https://github.com/smol-rs/async-broadcast",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-async-channel",
+      "version": "2.5.0",
+      "source": "https://github.com/smol-rs/async-channel",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-executor",
+      "version": "1.14.1",
+      "source": "https://github.com/smol-rs/async-executor",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-fs",
+      "version": "2.2.0",
+      "source": "https://github.com/smol-rs/async-fs",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-io",
+      "version": "2.6.0",
+      "source": "https://github.com/smol-rs/async-io",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-lock",
+      "version": "3.5.0",
+      "source": "https://github.com/smol-rs/async-lock",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-process",
+      "version": "2.5.0",
+      "source": "https://github.com/smol-rs/async-process",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-recursion",
+      "version": "1.2.0",
+      "source": "https://github.com/dcchut/async-recursion",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-async-signal",
+      "version": "0.2.14",
+      "source": "https://github.com/smol-rs/async-signal",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-task",
+      "version": "4.7.1",
+      "source": "https://github.com/smol-rs/async-task",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-async-trait",
+      "version": "0.1.92",
+      "source": "https://github.com/dtolnay/async-trait",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-atomic-waker",
+      "version": "1.1.2",
+      "source": "https://github.com/smol-rs/atomic-waker",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-block-buffer",
+      "version": "0.10.4",
+      "source": "https://github.com/RustCrypto/utils",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-blocking",
+      "version": "1.7.0",
+      "source": "https://github.com/smol-rs/blocking",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-concurrent-queue",
+      "version": "2.5.0",
+      "source": "https://github.com/smol-rs/concurrent-queue",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-cpufeatures",
+      "version": "0.2.17",
+      "source": "https://github.com/RustCrypto/utils",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-crossbeam-utils",
+      "version": "0.8.23",
+      "source": "https://github.com/crossbeam-rs/crossbeam",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-crypto-common",
+      "version": "0.1.7",
+      "source": "https://github.com/RustCrypto/traits",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-digest",
+      "version": "0.10.7",
+      "source": "https://github.com/RustCrypto/traits",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-endi",
+      "version": "1.1.1",
+      "source": "https://github.com/zeenix/endi",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-enumflags2",
+      "version": "0.7.12",
+      "source": "https://github.com/meithecatte/enumflags2",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-enumflags2_derive",
+      "version": "0.7.12",
+      "source": "https://github.com/meithecatte/enumflags2",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-event-listener",
+      "version": "5.4.2",
+      "source": "https://github.com/smol-rs/event-listener",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-event-listener-strategy",
+      "version": "0.5.4",
+      "source": "https://github.com/smol-rs/event-listener-strategy",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-fastrand",
+      "version": "2.5.0",
+      "source": "https://github.com/smol-rs/fastrand",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-futures-io",
+      "version": "0.3.34",
+      "source": "https://github.com/rust-lang/futures-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-futures-lite",
+      "version": "2.6.1",
+      "source": "https://github.com/smol-rs/futures-lite",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-futures-sink",
+      "version": "0.3.34",
+      "source": "https://github.com/rust-lang/futures-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-generic-array",
+      "version": "0.14.7",
+      "source": "https://github.com/fizyk20/generic-array",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-getrandom-0.4.3",
+      "version": "0.4.3",
+      "source": "https://github.com/rust-random/getrandom",
+      "license": "MIT OR Apache-2.0",
+      "crate": "getrandom"
+    },
+    {
+      "name": "rust-crate-hermit-abi",
+      "version": "0.5.3",
+      "source": "https://github.com/hermit-os/hermit-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-hex",
+      "version": "0.4.3",
+      "source": "https://github.com/KokaKiwi/rust-hex",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-memoffset",
+      "version": "0.9.1",
+      "source": "https://github.com/Gilnaa/memoffset",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-nix",
+      "version": "0.29.0",
+      "source": "https://github.com/nix-rust/nix",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-ordered-stream",
+      "version": "0.2.0",
+      "source": "https://github.com/danieldg/ordered-stream",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-parking",
+      "version": "2.2.1",
+      "source": "https://github.com/smol-rs/parking",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-piper",
+      "version": "0.2.5",
+      "source": "https://github.com/smol-rs/piper",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-polling",
+      "version": "3.11.0",
+      "source": "https://github.com/smol-rs/polling",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "rust-crate-ppv-lite86",
+      "version": "0.2.21",
+      "source": "https://github.com/cryptocorrosion/cryptocorrosion",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-proc-macro-crate",
+      "version": "3.5.0",
+      "source": "https://github.com/bkchr/proc-macro-crate",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-r-efi",
+      "version": "6.0.0",
+      "source": "https://github.com/r-efi/r-efi",
+      "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later"
+    },
+    {
+      "name": "rust-crate-rand",
+      "version": "0.8.8",
+      "source": "https://github.com/rust-random/rand",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-rand_chacha",
+      "version": "0.3.1",
+      "source": "https://github.com/rust-random/rand",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-rand_core",
+      "version": "0.6.4",
+      "source": "https://github.com/rust-random/rand",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-serde_repr",
+      "version": "0.1.21",
+      "source": "https://github.com/dtolnay/serde-repr",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-sha1",
+      "version": "0.10.7",
+      "source": "https://github.com/RustCrypto/hashes",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-signal-hook-registry",
+      "version": "1.4.8",
+      "source": "https://github.com/vorner/signal-hook",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-tempfile",
+      "version": "3.27.0",
+      "source": "https://github.com/Stebalien/tempfile",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-tracing",
+      "version": "0.1.44",
+      "source": "https://github.com/tokio-rs/tracing",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-tracing-attributes",
+      "version": "0.1.31",
+      "source": "https://github.com/tokio-rs/tracing",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-tracing-core",
+      "version": "0.1.36",
+      "source": "https://github.com/tokio-rs/tracing",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-typenum",
+      "version": "1.20.1",
+      "source": "https://github.com/paholg/typenum",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-uds_windows",
+      "version": "1.2.1",
+      "source": "https://github.com/haraldh/rust_uds_windows",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-windows_aarch64_gnullvm",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_aarch64_msvc",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_i686_gnu",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_i686_gnullvm",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_i686_msvc",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows-sys-0.52.0",
+      "version": "0.52.0",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0",
+      "crate": "windows-sys"
+    },
+    {
+      "name": "rust-crate-windows-sys-0.59.0",
+      "version": "0.59.0",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0",
+      "crate": "windows-sys"
+    },
+    {
+      "name": "rust-crate-windows-targets",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_x86_64_gnu",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_x86_64_gnullvm",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-windows_x86_64_msvc",
+      "version": "0.52.6",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-xcursor",
+      "version": "0.3.11",
+      "source": "https://github.com/esposm03/xcursor-rs",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-xdg-home",
+      "version": "1.3.0",
+      "source": "https://github.com/zeenix/xdg-home",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zbus",
+      "version": "4.4.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zbus_macros",
+      "version": "4.4.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zbus_names",
+      "version": "3.0.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zvariant",
+      "version": "4.2.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zvariant_derive",
+      "version": "4.2.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
+    },
+    {
+      "name": "rust-crate-zvariant_utils",
+      "version": "2.1.0",
+      "source": "https://github.com/dbus2/zbus/",
+      "license": "MIT"
     }
   ]
 }

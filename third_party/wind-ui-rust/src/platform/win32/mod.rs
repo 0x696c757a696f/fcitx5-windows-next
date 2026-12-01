@@ -9,6 +9,8 @@ pub mod clipboard;
 #[cfg(feature = "d2d")]
 pub(super) mod d2d;
 pub mod dragdrop;
+pub(crate) mod file_icon;
+mod fullscreen;
 pub mod hotkey;
 pub mod tray;
 mod tsf;
@@ -23,8 +25,9 @@ use tiny_skia::Pixmap;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DwmExtendFrameIntoClientArea, DwmGetWindowAttribute, DwmSetWindowAttribute,
-    DWMWA_VISIBLE_FRAME_BORDER_THICKNESS, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DwmExtendFrameIntoClientArea, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_BORDER_COLOR,
+    DWMWA_COLOR_NONE, DWMWA_VISIBLE_FRAME_BORDER_THICKNESS, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, GetDC, GetDeviceCaps, GetMonitorInfoW, InvalidateRect, MonitorFromPoint,
@@ -68,15 +71,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetCaretBlinkTime, GetClientRect, GetCursorPos, GetMessageExtraInfo, GetMessageTime,
     GetMessageW, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindow,
     IsWindowVisible, IsZoomed, KillTimer, LoadCursorW, LoadIconW, MsgWaitForMultipleObjectsEx,
-    PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassExW, SetCursor, SetForegroundWindow,
-    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, SystemParametersInfoW, TranslateMessage,
-    CREATESTRUCTW, CW_USEDEFAULT, GWLP_USERDATA, GWL_EXSTYLE, GWL_STYLE, HTBOTTOM, HTBOTTOMLEFT,
-    HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT,
-    HWND_MESSAGE, IDC_ARROW, IDC_HAND, IDC_IBEAM, IDC_SIZEALL, IDC_SIZENS, IDC_SIZEWE, MINMAXINFO,
-    MSG, MSGFLT_ALLOW, MWMO_INPUTAVAILABLE, NCCALCSIZE_PARAMS, PM_REMOVE, QS_ALLINPUT,
-    SIZE_MINIMIZED, SM_CXDOUBLECLK, SM_CXFRAME, SM_CXPADDEDBORDER, SM_CXSCREEN, SM_CYDOUBLECLK,
-    SM_CYFRAME, SM_CYSCREEN, SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+    PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassExW, ReplyMessage, SetCursor,
+    SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    SystemParametersInfoW, TranslateMessage, CREATESTRUCTW, CW_USEDEFAULT, GWLP_USERDATA,
+    GWL_EXSTYLE, GWL_STYLE, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT,
+    HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_MESSAGE, IDC_ARROW, IDC_HAND, IDC_IBEAM,
+    IDC_SIZEALL, IDC_SIZENS, IDC_SIZEWE, MINMAXINFO, MSG, MSGFLT_ALLOW, MWMO_INPUTAVAILABLE,
+    NCCALCSIZE_PARAMS, PM_REMOVE, QS_ALLINPUT, SIZE_MINIMIZED, SM_CXDOUBLECLK, SM_CXFRAME,
+    SM_CXPADDEDBORDER, SM_CXSCREEN, SM_CYDOUBLECLK, SM_CYFRAME, SM_CYSCREEN,
+    SPI_GETCLIENTAREAANIMATION, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE,
     SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE,
     WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_COPYDATA, WM_DESTROY,
     WM_DPICHANGED, WM_DROPFILES, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
@@ -85,13 +89,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCALCSIZE, WM_NCCREATE,
     WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCMBUTTONDOWN, WM_NCMOUSEMOVE, WM_NCRBUTTONDOWN,
     WM_NCRBUTTONUP, WM_PAINT, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETICON,
-    WM_SETTINGCHANGE, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_TOUCH,
-    WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_POPUP,
-    WS_THICKFRAME,
+    WM_SETTINGCHANGE, WM_SHOWWINDOW, WM_SIZE, WM_SIZING, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_TIMER, WM_TOUCH, WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
 };
 // 窗口图标（`App::icon`）：HICON 由 tray 那份 RGBA 转换复用，销毁归 WindowState::drop。
 use windows::Win32::UI::WindowsAndMessaging::{
-    DestroyIcon, SendMessageW, HICON, ICON_BIG, ICON_SMALL, SM_CXICON, SM_CXSMICON,
+    DestroyIcon, SendMessageW, WindowFromPoint, HICON, ICON_BIG, ICON_SMALL, SM_CXICON, SM_CXSMICON,
 };
 // 只用于 d2d 后端选择（RDP 远程会话下强制软渲染），随该 feature 一起门控。
 #[cfg(feature = "d2d")]
@@ -159,6 +163,11 @@ impl LiveWindows {
         self.wins.iter().map(|w| w.id).collect()
     }
 
+    #[cfg(feature = "d2d")]
+    fn is_empty(&self) -> bool {
+        self.wins.is_empty()
+    }
+
     /// 找出带指定单例键的窗口（`Window::single`）。
     ///
     /// 键随窗口注销一并消失，故找到的那个必然还活着——单例判定不需要额外的存活校验，
@@ -190,6 +199,15 @@ unsafe fn find_single_window(key: &str) -> Option<HWND> {
 /// （同 `open_pending_windows` 里那条注释）。
 pub(crate) fn single_window_open(key: &str) -> bool {
     LIVE_WINDOWS.with(|w| w.borrow().find_single(key).is_some())
+}
+
+/// 见 [`crate::platform::release_shared_device_if_idle`]。
+#[cfg(feature = "d2d")]
+pub(crate) fn release_shared_device_if_idle() -> bool {
+    if !LIVE_WINDOWS.with(|w| w.borrow().is_empty()) {
+        return false;
+    }
+    d2d::release_shared_device()
 }
 
 /// 关掉带这个单例键的窗口（托盘 / 热键回调的 `close_window` 意图）。
@@ -274,6 +292,13 @@ const APP_HOST_CLASS: PCWSTR = w!("WindUiAppHostClass");
 thread_local! {
     /// App 级消息宿主窗口句柄（0=未创建）。
     static APP_HOST_HWND: Cell<isize> = const { Cell::new(0) };
+    /// 主窗句柄（0=无）。独立于 `AppHost::main` 登记：`main_window_state()` 在热键 /
+    /// interval / 托盘回调里被调用时，`app_host()` 的 `&mut AppHost` 借用可能正活着
+    /// （WM_HOTKEY 臂在借用内跑用户回调），再走 `app_host()` 就是两个活 `&mut`——
+    /// 实践无害、按 Stacked Borrows 属技术性 UB。thread_local 的 `Cell<isize>` 只做
+    /// Copy 读写，无借用可言。跨线程自然为 0（每线程独立）→ 查询返回 `None`，与文档
+    /// 口径一致。主窗销毁后清 0（见主窗 `WM_DESTROY`），悬空句柄上再兜一层 `IsWindow`。
+    static MAIN_HWND: Cell<isize> = const { Cell::new(0) };
     /// 常驻（零窗口）模式：窗口全部销毁后**不**结束消息循环。见 `WindowConfig::resident`。
     ///
     /// 与 `AppHost::main.is_none()` 是两件事，故单独一位：主窗有没有是"启动时建没建"，
@@ -376,6 +401,8 @@ unsafe fn create_app_host(hinst: HINSTANCE, main: Option<HWND>, renderer: Render
                 allow_taskbar_created(h, taskbar_created);
             }
             APP_HOST_HWND.with(|c| c.set(h.0 as isize));
+            // 主窗句柄独立登记（见 MAIN_HWND 文档）。
+            MAIN_HWND.with(|c| c.set(main.map(|h| h.0 as isize).unwrap_or(0)));
         }
         Err(e) => {
             // 建不起来就回收状态：没有宿主窗口，托盘与热键随后都不会安装（见
@@ -727,10 +754,10 @@ unsafe fn readd_tray() {
     let target = app_host()
         .and_then(|h| h.tray.as_ref())
         .map(|ts| ts.readd_target());
-    let Some((h, uid, hicon, tip)) = target else {
+    let Some((h, uid, hicon, tip, visible)) = target else {
         return;
     };
-    if tray::readd(h, uid, hicon, &tip) {
+    if tray::readd(h, uid, hicon, &tip, visible) {
         TRAY_READD_RETRIES.with(|c| c.set(0));
         return;
     }
@@ -792,7 +819,7 @@ pub(crate) fn run(
     mut handler: Box<dyn AppHandler>,
     waker: Option<std::sync::Arc<crate::sync::WakerShared>>,
     single: Option<crate::single_instance::SingleInstance>,
-) {
+) -> bool {
     // 系统「显示动画」关掉即视为要求减弱动效（UWP 的 `UISettings.AnimationsEnabled` 读的也是它）。
     super::apply_motion_level(&cfg, || unsafe { !os_animations_enabled() });
     // 光标闪烁走**插入符**设置，不跟客户区动画走（见 `os_caret_blink_half_ms`）。
@@ -805,16 +832,16 @@ pub(crate) fn run(
     if let Some(path) = cfg.screenshot.clone() {
         // 离屏渲染走平台无关的共享实现（与 macOS 后端共用）。
         super::run_offscreen(&cfg, &mut handler, &path);
-        return;
+        return true;
     }
     // 单实例仲裁（应用若已在 main 里 claim_instance 过，这里直接放行）：二次实例把 argv
     // 转发给首实例后直接返回、不建窗口。
     if let Some(si) = &single {
         if !crate::single_instance::arbitrate(&si.app_id) {
-            return;
+            return true;
         }
     }
-    unsafe { run_windowed(cfg, handler, waker, single) };
+    unsafe { run_windowed(cfg, handler, waker, single) }
 }
 
 // ── 渲染后端接缝 ────────────────────────────────────────────────────────────
@@ -1037,6 +1064,10 @@ struct WindowState {
     touch: Touch,
     /// 无标题栏窗口：wnd_proc 据此处理 WM_NCCALCSIZE / WM_NCHITTEST。
     frameless: bool,
+    activate_on_show: bool,
+    /// 标题栏右键的 Down 已在 `WM_NCRBUTTONDOWN` 提前交出（「按下即弹」策略），
+    /// `WM_NCRBUTTONUP` 只需补 Up。
+    nc_down_sent: bool,
     /// 无边框且 DWM 不在客户区上画边框（Win10）：未最大化时由宿主自己画 1px 外框，
     /// 见 `AppHandler::set_window_outline`。建窗时按圆角属性设没设成判定。
     self_outline: bool,
@@ -1051,6 +1082,12 @@ struct WindowState {
     /// 窗口最小客户区尺寸（逻辑 dp，0=不限制）。WM_GETMINMAXINFO 据此换算物理像素下限。
     min_w: i32,
     min_h: i32,
+    /// 窗口最大客户区尺寸（逻辑 dp，某轴 0=该轴不限制）。与最小值矛盾时已在建窗时按
+    /// [`WindowConfig::size_limits`] 抬到最小值。同样在 WM_GETMINMAXINFO 里换算物理像素。
+    max_w: i32,
+    max_h: i32,
+    /// 拖拽缩放时锁定的客户区宽高比（`WM_SIZING` 里修正窗口矩形）。`None` = 不锁。
+    aspect: Option<(u32, u32)>,
     /// 是否处于交互式拖拽移动/缩放的模态循环内（WM_ENTERSIZEMOVE..WM_EXITSIZEMOVE）。
     /// 据此在 WM_SIZE 里分流：拖拽中走异步重绘（免 vsync 节流拖累手感），
     /// 非拖拽的最大化/还原走同步重绘（避免 DWM 动画采样到旧尺寸缓冲被拉伸变形）。
@@ -1186,6 +1223,8 @@ impl WindowState {
             last_click: ClickTracker::default(),
             touch: Touch::default(),
             frameless: false,
+            activate_on_show: true,
+            nc_down_sent: false,
             mouse_tracked: false,
             pending_surrogate: None,
             ime_composing: false,
@@ -1194,6 +1233,9 @@ impl WindowState {
             ime_pos: None,
             min_w: 0,
             min_h: 0,
+            max_w: 0,
+            max_h: 0,
+            aspect: None,
             in_size_move: false,
             icons: [None, None],
             icon_src: None,
@@ -1343,8 +1385,12 @@ unsafe fn create_window(
     let hide_on_minimize = handler.hide_on_minimize();
     // 把 WindowState 装箱，指针随 CreateWindow 传入，在 WM_NCCREATE 挂到 HWND。
     let mut state = Box::new(WindowState::new(handler, cfg.bg));
+    state.activate_on_show = cfg.activate_on_show;
     state.min_w = cfg.min_width;
     state.min_h = cfg.min_height;
+    (state.max_w, state.max_h) = cfg.size_limits().max.unwrap_or((0, 0));
+    // 不可缩放的窗口没有拖拽缩放，比例无从谈起。
+    state.aspect = cfg.aspect_ratio.filter(|_| cfg.resizable);
     let state_ptr = Box::into_raw(state);
 
     let title: Vec<u16> = cfg.title.encode_utf16().chain(std::iter::once(0)).collect();
@@ -1487,6 +1533,12 @@ unsafe fn create_window(
             "Renderer::Gpu 要求 GPU 渲染，但当前是 RDP 远程会话——flip-model swapchain \
              在远程桌面不可用。需要自动回退请改用 Renderer::Auto"
         );
+        if crate::render::prof::enabled() {
+            crate::render::prof::log(&format!(
+                "[windui] 后端选择: cfg={renderer:?} env_force={env_force} remote={is_remote} want_d2d={}",
+                want && !is_remote
+            ));
+        }
         if want && !is_remote {
             let mut rc = RECT::default();
             let _ = GetClientRect(hwnd, &mut rc);
@@ -1504,7 +1556,7 @@ unsafe fn create_window(
                         "Renderer::Gpu 要求 GPU 渲染，但 D2D 设备创建失败。\
                          需要自动回退请改用 Renderer::Auto"
                     );
-                    eprintln!("[windui] D2D 设备创建失败，回退软渲染（Skia）");
+                    crate::render::prof::log("[windui] D2D 设备创建失败，回退软渲染（Skia）");
                 }
             }
         }
@@ -1554,7 +1606,15 @@ unsafe fn create_window(
                 }
             }
         };
-        let _ = SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE);
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            x,
+            y,
+            0,
+            0,
+            SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
     }
 
     // 模态：禁用 owner 的输入直到本窗口关闭（见 `release_modal_owner`）。系统对被禁用
@@ -1617,7 +1677,11 @@ unsafe fn create_window(
         // 不认识这个属性号，返回 E_INVALIDARG——我们在此丢弃它，正好得到想要的降级
         // （Win10 本就没有圆角窗口一说）。属性号 33 在 Win10 上无任何合法属性占用，
         // 不存在误设成别的属性的风险，故无需 GetVersionEx 分支。
-        let pref = DWMWCP_ROUND;
+        let pref = match cfg.window_corner {
+            crate::platform::WindowCorner::Round => DWMWCP_ROUND,
+            crate::platform::WindowCorner::Small => DWMWCP_ROUNDSMALL,
+            crate::platform::WindowCorner::Square => DWMWCP_DONOTROUND,
+        };
         let _ = DwmSetWindowAttribute(
             hwnd,
             DWMWA_WINDOW_CORNER_PREFERENCE,
@@ -1626,6 +1690,22 @@ unsafe fn create_window(
             // 日后有人改 `pref` 的类型时不会留下静默失配的尺寸参数。
             size_of_val(&pref) as u32,
         );
+        // `WindowOutline::Off`：Win11 上 DWM 会在客户区之上画一道 1px 边框，自绘的外框关掉了
+        // 它还在——「不要这圈线」得连它一起去掉。DWMWA_COLOR_NONE 即不画边框。
+        //
+        // 只在 Off 时设，别的策略不碰：该属性只能 Set 不能 Get，读不回原值；虽有
+        // `DWMWA_COLOR_DEFAULT` 可恢复系统默认，没必要在用户没要求时改写它。外框策略建窗后
+        // 不再变，所以这里一次设定即可。Win10 不认这个属性，返回 E_INVALIDARG，照样丢弃——
+        // 那里的外框本来就是宿主自画、Off 已经关掉了。
+        if cfg.window_outline == crate::platform::WindowOutline::Off {
+            let none = DWMWA_COLOR_NONE;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                &none as *const _ as *const c_void,
+                size_of_val(&none) as u32,
+            );
+        }
         // 外框由谁画：问 DWM 认不认"可见边框厚度"这个属性。认（Win11，22000 起）就说明
         // 它会在客户区之上给所有窗口画 1px 边框；不认（Win10，含 Server 2022、LTSC）查询
         // 失败——那里没有任何边框：普通窗口那条边画在非客户区里，而我们把非客户区整个
@@ -1647,6 +1727,7 @@ unsafe fn create_window(
             s.self_outline = !dwm_border;
         }
         push_window_state(hwnd);
+        // 建窗中的外框重算也会激活窗口；必须留到 show_window 按配置决定是否激活。
         let _ = SetWindowPos(
             hwnd,
             None,
@@ -1654,7 +1735,7 @@ unsafe fn create_window(
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
         );
     }
 
@@ -1663,7 +1744,8 @@ unsafe fn create_window(
 
 /// 显示窗口。与创建分开：主窗要照顾 `start_hidden`，子窗建好即显。
 unsafe fn show_window(hwnd: HWND) {
-    let _ = ShowWindow(hwnd, SW_SHOW);
+    let activate = state_from(hwnd).is_none_or(|s| s.activate_on_show);
+    let _ = ShowWindow(hwnd, if activate { SW_SHOW } else { SW_SHOWNOACTIVATE });
     let _ = UpdateWindow(hwnd);
 }
 
@@ -1693,7 +1775,7 @@ unsafe fn run_windowed(
     handler: Box<dyn AppHandler>,
     waker: Option<std::sync::Arc<crate::sync::WakerShared>>,
     single: Option<crate::single_instance::SingleInstance>,
-) {
+) -> bool {
     let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     let hmodule = GetModuleHandleW(None).expect("GetModuleHandleW 失败");
@@ -1722,7 +1804,7 @@ unsafe fn run_windowed(
         // 常驻模式下宿主窗口是唯一的落点：建不起来就既没有托盘也没有热键，进程会成为
         // 一个谁也看不见、谁也关不掉的僵尸。正常模式还有主窗兜底，故只在这里退出。
         eprintln!("[windui] 常驻模式启动失败：App 级消息宿主未能创建，进程退出");
-        return;
+        return false;
     }
 
     // 全局热键（若配置）：注册到 App 级宿主，状态存入 AppHost（drop 时自动注销）。
@@ -1794,7 +1876,8 @@ unsafe fn run_windowed(
     // 推迟到线程析构才 Release 会触发 GPU 命令队列排空 + DWrite 字体缓存全局清理，
     // 实测延迟可达 3–4 秒；此处提前释放可规避该问题。
     #[cfg(feature = "d2d")]
-    d2d::release_shared_device();
+    let _ = d2d::release_shared_device();
+    true
 }
 
 /// 帧截止的上限（ms）：控件自报的"下次才需要"再长也不超过这个。
@@ -1981,13 +2064,13 @@ unsafe fn window_frame_interval_ms(hwnd: HWND) -> u128 {
     (1000 / fps.max(1)) as u128
 }
 
-/// True only for the OS UIA root-object request (`UiaRootObjectId`).
+/// 只有系统的 UIA 根对象请求（`UiaRootObjectId`）才返回 `true`。
 ///
-/// Every other `WM_GETOBJECT` object id — notably the MSAA `OBJID_CLIENT` value — must continue
-/// to fall through to `DefWindowProcW` untouched, so this gate is deliberately exact rather than
-/// a range check.
+/// 其余 `WM_GETOBJECT` 对象 id（尤其是 MSAA 的 `OBJID_CLIENT`）必须原样落到 `DefWindowProcW`，
+/// 所以这里刻意做精确比较而不是区间判断。按文档 lParam 是 32 位对象 id，先截成 `i32` 再比，
+/// 64 位下高位不干净时也不会误判。
 fn is_uia_root_object(lparam: LPARAM) -> bool {
-    lparam.0 == windows::Win32::UI::Accessibility::UiaRootObjectId as isize
+    lparam.0 as i32 == windows::Win32::UI::Accessibility::UiaRootObjectId
 }
 
 unsafe extern "system" fn wnd_proc(
@@ -2008,40 +2091,16 @@ unsafe extern "system" fn wnd_proc(
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
-        accessibility::WM_APP_ACCESSIBILITY => {
-            let request = lparam.0 as *mut accessibility::BridgeRequest;
-            if request.is_null() {
-                return LRESULT(0);
-            }
-            let Some(state) = state_from(hwnd) else {
-                return LRESULT(0);
-            };
-            // SAFETY: the provider allocates this request on its stack and SendMessageW keeps
-            // it alive until this synchronous arm returns. The request never escapes here.
-            unsafe {
-                match (*request).operation {
-                    accessibility::BridgeOperation::Snapshot => {
-                        (*request).snapshot = state.handler.accessibility_snapshot();
-                    }
-                    accessibility::BridgeOperation::Action { id, action } => {
-                        (*request).action_result =
-                            Some(state.handler.accessibility_action(id, action));
-                    }
-                }
-                (*request).delivered = true;
-            }
-            LRESULT(1)
-        }
+        accessibility::WM_APP_ACCESSIBILITY => handle_accessibility_request(hwnd, lparam),
         windows::Win32::UI::WindowsAndMessaging::WM_GETOBJECT if is_uia_root_object(lparam) => {
-            // Check liveness before constructing the root provider, then end the WindowState
-            // borrow before calling the OS UIA hand-off routine.
+            // 构造根 provider 之前先确认窗口状态还在；随后释放 WindowState 借用，
+            // 再调用系统的 UIA 交接函数。
             if state_from(hwnd).is_none() {
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
             let provider = accessibility::root_provider(hwnd);
-            // SAFETY: `hwnd` is alive and owned by this thread, `wparam`/`lparam` are the
-            // unmodified WM_GETOBJECT parameters, and `provider` outlives the call. The
-            // borrow keeps the COM reference alive across the OS UIA hand-off.
+            // SAFETY: `hwnd` 存活且归本线程所有，`wparam`/`lparam` 是原样的 WM_GETOBJECT
+            // 参数，`provider` 活过这次调用；借用让 COM 引用撑过整个交接。
             UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider)
         }
         WM_PAINT => {
@@ -2051,52 +2110,101 @@ unsafe extern "system" fn wnd_proc(
             // 焦点文本控件的光标是**绘制时**才算出来的：输入法相关的同步放在绘制之后，
             // 读到的才是本帧的值。
             sync_ime(hwnd, true);
-            // 帧路径也消费意图：`App::channel` 的 `on_message` 与 `on_interval` 的回调都
-            // 拿得到 `EventCtx`，它们请求的窗口操作/对话框/关窗与热键改绑都产生在**帧内**
-            // （pump 在 render 起始排空，定时器回调靠 InvalidateRect 汇到这一帧），
-            // 事件路径的消费点等不到它们——不在此落地就要拖到用户下一次点键盘鼠标，
-            // 表现为"后台任务完成了却半天不关窗"。
-            //
-            // 顺序与指针路径一致：窗口操作（含热键队列）→ 对话框 → 关窗。三者都在
-            // `state` 借用之外执行（铁律 6）：run_window_op 与阻塞式对话框都会同步重入本函数。
-            apply_window_op(hwnd);
-            apply_dialog_request(hwnd);
-            if state_from(hwnd)
-                .map(|s| s.handler.wants_close())
-                .unwrap_or(false)
-            {
-                destroy_window(hwnd);
-            }
+            // 帧路径也消费意图，理由与顺序见 `apply_frame_effects`。
+            apply_frame_effects(hwnd);
             LRESULT(0)
         }
+        // 交互缩放中系统把「将要变成的窗口矩形」交给我们改：按固定宽高比修正后写回。
+        // 约束的是**客户区**比例，故以此刻的窗口 / 客户区之差为非客户区增量（无边框窗口为 0）。
+        // 返回 TRUE 表示已处理。最大化 / 还原不走这条消息，比例不管它们。
+        WM_SIZING => {
+            let aspect = state_from(hwnd).and_then(|s| s.aspect);
+            let rc = lparam.0 as *mut RECT;
+            if let (Some(aspect), false) = (aspect, rc.is_null()) {
+                let (mut wr, mut cr) = (RECT::default(), RECT::default());
+                if GetWindowRect(hwnd, &mut wr).is_ok() && GetClientRect(hwnd, &mut cr).is_ok() {
+                    let nc = (
+                        (wr.right - wr.left) - (cr.right - cr.left),
+                        (wr.bottom - wr.top) - (cr.bottom - cr.top),
+                    );
+                    let r = &mut *rc;
+                    let (l, t, rr, b) = super::constrain_aspect_rect(
+                        (r.left, r.top, r.right, r.bottom),
+                        wparam.0 as u32,
+                        aspect,
+                        nc,
+                    );
+                    (r.left, r.top, r.right, r.bottom) = (l, t, rr, b);
+                    return LRESULT(1);
+                }
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
         WM_GETMINMAXINFO => {
-            // 限制窗口最小尺寸：把逻辑 dp 下限按当前 DPI 换算为物理像素写入 ptMinTrackSize。
+            // 限制窗口尺寸：把逻辑 dp 的下限 / 上限按当前 DPI 换算为物理像素，下限写
+            // ptMinTrackSize，上限写 ptMaxTrackSize（拖拽缩放）与 ptMaxSize（最大化）。
             // 无边框窗口外框≈客户区，直接用 client×scale；带框窗口经 AdjustWindowRect 计入边框。
             if let Some(state) = state_from(hwnd) {
-                if state.min_w > 0 || state.min_h > 0 {
+                let limited =
+                    state.min_w > 0 || state.min_h > 0 || state.max_w > 0 || state.max_h > 0;
+                if limited {
                     let dpi = GetDpiForWindow(hwnd).max(96);
                     let scale = dpi as f32 / 96.0;
                     let ex_style = WINDOW_EX_STYLE(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32);
-                    let (pw, ph) = frame_size_for_client(
-                        state.min_w,
-                        state.min_h,
-                        scale,
-                        dpi,
-                        state.frameless,
-                        ex_style,
-                    );
+                    let frame = |w: i32, h: i32| {
+                        frame_size_for_client(w, h, scale, dpi, state.frameless, ex_style)
+                    };
+                    let (min_w, min_h) = (state.min_w, state.min_h);
+                    let (max_w, max_h) = (state.max_w, state.max_h);
                     let mmi = lparam.0 as *mut MINMAXINFO;
                     if !mmi.is_null() {
-                        if pw > 0 {
+                        let (pw, ph) = frame(min_w, min_h);
+                        if min_w > 0 && pw > 0 {
                             (*mmi).ptMinTrackSize.x = pw;
                         }
-                        if ph > 0 {
+                        if min_h > 0 && ph > 0 {
                             (*mmi).ptMinTrackSize.y = ph;
+                        }
+                        // 上限按轴生效：0 的那个轴保持系统给的默认（不限）。
+                        let (xw, xh) = frame(max_w, max_h);
+                        if max_w > 0 {
+                            (*mmi).ptMaxTrackSize.x = xw;
+                            (*mmi).ptMaxSize.x = xw.min((*mmi).ptMaxSize.x);
+                        }
+                        if max_h > 0 {
+                            (*mmi).ptMaxTrackSize.y = xh;
+                            (*mmi).ptMaxSize.y = xh.min((*mmi).ptMaxSize.y);
                         }
                     }
                     return LRESULT(0);
                 }
             }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_SHOWWINDOW => {
+            // 显隐转换的真值推送，一条消息收口一切显隐来源（框架 op、hide_on_minimize 的
+            // SW_HIDE、用户经任务栏 / 快捷键的显隐）——它们最终都经过 ShowWindow。
+            //
+            // ⚠️ 这是**前置**消息（"about to be hidden or shown"）：WS_VISIBLE 位要等
+            // DefWindowProcW 处理完才翻转，臂内 IsWindowVisible 读到的还是旧值——
+            // 直接推 live 值等于没修（hide 方向推的还是 true，热键「露着就收起」依旧
+            // 无反应）。visible 从 wparam 合成：lparam==0 来自 ShowWindow；lparam 为
+            // SW_PARENTCLOSING/OPENING（1/3）时 owner 最小化/还原连带藏/显本窗（owned/
+            // modal 子窗会遇到），这两档 wparam 同样给出转换后的新可见性；唯独
+            // SW_OTHERZOOM/UNZOOM（2/4，MDI 被别窗盖住，窗口并未真藏）可见性不变，
+            // 保持 live 读。maximized/minimized/能力位不受显隐影响，此刻仍是真值
+            //（min/max 转换随后必有 WM_SIZE 推送收敛）。
+            //
+            // 缺口的由来：此前常规推送点只有建窗与 WM_SIZE（热键臂还有一处，等价于
+            // WM_SIZE 语义）。hide_on_minimize 在 WM_SIZE 里
+            // 推送完 minimized=true 之后立即 SW_HIDE，从此 visible 恒真——热键「露着就
+            // 收起、藏着就唤起」恒走隐藏分支毫无反应（设计调研发现，见
+            // docs/roadmap-three-designs.md §3）。
+            let mut st = read_window_state(hwnd);
+            if matches!(lparam.0, 0 | 1 | 3) {
+                st.visible = wparam.0 != 0;
+            }
+            push_window_state_with(hwnd, st);
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_SIZE => {
@@ -2222,9 +2330,22 @@ unsafe extern "system" fn wnd_proc(
         // DefWindowProc 对 WM_NCRBUTTONUP 的默认处理就是弹系统的灰色原生菜单，与自绘
         // 标题栏视觉割裂。非 HTCAPTION 的部位（缩放边框）同样吞掉、不弹任何东西——
         // 无边框窗口没有系统外框，那里本就不该有系统菜单。
-        WM_NCRBUTTONDOWN if is_frameless(hwnd) => LRESULT(0),
+        WM_NCRBUTTONDOWN if is_frameless(hwnd) => {
+            // 策略是「按下即弹」时在这里就把 Down 交出去（菜单立刻出，且可按住滑选）；
+            // 否则等 `WM_NCRBUTTONUP` 一次补发完整的点击。
+            if wparam.0 as u32 == HTCAPTION && nc_menu_on_press(hwnd) {
+                nc_right_pointer(hwnd, lparam, PointerKind::Down);
+                if let Some(s) = state_from(hwnd) {
+                    s.nc_down_sent = true;
+                }
+            }
+            LRESULT(0)
+        }
         WM_NCRBUTTONUP if is_frameless(hwnd) => {
-            if wparam.0 as u32 == HTCAPTION {
+            let sent = state_from(hwnd).is_some_and(|s| std::mem::take(&mut s.nc_down_sent));
+            if sent {
+                nc_right_pointer(hwnd, lparam, PointerKind::Up);
+            } else if wparam.0 as u32 == HTCAPTION {
                 nc_right_click(hwnd, lparam);
             }
             LRESULT(0)
@@ -2328,14 +2449,7 @@ unsafe extern "system" fn wnd_proc(
                 //
                 // 这条臂此前从没真正跑通过（旧位置在 App 级宿主上，那里收不到广播，且
                 // 指针类型是错的），所以收尾的缺失一直被掩盖着，搬过来才第一次成为活路径。
-                apply_window_op(hwnd);
-                apply_dialog_request(hwnd);
-                if state_from(hwnd)
-                    .map(|s| s.handler.wants_close())
-                    .unwrap_or(false)
-                {
-                    destroy_window(hwnd);
-                }
+                apply_frame_effects(hwnd);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
@@ -2368,6 +2482,15 @@ unsafe extern "system" fn wnd_proc(
                 .unwrap_or(false);
             if need {
                 let _ = InvalidateRect(Some(hwnd), None, false);
+                // 隐藏 / 最小化的窗口收不到 WM_PAINT，回调排下的意图（托盘提示与图标、
+                // `ctx.show_window()`、关窗……）就会一直搁到窗口再次露面——而托盘常驻
+                // 应用恰恰是在这时最需要它们。此处直接走收尾；之后窗口露面时那一帧
+                // 再跑一次也无妨，意图都是取走即清空的。
+                if !window_presents(hwnd) {
+                    apply_hidden_frame_effects(hwnd);
+                }
+                // 定时器里改了光标形状，指针不动就不会有 WM_SETCURSOR（见 `sync_cursor`）。
+                sync_cursor(hwnd);
             }
             LRESULT(0)
         }
@@ -2470,9 +2593,21 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_DESTROY => {
+            // 通知 UIA 本窗口的 provider 全部作废，客户端不再拿旧对象回调过来。
+            // 参数固定为 (hwnd, 0, 0, None)，见 `UiaReturnRawElementProvider` 文档。
+            let _ = UiaReturnRawElementProvider(hwnd, WPARAM(0), LPARAM(0), None);
             // 兜底：不经 `destroy_window` 的销毁（owner 关闭时系统级联销毁归属窗口）
             // 也要把 owner 的输入还回去；正常关窗路径这里已是空操作。
             release_modal_owner(hwnd);
+            // 全屏登记按 HWND 存，销毁时清掉，免得句柄被复用后读到旧状态。
+            fullscreen::forget(hwnd);
+            // 关的是主窗本体：清 MAIN_HWND。AppHost::main 的悬空句柄清不了（它是启动时
+            // 的 Option<HWND>，只写一次），MAIN_HWND 清掉后热键路径随之对已关窗口
+            // no-op，查询返回 None——与 macOS windowWillClose 清 MAIN_WINDOW 同口径：
+            // 主窗没了 = 无主窗，不报全 false 的假状态。
+            if MAIN_HWND.with(|c| c.get()) == hwnd.0 as isize {
+                MAIN_HWND.with(|c| c.set(0));
+            }
             // 最后一个窗口关闭才结束消息循环：多窗口下关掉设置子窗不该把整个应用带走。
             //
             // 常驻模式下连"最后一个"也不退出：零窗口正是那个模式的常态，退出只能由
@@ -2561,9 +2696,41 @@ unsafe fn apply_window_icon(hwnd: HWND, src: &crate::icon::IconSource) {
     }
 }
 
+/// 让光标形状跟上应用刚改的状态，不等下一次 `WM_SETCURSOR`。
+///
+/// 系统只在指针**移动或点击**时发 `WM_SETCURSOR`；定时器、按键触发的形状变化（全屏播放器
+/// 「静止几秒后隐藏指针」、按键进入某种模式）在指针不动时看不到任何效果，等用户一动才
+/// 生效——对 `CursorShape::Hidden` 而言还会把时序弄反（动一下才藏起来，紧接着的移动又被
+/// 换回箭头）。做法是指针恰好在本窗口客户区内时，自己补发一条等价的 `WM_SETCURSOR`。
+///
+/// 调用方须已释放对 `state` 的借用：`SendMessageW` 同步重入 `wnd_proc`（铁律 6）。
+unsafe fn sync_cursor(hwnd: HWND) {
+    let mut pt = POINT::default();
+    if GetCursorPos(&mut pt).is_err() || WindowFromPoint(pt) != hwnd {
+        return;
+    }
+    let pos = LPARAM(((pt.y as u16 as isize) << 16) | (pt.x as u16 as isize));
+    let hit = SendMessageW(hwnd, WM_NCHITTEST, None, Some(pos));
+    if hit.0 as u32 == HTCLIENT {
+        let _ = SendMessageW(
+            hwnd,
+            WM_SETCURSOR,
+            Some(WPARAM(hwnd.0 as usize)),
+            Some(LPARAM(
+                (HTCLIENT as isize) | ((WM_MOUSEMOVE as isize) << 16),
+            )),
+        );
+    }
+}
+
 /// 按形状加载并设置系统光标（应答 WM_SETCURSOR）。加载失败时静默退回类光标。
 unsafe fn apply_cursor(shape: CursorShape) {
     let id = match shape {
+        // `SetCursor(None)` 即不画光标；WM_SETCURSOR 已应答，系统不会再覆盖回类光标。
+        CursorShape::Hidden => {
+            let _ = SetCursor(None);
+            return;
+        }
         CursorShape::Hand => IDC_HAND,
         CursorShape::Text => IDC_IBEAM,
         CursorShape::SizeWE => IDC_SIZEWE,
@@ -2636,24 +2803,34 @@ unsafe fn is_frameless(hwnd: HWND) -> bool {
     state_from(hwnd).map(|s| s.frameless).unwrap_or(false)
 }
 
-/// 无边框窗口标题栏（HTCAPTION）上的右键：转成客户区右键**按下**交给控件树。
+/// 无边框窗口标题栏（HTCAPTION）上的右键：合成一次完整的客户区右键点击（`Down` + `Up`）。
 ///
-/// **在抬起时才弹、合成的却是 `Down`**——这处不对称是刻意的，别顺手改齐：
-/// - 抬起时弹是 Windows 惯例（原生标题栏系统菜单就是 `WM_NCRBUTTONUP` 才出），而且
-///   "右键按住在标题栏上移动"没有任何别的语义，按下即弹只会让菜单跟着乱跑；
-/// - 合成 `Down` 是因为框架的上下文菜单统一在 `Down` 上开（`Tree::dispatch_pointer`
-///   只在「非左键 + Down」时才建 `MenuRequest`）。合成 `Up` 什么也不会发生。
+/// `WM_NCRBUTTONDOWN` 被吞掉了（见 `wnd_proc`），到 `WM_NCRBUTTONUP` 才一次性补发两下：
+/// - `Down` 给 `on_context_menu`（框架的上下文菜单统一在 `Down` 上开）；
+/// - `Up` 让宿主放行暂存的菜单（`defer_right_click_menu`），与 Windows 原生标题栏
+///   "抬起才出菜单"一致。
 ///
 /// 坐标：NC 消息的 lParam 是**屏幕**坐标，客户区消息的是客户区坐标，两者不能混用。
 /// 转换后仍是物理像素，÷scale 由宿主 `on_pointer` 统一做——漏掉任一步的症状都是
 /// "高 DPI 下菜单弹在离光标几十像素的地方"。
 unsafe fn nc_right_click(hwnd: HWND, lparam: LPARAM) {
+    nc_right_pointer(hwnd, lparam, PointerKind::Down);
+    nc_right_pointer(hwnd, lparam, PointerKind::Up);
+}
+
+/// 把一条 NC 右键消息（lParam 为屏幕坐标）转成客户区的一次右键指针事件。
+unsafe fn nc_right_pointer(hwnd: HWND, lparam: LPARAM, kind: PointerKind) {
     let mut pt = POINT {
         x: (lparam.0 & 0xffff) as i16 as i32,
         y: ((lparam.0 >> 16) & 0xffff) as i16 as i32,
     };
     let _ = ScreenToClient(hwnd, &mut pt);
-    handle_pointer_at(hwnd, PointerKind::Down, MouseButton::Right, pt.x, pt.y);
+    handle_pointer_at(hwnd, kind, MouseButton::Right, pt.x, pt.y);
+}
+
+/// 右键菜单策略是否为「按下即弹」。读完即放开 state 借用（调用方随后才会进 `handle_pointer_at`）。
+unsafe fn nc_menu_on_press(hwnd: HWND) -> bool {
+    state_from(hwnd).is_some_and(|s| s.handler.context_menu_on_press())
 }
 
 /// 系统是否偏好暗色外观（见 [`crate::event::system_prefers_dark`]）。
@@ -2688,21 +2865,53 @@ pub(crate) fn system_prefers_dark() -> bool {
 /// 能力位从**样式位**读而不是缓存 `cfg.resizable`：两者建窗时一致，但样式位是运行期的
 /// 真值。将来若加运行期改可缩放的能力，缓存那份会悄悄过期，而这里不会。
 ///
-/// 两段式（铁律 6）：四个 OS 查询先做完，再借 `state_from` 写入。查询本身不重入，
-/// 但"OS 调用不留在借用里"是这一层的统一纪律——留一个例外，下一个人就得重新判断一遍。
+/// 两段式（铁律 6）：OS 查询先做完，再借 `state_from` 写入。
 unsafe fn push_window_state(hwnd: HWND) {
+    let st = read_window_state(hwnd);
+    push_window_state_with(hwnd, st);
+}
+
+/// 推送一份**现成的**状态（`WM_SHOWWINDOW` 臂用：它要在读到的真值上替换单个字段）。
+unsafe fn push_window_state_with(hwnd: HWND, st: crate::event::WindowState) {
+    if let Some(state) = state_from(hwnd) {
+        state.handler.on_window_state(st);
+    }
+    sync_outline(hwnd);
+}
+
+/// 读一组窗口状态的 OS 真值（推送与同步查询共用同一集合，保证两个读法口径一致）。
+///
+/// 四个 OS 查询（IsZoomed/IsIconic/IsWindowVisible/GetWindowLongPtrW）不派发消息、
+/// 不重入 wnd_proc——与 `single_window_open` 读登记表同一性质，任何时机成立。
+unsafe fn read_window_state(hwnd: HWND) -> crate::event::WindowState {
     let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-    let st = crate::event::WindowState {
+    crate::event::WindowState {
         maximized: IsZoomed(hwnd).as_bool(),
         minimized: IsIconic(hwnd).as_bool(),
         visible: IsWindowVisible(hwnd).as_bool(),
         maximizable: style & WS_MAXIMIZEBOX.0 != 0,
         minimizable: style & WS_MINIMIZEBOX.0 != 0,
-    };
-    if let Some(state) = state_from(hwnd) {
-        state.handler.on_window_state(st);
+        fullscreen: fullscreen::is_fullscreen(hwnd),
     }
-    sync_outline(hwnd);
+}
+
+/// [`crate::event::main_window_state`] 的 win32 落地：对主窗做一组不派发消息的同步查询，
+/// 任何时机成立——热键 / interval / 托盘回调里读到的都是此刻真值，不依赖快照纪律。
+///
+/// 无主窗（常驻模式）返回 `None`——「无窗可谈状态」是事实陈述，不是失败。
+pub(crate) fn query_main_window_state() -> Option<crate::event::WindowState> {
+    // 不走 `app_host()`（MAIN_HWND 文档说明的借用问题），主窗句柄从独立登记读；
+    // 跨线程每线程独立 → 0 → None，与文档口径一致。
+    let hwnd = MAIN_HWND.with(|c| c.get());
+    if hwnd == 0 {
+        return None;
+    }
+    // 主窗已销毁：句柄悬空。IsWindow 对失效句柄返回 false——主窗没了 = 无主窗
+    //（None），不报全 false 的假状态（与 macOS 同口径）。
+    if !unsafe { IsWindow(Some(HWND(hwnd as *mut _))) }.as_bool() {
+        return None;
+    }
+    Some(unsafe { read_window_state(HWND(hwnd as *mut _)) })
 }
 
 /// Win10 无边框窗口的外框色，仿 Win11 DWM 给所有窗口画的那圈边：灰色；激活且开了
@@ -2750,7 +2959,8 @@ unsafe fn sync_outline(hwnd: HWND) {
     if !wanted || IsIconic(hwnd).as_bool() {
         return;
     }
-    let color = (!IsZoomed(hwnd).as_bool()).then(|| win10_outline_color(active));
+    let color = (!IsZoomed(hwnd).as_bool() && !fullscreen::is_fullscreen(hwnd))
+        .then(|| win10_outline_color(active));
     let changed = state_from(hwnd).is_some_and(|s| {
         let changed = std::mem::replace(&mut s.outline, color) != color;
         if changed {
@@ -2767,7 +2977,8 @@ unsafe fn sync_outline(hwnd: HWND) {
 /// 最大化时窗口会超出工作区一个边框厚度——按 DPI 内缩客户区，避免内容溢出屏幕/盖任务栏，
 /// 但**不重新插入标题栏**（这正是此前最大化露出系统标题栏的根因：当时误调了 DefWindowProc）。
 unsafe fn handle_nccalcsize(hwnd: HWND, lparam: LPARAM) -> LRESULT {
-    if IsZoomed(hwnd).as_bool() {
+    // 全屏时客户区就是整个显示器，不能再按最大化的外溢边框内缩。
+    if IsZoomed(hwnd).as_bool() && !fullscreen::is_fullscreen(hwnd) {
         let params = &mut *(lparam.0 as *mut NCCALCSIZE_PARAMS);
         let dpi = GetDpiForWindow(hwnd).max(96);
         let cx = GetSystemMetricsForDpi(SM_CXFRAME, dpi)
@@ -2856,6 +3067,60 @@ unsafe fn handle_nchittest(hwnd: HWND, lparam: LPARAM) -> LRESULT {
     LRESULT(ht as isize)
 }
 
+/// 窗口此刻能否出帧：`InvalidateRect` 投给隐藏或最小化的窗口不会产生 `WM_PAINT`。
+fn can_present(visible: bool, iconic: bool) -> bool {
+    visible && !iconic
+}
+
+/// 帧路径的意图收尾：`App::channel` 的 `on_message` 与 `on_interval` 的回调都拿得到
+/// `EventCtx`，它们请求的窗口操作 / 对话框 / 关窗与热键改绑都产生在**帧内**（pump 在
+/// render 起始排空，定时器回调靠 `InvalidateRect` 汇到这一帧），事件路径的消费点等不到
+/// 它们——不在此落地就要拖到用户下一次点键盘鼠标，表现为"后台任务完成了却半天不关窗"。
+///
+/// 顺序与指针路径一致：窗口操作（含热键与托盘队列）→ 对话框 → 关窗。三者都在 `state`
+/// 借用之外执行（铁律 6）：`run_window_op` 与阻塞式对话框都会同步重入 `wnd_proc`。
+///
+/// 调用点：`WM_PAINT` 之后、`WM_SETTINGCHANGE`；窗口出不了帧时的 `WM_TIMER` 走
+/// [`apply_hidden_frame_effects`]。
+unsafe fn apply_frame_effects(hwnd: HWND) {
+    apply_window_op(hwnd);
+    apply_dialog_request(hwnd);
+    close_if_requested(hwnd);
+}
+
+/// 窗口隐藏 / 最小化时的收尾：同 [`apply_frame_effects`]，但对话框通常留到窗口露面再弹。
+///
+/// 隐藏窗口名下的模态框很可能弹在别的窗口后面（定时器不是用户输入，拿不到前台激活权），
+/// 又没有任务栏按钮；而模态期间宿主被禁用，用户从托盘唤出的是一个点不动的窗口。所以
+/// 对话框留给窗口露面后的那一帧，两种情况除外：
+/// - 同一批意图里的 `show_window` 已经把窗口显示出来了；
+/// - 这一批还要关窗：关窗即销毁宿主，排着的请求再也等不到那一帧。`defer_blocking` 也走
+///   这条队列，「退出前保存」这类闭包若被跳过就是丢数据，故维持与帧路径相同的
+///   「对话框 → 关窗」次序。
+unsafe fn apply_hidden_frame_effects(hwnd: HWND) {
+    apply_window_op(hwnd);
+    if window_presents(hwnd) || wants_close(hwnd) {
+        apply_dialog_request(hwnd);
+    }
+    close_if_requested(hwnd);
+}
+
+unsafe fn wants_close(hwnd: HWND) -> bool {
+    state_from(hwnd)
+        .map(|s| s.handler.wants_close())
+        .unwrap_or(false)
+}
+
+unsafe fn close_if_requested(hwnd: HWND) {
+    if wants_close(hwnd) {
+        destroy_window(hwnd);
+    }
+}
+
+unsafe fn window_presents(hwnd: HWND) -> bool {
+    can_present(IsWindowVisible(hwnd).as_bool(), IsIconic(hwnd).as_bool())
+}
+
 /// 事件分发后执行待处理的窗口操作（自定义标题栏按钮、`EventCtx::hide_window` 等）。
 ///
 /// 两段式：`state_from` 的借用在取出 op 的那条语句结束时即释放，随后 `run_window_op`
@@ -2863,7 +3128,7 @@ unsafe fn handle_nchittest(hwnd: HWND, lparam: LPARAM) -> LRESULT {
 unsafe fn apply_window_op(hwnd: HWND) {
     let op = state_from(hwnd).and_then(|s| s.handler.take_window_op());
     run_window_op(hwnd, op);
-    // 标题同点消费：本函数在事件路径与 WM_PAINT 两处都被调用，正是
+    // 标题同点消费：本函数在事件路径与帧收尾（`apply_frame_effects` 等）都被调用，正是
     // `take_window_title` 契约要求的两个时机（换语言可能发生在点击回调里，也可能
     // 发生在 on_interval 里）。
     apply_window_title(hwnd);
@@ -2872,6 +3137,11 @@ unsafe fn apply_window_op(hwnd: HWND) {
     apply_hotkey_ops(hwnd);
     // 运行期托盘操作同点消费（TrayHandle 排队 → 此处落地）。
     apply_tray_ops();
+    // 应用通道也可能由可见窗口的一帧消费，指定键的关闭不能只在 AppHost 收尾时落地。
+    // 此处没有 WindowState 借用；先排关闭，再建新窗，与应用级回调的顺序一致。
+    for key in crate::event::take_callback_closes() {
+        close_single_window(&key);
+    }
     // 开窗请求同点消费（`ctx.open_window` 排队 → 此处落地）。
     open_pending_windows(hwnd);
     // 跨窗口状态：本次分发若写过信号，让其余窗口也重绘一次。
@@ -3004,16 +3274,26 @@ unsafe fn materialize_window(item: NewWindow) {
 /// 没装托盘时意图被丢弃而不是攒着：一个没有托盘的应用改托盘提示是调用方的错，
 /// 攒起来只会让它在某天真装了托盘时突然生效，那更难查。
 unsafe fn apply_tray_ops() {
-    let ops = crate::platform::tray::take_tray_ops();
-    if ops.is_empty() {
+    // 先在 `Quit` 处切开：退出不依赖托盘（没装托盘也要生效），其后的意图丢弃。
+    let (ops, quit) = crate::platform::tray::split_at_quit(crate::platform::tray::take_tray_ops());
+    if ops.is_empty() && !quit {
         return;
     }
     let target = app_host()
         .and_then(|h| h.tray.as_ref())
         .map(|ts| ts.notify_target());
-    let Some((h, uid)) = target else {
-        return;
-    };
+    if let Some((h, uid)) = target {
+        apply_tray_ops_to(h, uid, ops);
+    }
+    // 在前面所有 OS 调用与借用之后才退出：`quit_app` 同步销毁窗口、重入 `wnd_proc`。
+    // 与 `TrayAction::Quit` 共用 `quit_app`，两条退出路径同义。
+    if quit {
+        quit_app();
+    }
+}
+
+/// `apply_tray_ops` 的主体：把（已在 `Quit` 处截断的）意图投给托盘 `(h, uid)`。
+unsafe fn apply_tray_ops_to(h: HWND, uid: u32, ops: Vec<crate::platform::tray::TrayOp>) {
     for op in ops {
         match op {
             crate::platform::tray::TrayOp::SetTooltip(s) => {
@@ -3024,9 +3304,13 @@ unsafe fn apply_tray_ops() {
                     ts.remember_tooltip(s);
                 }
             }
-            // 气泡是一次性的，shell 重启后无需重放，故不进 `TrayState`。
-            crate::platform::tray::TrayOp::Notify { title, body } => {
+            // 气泡是一次性的，shell 重启后无需重放；只有标签进 `TrayState`（点击时用）。
+            crate::platform::tray::TrayOp::Notify { title, body, tag } => {
                 tray::notify(h, uid, &title, &body);
+                // 记下标签供点击时回调；同样在 OS 调用之后才借宿主。
+                if let Some(ts) = app_host().and_then(|host| host.tray.as_mut()) {
+                    ts.remember_notify_tag(tag);
+                }
             }
             crate::platform::tray::TrayOp::SetIcon { w, h: ih, rgba } => {
                 // 像素长度已在 `TrayHandle::set_icon_rgba` 校验过，走到这里失败是 GDI 的事。
@@ -3046,6 +3330,16 @@ unsafe fn apply_tray_ops() {
                     }
                 }
             }
+            crate::platform::tray::TrayOp::SetVisible(visible) => {
+                // 先 OS 调用，再借宿主记账，理由同 `SetTooltip`。返回值不看：shell
+                // 此刻不接受也要记下，TaskbarCreated 后按现值重放（见 `readd_tray`）。
+                let _ = tray::set_visible(h, uid, visible);
+                if let Some(ts) = app_host().and_then(|host| host.tray.as_mut()) {
+                    ts.remember_visible(visible);
+                }
+            }
+            // 已由 `apply_tray_ops` 切走，不会到这里。
+            crate::platform::tray::TrayOp::Quit => {}
         }
     }
 }
@@ -3093,9 +3387,13 @@ unsafe fn run_window_op(hwnd: HWND, op: Option<WindowOp>) {
         Some(WindowOp::Maximize) => {
             let _ = ShowWindow(hwnd, SW_MAXIMIZE);
         }
-        // SW_RESTORE 同时覆盖"从最大化还原"与"从最小化还原"，这正是本 op 的语义。
+        Some(WindowOp::ToggleFullscreen) => fullscreen::toggle(hwnd),
+        // SW_RESTORE 同时覆盖"从最大化还原"与"从最小化还原"；全屏中则先退出全屏
+        // （回到进入前的样式与摆放，其中已含「此前是否最大化」），不再叠一次 SW_RESTORE。
         Some(WindowOp::Restore) => {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            if !fullscreen::exit_if_fullscreen(hwnd) {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
         }
         Some(WindowOp::Show) => show_and_activate(hwnd),
         Some(WindowOp::Hide) => {
@@ -3163,6 +3461,18 @@ unsafe fn on_tray_message(lparam: LPARAM) {
                 .unwrap_or_default();
             // 执行意图：已无借用。
             run_tray_actions(main, actions);
+        }
+        tray::TrayEvent::NotificationClick => {
+            let actions = app_host()
+                .and_then(|h| h.tray.as_mut())
+                .map(tray::run_notification_click)
+                .unwrap_or_default();
+            run_tray_actions(main, actions);
+        }
+        tray::TrayEvent::NotificationGone => {
+            if let Some(ts) = app_host().and_then(|h| h.tray.as_mut()) {
+                tray::clear_notify_tag(ts);
+            }
         }
         tray::TrayEvent::Other => {}
     }
@@ -3235,12 +3545,15 @@ unsafe fn run_tray_actions(main: Option<HWND>, actions: Vec<tray::TrayAction>) {
                 break;
             }
             // 先取出投递目标释放借用，再调 Shell_NotifyIconW（它会跨线程发消息）。
-            tray::TrayAction::Notify { title, body } => {
+            tray::TrayAction::Notify { title, body, tag } => {
                 let target = app_host()
                     .and_then(|h| h.tray.as_ref())
                     .map(|ts| ts.notify_target());
                 if let Some((h, uid)) = target {
                     tray::notify(h, uid, &title, &body);
+                    if let Some(ts) = app_host().and_then(|host| host.tray.as_mut()) {
+                        ts.remember_notify_tag(tag);
+                    }
                 }
             }
         }
@@ -3255,6 +3568,15 @@ unsafe fn run_tray_actions(main: Option<HWND>, actions: Vec<tray::TrayAction>) {
 /// 托盘点击同理（用户交互授予）。
 pub(crate) fn show_and_activate(hwnd: HWND) {
     unsafe {
+        let activate = state_from(hwnd).is_none_or(|s| s.activate_on_show);
+        if !activate {
+            let was_hidden = !IsWindowVisible(hwnd).as_bool();
+            show_window(hwnd);
+            if was_hidden {
+                notify_shown(hwnd);
+            }
+            return;
+        }
         // 先问再显示：`ShowWindow` 之后 `IsWindowVisible` 恒为真，跃迁就无从判断了。
         let was_hidden = !IsWindowVisible(hwnd).as_bool();
         // 隐藏与最小化是**两个独立的位**，可以同时为真——`hide_on_minimize` 就是这么
@@ -3572,6 +3894,8 @@ unsafe fn dispatch_pointer_event(hwnd: HWND, ev: PointerEvent) {
     }
     // 点击可能换了焦点：输入法开关当场跟上，不等下一帧（见 `sync_ime`）。
     sync_ime(hwnd, false);
+    // 点击可能改了光标形状；Down / Up 之后系统不会补发 WM_SETCURSOR。
+    sync_cursor(hwnd);
     // 自定义标题栏按钮请求的窗口操作（最小化/最大化）；在可能的关窗之前执行。
     apply_window_op(hwnd);
     // 原生文件对话框请求：此时 OS 捕获已在上面同步完毕，才轮到这个阻塞调用。
@@ -4406,6 +4730,67 @@ unsafe fn handle_char(hwnd: HWND, wparam: WPARAM) {
     dispatch_key_event(hwnd, ev);
 }
 
+/// UIA 桥接请求（`WM_APP_ACCESSIBILITY`）。provider 在 UIA 线程上 `SendMessageW` 过来，
+/// 请求结构体在发送方的栈上，本函数同步填好结果。
+///
+/// 操作类请求与 `dispatch_key_event` 同为两段式：先借 state 执行并取出意图，填好结果后
+/// `ReplyMessage` 先放发送方走，再在无借用的状态下补上同一套收尾（重绘、输入法同步、
+/// 窗口操作、对话框、关窗）。先回复是因为对话框是阻塞的模态循环，不能让屏幕阅读器的
+/// 线程一直卡在 `SendMessageW` 里。
+unsafe fn handle_accessibility_request(hwnd: HWND, lparam: LPARAM) -> LRESULT {
+    let request = lparam.0 as *mut accessibility::BridgeRequest;
+    if request.is_null() {
+        return LRESULT(0);
+    }
+    // 重入：事件回调正在运行（state 已被借出）时又泵到了这条消息。不能再借第二个
+    // `&mut WindowState`，按「元素暂不可用」回绝，provider 会把它报成 UIA_E_ELEMENTNOTAVAILABLE。
+    if super::in_event_dispatch() {
+        return LRESULT(0);
+    }
+    // SAFETY: 请求由 provider 在自己的栈上分配，`SendMessageW` 同步等待，在本函数回复之前
+    // 它一直有效；指针不会被保存到别处。
+    let operation = unsafe { (*request).operation };
+    let (repaint, close) = {
+        let Some(state) = state_from(hwnd) else {
+            return LRESULT(0);
+        };
+        match operation {
+            accessibility::BridgeOperation::Snapshot => {
+                // SAFETY: 同上。
+                unsafe {
+                    (*request).snapshot = state.handler.accessibility_snapshot();
+                    (*request).delivered = true;
+                }
+                return LRESULT(1);
+            }
+            accessibility::BridgeOperation::Action { id, action } => {
+                let _guard = super::EventDispatchGuard::enter();
+                let (result, repaint) = state.handler.accessibility_action(id, action);
+                // SAFETY: 同上。
+                unsafe {
+                    (*request).action_result = Some(result);
+                    (*request).delivered = true;
+                }
+                (repaint, state.handler.wants_close())
+            }
+        }
+    };
+    // 之后不再碰 `request`：回复后发送方的栈帧随时可能消失。同线程发来的消息（没有
+    // 跨线程等待方）`ReplyMessage` 什么也不做，返回值照常由下面的 LRESULT 送回。
+    let _ = ReplyMessage(LRESULT(1));
+    if repaint {
+        let _ = InvalidateRect(Some(hwnd), None, false);
+    }
+    // 聚焦或点击可能换了焦点：输入法开关当场跟上（见 `sync_ime`）。
+    sync_ime(hwnd, false);
+    apply_window_op(hwnd);
+    apply_dialog_request(hwnd);
+    if close {
+        destroy_window(hwnd);
+    }
+    LRESULT(1)
+}
+
 /// 分发键盘事件（两段式：先借 state 取意图，释放后再调可能重入的 DestroyWindow）。
 unsafe fn dispatch_key_event(hwnd: HWND, ev: KeyEvent) {
     let (repaint, close) = {
@@ -4443,7 +4828,17 @@ unsafe fn state_from<'a>(hwnd: HWND) -> Option<&'a mut WindowState> {
 
 #[cfg(test)]
 mod live_windows_tests {
-    use super::{copy_swap_rect, should_quit_on_last_window, LiveWindows, Rect};
+    use super::{can_present, copy_swap_rect, should_quit_on_last_window, LiveWindows, Rect};
+
+    /// 只有可见且未最小化的窗口能出帧。判反的后果是：托盘常驻应用收进托盘后，
+    /// `on_interval` 回调里改托盘提示、`ctx.show_window()` 这类意图全部搁置到窗口露面。
+    #[test]
+    fn only_visible_restored_window_presents() {
+        assert!(can_present(true, false));
+        assert!(!can_present(false, false), "隐藏（收进托盘）");
+        assert!(!can_present(true, true), "最小化");
+        assert!(!can_present(false, true));
+    }
 
     /// 常规模式：最后一个窗口关掉才退出，之前不退。
     #[test]
@@ -4773,11 +5168,19 @@ mod tests {
     #[test]
     fn only_the_uia_root_object_id_takes_the_accessibility_path() {
         use super::{is_uia_root_object, LPARAM};
-        // The UIA root request is the single object id that may create a raw provider.
+        // 只有 UIA 根请求能创建 raw provider。
         let root = LPARAM(windows::Win32::UI::Accessibility::UiaRootObjectId as isize);
         assert!(is_uia_root_object(root));
-        // MSAA client (`OBJID_CLIENT` = -4) and the window object (`OBJID_WINDOW` = 0) are not
-        // UIA roots and must keep the legacy `DefWindowProcW` path.
+        // 64 位下 lParam 高 32 位不干净时，按 32 位对象 id 比较仍应命中。
+        let dirty = LPARAM(
+            ((windows::Win32::UI::Accessibility::UiaRootObjectId as u32 as u64) | (1u64 << 40))
+                as isize,
+        );
+        if std::mem::size_of::<isize>() == 8 {
+            assert!(is_uia_root_object(dirty));
+        }
+        // MSAA 客户区（`OBJID_CLIENT` = -4）与窗口对象（`OBJID_WINDOW` = 0）不是 UIA 根，
+        // 必须继续走 `DefWindowProcW`。
         assert!(!is_uia_root_object(LPARAM(-4)));
         assert!(!is_uia_root_object(LPARAM(0)));
     }

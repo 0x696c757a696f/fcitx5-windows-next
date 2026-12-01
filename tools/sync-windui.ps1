@@ -131,10 +131,6 @@ try {
   $patches = @(
     # Declares cfg(gpu_backend), normally declared by the build.rs we do not vendor.
     (Join-Path $patchDir 'windui-vendor-check-cfg.patch'),
-    # UI Automation provider for screen readers (the product-specific delta).
-    (Join-Path $patchDir 'windui-uia-accessibility.patch'),
-    # Manual UIA smoke test binary for the provider above.
-    (Join-Path $patchDir 'windui-uia-smoke-example.patch'),
     # Toast top inset below a custom title bar, and Element::height_wrap for
     # lists that should be as tall as their rows (Settings layout fixes).
     (Join-Path $patchDir 'windui-toast-inset-and-wrap-height.patch')

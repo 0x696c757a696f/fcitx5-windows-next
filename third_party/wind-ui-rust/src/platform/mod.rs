@@ -11,6 +11,14 @@
 //! 平台无关的窗口配置 `WindowConfig` 也定义在本层。
 //! win32 模块名（而非 `windows`）以免与外部 `windows` crate 冲突。
 
+// 剪贴板图片的 PNG / DIB 格式转换（纯函数，Windows 与 Linux 后端共用）。
+#[cfg(any(windows, target_os = "linux", test))]
+pub(crate) mod clip_image;
+
+// 系统图标位图 → 非预乘 RGBA（纯函数，`file_icon` 的 Windows 与 macOS 实现共用）。
+#[cfg(any(windows, target_os = "macos", test))]
+pub(crate) mod icon_pixels;
+
 // 模块名用 `win32` 而非 `windows`，以免与外部 `windows` crate 冲突。
 #[cfg(windows)]
 pub mod win32;
@@ -18,6 +26,22 @@ pub mod win32;
 pub use win32::clipboard::WinClipboard as Clipboard;
 #[cfg(windows)]
 pub use win32::dragdrop::{drag_files, drag_files_with};
+
+/// 零窗口时释放本线程共享的 D2D / DWrite 设备链，返回是否真的释放了。
+///
+/// 托盘常驻应用关掉最后一个窗口后，这条设备链会一直留到进程退出。下游在窗口全部关闭后
+/// 调一次即可把它还给系统；下次开窗会惰性重建，已开窗口各自持有设备引用，不受影响。
+/// 仍有窗口、设备链尚未建立、重复调用，都返回 `false`。须在 UI 线程调用（设备链是线程局部的）；
+/// 非 Windows 或未启用 `d2d` 时恒返回 `false`。
+#[cfg(all(windows, feature = "d2d"))]
+pub fn release_shared_device_if_idle() -> bool {
+    win32::release_shared_device_if_idle()
+}
+
+#[cfg(not(all(windows, feature = "d2d")))]
+pub fn release_shared_device_if_idle() -> bool {
+    false
+}
 
 /// 当前活跃窗口的原生句柄（Windows：HWND；其它平台暂无，返回 `None`）。
 ///
@@ -81,6 +105,8 @@ pub fn system_locales() -> Vec<String> {
 #[cfg(windows)]
 pub use win32::open_url;
 #[cfg(windows)]
+pub(crate) use win32::query_main_window_state;
+#[cfg(windows)]
 pub(crate) use win32::run;
 #[cfg(windows)]
 pub(crate) use win32::single_window_open;
@@ -98,7 +124,18 @@ pub(crate) use macos::run;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::system_prefers_dark;
 #[cfg(target_os = "macos")]
+pub(crate) use macos::window::query_main_window_state;
+#[cfg(target_os = "macos")]
 pub use macos::{drag_files, drag_files_with};
+
+/// 见 Windows 版（`win32::query_main_window_state`）：Linux 的窗口表由 `run()` 函数
+/// 局部持有（无全局连接指针），同步查询没有现成通道——先返回 `None`，X11 的
+/// `_NET_WM_STATE` round-trip 留待后续（见 docs/roadmap-three-designs.md §3.4）。
+/// 平台差异与 `single_window_open` 的 macOS 版同一口径：文档写明，不加第二层返回。
+#[cfg(target_os = "linux")]
+pub(crate) fn query_main_window_state() -> Option<crate::event::WindowState> {
+    None
+}
 
 /// 见 Windows 版（`win32::single_window_open`）：macOS 的窗口登记表还没接上常驻模式，
 /// 这里恒为 `false`。
@@ -129,9 +166,76 @@ pub use linux::{drag_files, drag_files_with};
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 compile_error!("windui 目前仅支持 Windows、macOS 与 Linux（X11）平台");
 
+/// [`file_icon`] 接受的最大边长（物理像素）。系统图标最大的表示是 macOS 的 1024×1024。
+pub const MAX_FILE_ICON_SIZE: u32 = 1024;
+
+/// 取文件（或文件夹）在系统文件管理器里显示的图标，边长 `size` 为**物理像素**。
+///
+/// 与资源管理器 / Finder 同源：exe 等程序取其内嵌图标，普通文件取按扩展名关联的类型图标，
+/// 文件夹取文件夹图标。只取图标、不取缩略图（图片文件得到的是图片类型图标，不是图片内容）。
+///
+/// - 返回的图片尺寸通常等于 `size`，但 Windows 上偶尔会是系统挑出的相近尺寸，按实际
+///   [`Image::width`](crate::render::image::Image::width) 布局即可。HiDPI 下按物理像素传，
+///   例如 32 逻辑像素在 200% 缩放下传 64。
+/// - 路径不存在、`size` 为 0 或超过 [`MAX_FILE_ICON_SIZE`] 时返回 `None`；macOS 上路径不是
+///   合法 UTF-8 时也返回 `None`。
+/// - **同步调用**，在 UI 线程直接用即可；但网络路径等可能较慢，列表里大量显示时请按扩展名
+///   缓存，不要每帧重新取。
+///
+/// 平台：Windows（`IShellItemImageFactory`）、macOS（`NSWorkspace::iconForFile`）。
+/// **Linux 暂不支持，恒返回 `None`**（需要按 MIME 类型查 XDG 图标主题，尚未实现）。
+pub fn file_icon(
+    path: impl AsRef<std::path::Path>,
+    size: u32,
+) -> Option<crate::render::image::Image> {
+    #[cfg(windows)]
+    return win32::file_icon::file_icon(path, size);
+    #[cfg(target_os = "macos")]
+    return macos::file_icon::file_icon(path, size);
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (path, size);
+        None
+    }
+}
+
 /// 托盘的平台无关声明层（`Tray` / `TrayMenuItem` / `TrayCtx` / `TrayAction`）。
 pub mod tray;
 pub use tray::{Tray, TrayAction, TrayCtx, TrayHandle, TrayMenuItem, TrayOp};
+
+/// 系统托盘**此刻**是否可用（快照，不跟随变化），供应用决定退化策略（例如托盘不可用时
+/// 启动即开窗）。之后的上下线用 [`Tray::on_availability_changed`] 订阅。
+///
+/// Windows / macOS 恒为 `true`。Linux 上取决于会话总线上有没有
+/// `org.kde.StatusNotifierWatcher`（KDE 有；GNOME 需 AppIndicator 扩展；无头机器没有）。
+/// 会同步访问一次会话总线，请在启动时调用而不是在每帧里调。
+pub fn tray_supported() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        linux::tray_supported()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
+/// 零窗口常驻模式（[`App::run_resident`](crate::app::App::run_resident)）在此刻能否启动，
+/// 供下游启动前探测、决定退化策略（而不是启动后才发现 `run_resident` 返回 `false`）。
+///
+/// Linux 上尝试连接一次 X 显示（XWayland 也算）随即断开；Windows 恒为 `true`；macOS 的
+/// 常驻模式尚未实现，恒为 `false`。
+/// 会同步连一次 X 服务器，请在启动时调用而不是在每帧里调。
+pub fn resident_available() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        linux::resident_available()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        cfg!(windows)
+    }
+}
 
 use std::cell::Cell;
 use std::path::Path;
@@ -357,17 +461,16 @@ pub(crate) fn run_offscreen(cfg: &WindowConfig, handler: &mut Box<dyn AppHandler
     let mut off = Offscreen::new(pw as u32, ph as u32, cfg.renderer);
     handler.set_active_renderer(off.active());
     off.frame(handler, size, cfg.bg);
-    // 可选：合成一次右键按下（先渲染暖布局，再派发事件，再重绘以捕获菜单）。
+    // 可选：合成一次右键点击（先渲染暖布局，再派发事件，再重绘以捕获菜单）。
     if let Some((lx, ly)) = cfg.screenshot_rclick {
         let pos = Point::new(
             (lx as f32 * s).round() as i32,
             (ly as f32 * s).round() as i32,
         );
-        handler.on_pointer(PointerEvent::single(
-            PointerKind::Down,
-            pos,
-            MouseButton::Right,
-        ));
+        // 右键菜单在松开时才弹，故合成完整的按下 + 松开。
+        for kind in [PointerKind::Down, PointerKind::Up] {
+            handler.on_pointer(PointerEvent::single(kind, pos, MouseButton::Right));
+        }
         off.frame(handler, size, cfg.bg);
     }
     // 可选：依次合成左键单击（Down+Up），捕获下拉展开等。多个 `--click` 按序回放，
@@ -451,8 +554,12 @@ pub(crate) fn run_offscreen(cfg: &WindowConfig, handler: &mut Box<dyn AppHandler
             pos,
             MouseButton::Left,
         ));
+        // 先出一帧：悬停计时（hint 的「待开」态）要在帧里起算，直接睡过去就没有起点。
+        off.frame(handler, size, cfg.bg);
         // 等待跨过悬停延时（提示延时 500ms + 余量），再渲染让提示显现。
         std::thread::sleep(std::time::Duration::from_millis(650));
+        off.frame(handler, size, cfg.bg);
+        // hint 面板在到点那帧才打开，再出一帧让它排版落定。
         off.frame(handler, size, cfg.bg);
     }
     if let Some(ms) = cfg.screenshot_anim_at {
@@ -666,6 +773,8 @@ pub struct WindowConfig {
     /// 自绘标题栏的拖动区右键是否弹出窗口系统菜单（默认 true）。
     /// 非 `frameless` 窗口上无意义——那时系统标题栏自己带原生菜单。
     pub system_menu: bool,
+    /// 右键菜单触发时机（默认随平台）。
+    pub menu_trigger: crate::event::ContextMenuTrigger,
     /// 强制动效档位：None=随系统（见 [`reduced_motion`](Self::reduced_motion)）；Some=强制。
     pub motion: Option<crate::anim::MotionLevel>,
     /// 系统要求减弱动效（"显示动画"关 / "减弱动态效果"开）时落到的档位，默认
@@ -678,6 +787,12 @@ pub struct WindowConfig {
     /// 窗口最小客户区尺寸（逻辑 dp，0=不限制）。限制后用户无法把窗口缩到操作不到按钮。
     pub min_width: i32,
     pub min_height: i32,
+    /// 窗口最大客户区尺寸（逻辑 dp，每个轴 0=该轴不限制）。与 `min_*` 对称；
+    /// 某轴的最大值小于最小值时以最小值为准（见 [`WindowConfig::size_limits`]）。
+    pub max_width: i32,
+    pub max_height: i32,
+    /// 拖拽缩放时锁定的客户区宽高比 `(宽, 高)`，`None` = 不锁。分子分母都须 > 0。
+    pub aspect_ratio: Option<(u32, u32)>,
     /// 单例键（见 `crate::event::WindowRequest::single`）。`None` = 不去重。
     ///
     /// 只对 `ctx.open_window` 开出的子窗有意义：主窗本就唯一，`App` 不提供这个设置。
@@ -702,8 +817,12 @@ pub struct WindowConfig {
     pub position: Option<(i32, i32)>,
     /// 不在任务栏占按钮，各平台落地见 `App::skip_taskbar`。
     pub skip_taskbar: bool,
+    /// 显示时是否激活窗口，默认 true。Windows 支持，其他平台暂忽略。
+    pub activate_on_show: bool,
     /// 无边框窗口自画外框的取色策略，见 [`WindowOutline`]。
     pub window_outline: WindowOutline,
+    /// 无边框窗口的圆角，见 [`WindowCorner`]。
+    pub window_corner: WindowCorner,
     /// 输入法组合中按下鼠标时怎么处理未上屏的串，见 [`ImeInterrupt`]。应用级：子窗沿用主窗的设置。
     pub ime_interrupt: ImeInterrupt,
     /// 输入法组合串由框架内联绘制（见 `App::ime_inline`）。应用级：子窗沿用主窗的设置。
@@ -732,9 +851,13 @@ pub enum ImeInterrupt {
 
 /// 无边框窗口自画 1px 外框的取色策略（`App::window_outline` / `Window::window_outline`）。
 ///
-/// 只在平台需要宿主自己画外框时起作用：Windows 10 的无边框窗口（DWM 不给它画边，见
+/// 取色只在平台需要宿主自己画外框时起作用：Windows 10 的无边框窗口（DWM 不给它画边，见
 /// win32 `win10_outline_color`）与 Linux 的无边框窗口；Windows 11 与 macOS 的边框是系统画的，
-/// 不受影响。最大化时各平台本就不画。
+/// 颜色不受影响。最大化时各平台本就不画。
+///
+/// 唯一的例外是 [`Off`](Self::Off)：在 **Windows 11** 上它还会把 DWM 画的那道 1px 边框一并
+/// 去掉（`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`）——「不要外框」就是不要，不论这条线是谁画的。
+/// macOS 的系统边框仍不受影响。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum WindowOutline {
     /// 各平台默认：Windows 10 仿 Windows 11（失活 `#AAAAAA`、激活且系统开了「在标题栏和
@@ -745,8 +868,117 @@ pub enum WindowOutline {
     Theme,
     /// 固定颜色。
     Color(Color),
-    /// 不画。
+    /// 不画。Windows 11 上连 DWM 的 1px 边框也一并去掉；配合
+    /// [`WindowCorner::Square`] 可得到贴边、无线、直角的窗口。
     Off,
+}
+
+/// 无边框窗口的圆角（`App::window_corner` / `Window::window_corner`）。
+///
+/// **只在 Windows 11 生效**：那里圆角由 DWM 画，框架代为选档。Windows 10 没有圆角窗口的概念；
+/// macOS 的窗口形状由系统决定；Linux 的无边框窗口圆角是框架自己画的（固定为圆角），暂不支持
+/// 切换。这个设置在它们那里被忽略。
+///
+/// 典型用法：窗口要贴着工作区三边（任务栏停靠、侧栏式小工具）时，圆角会把四角切掉、露出
+/// 桌面——选 [`Square`](Self::Square)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WindowCorner {
+    /// 标准圆角（约 8px），与 Win11 系统窗口一致。
+    #[default]
+    Round,
+    /// 小圆角（约 4px）。
+    Small,
+    /// 直角。
+    Square,
+}
+
+/// 交互缩放时按固定宽高比修正窗口矩形（Win32 `WM_SIZING` 用；纯函数，便于在任意平台单测）。
+///
+/// - `rect`：系统给出的**窗口**矩形 `(left, top, right, bottom)`，`edge`：被拖的边 / 角
+///   （`WMSZ_*`：1=左 2=右 3=上 4=左上 5=右上 6=下 7=左下 8=右下）。
+/// - `aspect`：**客户区**宽高比 `(宽, 高)`；`nc`：非客户区的 `(宽, 高)` 增量（窗口 − 客户区，
+///   无边框窗口为 0）。比例约束的是客户区，所以先扣掉非客户区再算。
+///
+/// 拖左右边：宽是主动方，改高（上沿不动）；拖上下边：高是主动方，改宽（左沿不动）；拖角：
+/// 以相对比例「更偏离」的那一轴为准——窗口比目标宽就保宽改高，反之保高改宽，被拖的那个角
+/// 跟着动、对角固定。客户区被扣到不足 1 时原样返回，免得除零或造出负尺寸。
+#[cfg(any(windows, test))]
+pub(crate) fn constrain_aspect_rect(
+    rect: (i32, i32, i32, i32),
+    edge: u32,
+    aspect: (u32, u32),
+    nc: (i32, i32),
+) -> (i32, i32, i32, i32) {
+    let (mut l, mut t, mut r, mut b) = rect;
+    let (an, ad) = (aspect.0 as i64, aspect.1 as i64);
+    let (cw, ch) = ((r - l - nc.0) as i64, (b - t - nc.1) as i64);
+    if an <= 0 || ad <= 0 || cw < 1 || ch < 1 {
+        return rect;
+    }
+    // 目标客户区：保宽求高 / 保高求宽。
+    let h_for_w = |w: i64| ((w * ad + an / 2) / an) as i32 + nc.1;
+    let w_for_h = |h: i64| ((h * an + ad / 2) / ad) as i32 + nc.0;
+    // true = 以宽为准（改高），false = 以高为准（改宽）。
+    let width_drives = match edge {
+        1 | 2 => true,
+        3 | 6 => false,
+        // 角：窗口比目标更宽（cw/ch > an/ad）⇒ 高偏小 ⇒ 保宽改高。
+        _ => cw * ad >= ch * an,
+    };
+    if width_drives {
+        let nh = h_for_w(cw);
+        // 拖到上沿的角：下沿固定、改上沿；其余改下沿。
+        if matches!(edge, 4 | 5) {
+            t = b - nh;
+        } else {
+            b = t + nh;
+        }
+    } else {
+        let nw = w_for_h(ch);
+        // 拖到左沿的角：右沿固定、改左沿；其余改右沿。
+        if matches!(edge, 4 | 7) {
+            l = r - nw;
+        } else {
+            r = l + nw;
+        }
+    }
+    (l, t, r, b)
+}
+
+/// [`WindowConfig::size_limits`] 的结果：窗口客户区的最小 / 最大尺寸（逻辑 dp），`None` = 不约束。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SizeLimits {
+    pub min: Option<(i32, i32)>,
+    /// 某个轴为 0 表示该轴不限，由各平台按自己的惯例表达「无穷」。
+    pub max: Option<(i32, i32)>,
+}
+
+impl WindowConfig {
+    /// 窗口尺寸约束（客户区，逻辑 dp）。
+    ///
+    /// - 不可缩放：最小 = 最大 = 当前尺寸。
+    /// - 可缩放：`min_size` 任一轴 > 0 才给最小；`max_size` 任一轴 > 0 才给最大，且最大值里
+    ///   **0 表示该轴不限**（调用方按各自平台的惯例表达「无穷」）。
+    /// - 某轴的最大值小于最小值时抬到最小值：约束互相矛盾时最小优先——窗口宁可大于上限，
+    ///   也不能小到操作不到内容。
+    ///
+    /// 各平台后端共用本函数，免得四处各写一份「0 是什么意思」的判断。
+    pub(crate) fn size_limits(&self) -> SizeLimits {
+        if !self.resizable {
+            let fixed = Some((self.width, self.height));
+            return SizeLimits {
+                min: fixed,
+                max: fixed,
+            };
+        }
+        let (min_w, min_h) = (self.min_width.max(0), self.min_height.max(0));
+        let min = (min_w > 0 || min_h > 0).then_some((min_w, min_h));
+        let max = (self.max_width > 0 || self.max_height > 0).then(|| {
+            let axis = |max: i32, min: i32| if max > 0 { max.max(min) } else { 0 };
+            (axis(self.max_width, min_w), axis(self.max_height, min_h))
+        });
+        SizeLimits { min, max }
+    }
 }
 
 impl Default for WindowConfig {
@@ -771,19 +1003,25 @@ impl Default for WindowConfig {
             resident: false,
             frameless: false,
             system_menu: true,
+            menu_trigger: Default::default(),
             motion: None,
             reduced_motion: crate::anim::MotionLevel::Reduced,
             screenshot_anim_at: None,
             renderer: Renderer::default(),
             min_width: 0,
             min_height: 0,
+            max_width: 0,
+            max_height: 0,
+            aspect_ratio: None,
             single: None,
             owned: false,
             modal: false,
             icon: None,
             position: None,
             skip_taskbar: false,
+            activate_on_show: true,
             window_outline: WindowOutline::Auto,
+            window_corner: WindowCorner::Round,
             ime_interrupt: ImeInterrupt::Commit,
             ime_inline: false,
         }
@@ -887,18 +1125,24 @@ pub trait AppHandler {
     fn on_key(&mut self, _ev: KeyEvent) -> bool {
         false
     }
-    /// Current owned semantic projection of the real WindUI tree, for platform accessibility
-    /// adapters. The default keeps existing non-UiHost handlers source-compatible.
+    /// 真实控件树当前的语义投影，供平台无障碍适配层读取。默认返回 `None`，
+    /// 不是 `UiHost` 的既有 handler 因此源码兼容。
     fn accessibility_snapshot(&self) -> Option<crate::accessibility::AccessibilitySnapshot> {
         None
     }
-    /// Route a platform accessibility request back to the real WindUI event/focus path.
+    /// 把平台无障碍请求送回真实的事件 / 焦点路径。返回 `(结果, 是否需要重绘)`。
+    ///
+    /// 与 `on_key` 一样是一次事件分发：平台层要在释放 state 借用之后补上同一套收尾
+    /// （重绘、输入法同步、窗口操作、对话框、关窗检查）。
     fn accessibility_action(
         &mut self,
         _id: crate::accessibility::AccessibilityNodeId,
         _action: crate::accessibility::AccessibilityAction,
-    ) -> crate::accessibility::AccessibilityActionResult {
-        crate::accessibility::AccessibilityActionResult::UnsupportedAction
+    ) -> (crate::accessibility::AccessibilityActionResult, bool) {
+        (
+            crate::accessibility::AccessibilityActionResult::UnsupportedAction,
+            false,
+        )
     }
     /// 是否请求关闭窗口（事件处理后由平台查询）。
     fn wants_close(&self) -> bool {
@@ -1197,6 +1441,12 @@ pub trait AppHandler {
     /// （自定义标题栏）。平台据此在 `WM_NCHITTEST` 返回 HTCAPTION 实现拖动。
     fn window_drag_at(&self, _pos: Point) -> bool {
         false
+    }
+
+    /// 右键菜单是否在**按下**时弹（否则松开时弹）。平台层自己弹窗口菜单时（Wayland 客户端
+    /// 标题栏的合成器菜单）据此决定时机，与控件树里的右键菜单保持一致。
+    fn context_menu_on_press(&self) -> bool {
+        crate::event::ContextMenuTrigger::Auto.on_press()
     }
 
     /// 无边框窗口命中测试：`pos`（**物理像素**，相对客户区）是否落在交互控件（窗口按钮等）上。
@@ -1821,5 +2071,167 @@ mod touch_lock_tests {
             touch_lock_axis(20, 13, 12, |_| false),
             Some(Axis::Horizontal)
         );
+    }
+}
+
+#[cfg(test)]
+mod size_limits_tests {
+    use super::{SizeLimits, WindowConfig};
+
+    fn limits(min: Option<(i32, i32)>, max: Option<(i32, i32)>) -> SizeLimits {
+        SizeLimits { min, max }
+    }
+
+    fn cfg(min: (i32, i32), max: (i32, i32)) -> WindowConfig {
+        WindowConfig {
+            width: 400,
+            height: 300,
+            min_width: min.0,
+            min_height: min.1,
+            max_width: max.0,
+            max_height: max.1,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn no_limits_by_default() {
+        assert_eq!(cfg((0, 0), (0, 0)).size_limits(), limits(None, None));
+    }
+
+    #[test]
+    fn min_and_max_are_reported_independently() {
+        assert_eq!(
+            cfg((200, 100), (0, 0)).size_limits(),
+            limits(Some((200, 100)), None)
+        );
+        assert_eq!(
+            cfg((0, 0), (800, 600)).size_limits(),
+            limits(None, Some((800, 600)))
+        );
+    }
+
+    /// 最大值里 0 是「该轴不限」，由调用方按平台惯例表达无穷，这里原样保留。
+    #[test]
+    fn zero_axis_of_max_means_unbounded_on_that_axis() {
+        assert_eq!(cfg((0, 0), (800, 0)).size_limits().max, Some((800, 0)));
+    }
+
+    /// 约束互相矛盾时最小优先：窗口宁可大于上限，也不能小到操作不到内容。
+    #[test]
+    fn min_wins_over_a_smaller_max() {
+        assert_eq!(
+            cfg((500, 400), (300, 200)).size_limits(),
+            limits(Some((500, 400)), Some((500, 400)))
+        );
+        // 只有一个轴矛盾：另一个轴照旧；未设上限的轴仍不限。
+        assert_eq!(cfg((500, 100), (300, 0)).size_limits().max, Some((500, 0)));
+    }
+
+    /// 不可缩放：最小 = 最大 = 当前尺寸，不受 min/max 设置影响。
+    #[test]
+    fn non_resizable_pins_to_current_size() {
+        let mut c = cfg((100, 100), (900, 900));
+        c.resizable = false;
+        assert_eq!(c.size_limits(), limits(Some((400, 300)), Some((400, 300))));
+    }
+}
+
+#[cfg(test)]
+mod aspect_rect_tests {
+    use super::constrain_aspect_rect as fix;
+
+    const WMSZ_LEFT: u32 = 1;
+    const WMSZ_RIGHT: u32 = 2;
+    const WMSZ_TOP: u32 = 3;
+    const WMSZ_TOPLEFT: u32 = 4;
+    const WMSZ_TOPRIGHT: u32 = 5;
+    const WMSZ_BOTTOM: u32 = 6;
+    const WMSZ_BOTTOMLEFT: u32 = 7;
+    const WMSZ_BOTTOMRIGHT: u32 = 8;
+
+    /// 窗口矩形 → 客户区宽高（无非客户区）。
+    fn size(r: (i32, i32, i32, i32)) -> (i32, i32) {
+        (r.2 - r.0, r.3 - r.1)
+    }
+
+    #[test]
+    fn dragging_a_side_edge_keeps_width_and_fixes_height() {
+        // 16:9，拖右边把宽拉到 800 ⇒ 高 450，上沿不动。
+        let out = fix((100, 50, 900, 300), WMSZ_RIGHT, (16, 9), (0, 0));
+        assert_eq!(out, (100, 50, 900, 500));
+        // 拖左边：右沿与上沿都不动。
+        let out = fix((100, 50, 900, 300), WMSZ_LEFT, (16, 9), (0, 0));
+        assert_eq!(out, (100, 50, 900, 500));
+    }
+
+    #[test]
+    fn dragging_top_or_bottom_keeps_height_and_fixes_width() {
+        // 高 450 ⇒ 宽 800，左沿不动。
+        let out = fix((100, 50, 300, 500), WMSZ_BOTTOM, (16, 9), (0, 0));
+        assert_eq!(out, (100, 50, 900, 500));
+        let out = fix((100, 50, 300, 500), WMSZ_TOP, (16, 9), (0, 0));
+        assert_eq!(out, (100, 50, 900, 500));
+    }
+
+    /// 角：窗口比目标宽 ⇒ 保宽改高；比目标窄 ⇒ 保高改宽。被拖的角动、对角固定。
+    #[test]
+    fn corner_drag_follows_the_more_deviating_axis() {
+        // 800x300 比 16:9 宽（800/300=2.67>1.78）⇒ 保宽 800，高 450；右下角：左上固定。
+        assert_eq!(
+            fix((0, 0, 800, 300), WMSZ_BOTTOMRIGHT, (16, 9), (0, 0)),
+            (0, 0, 800, 450)
+        );
+        // 400x450 比 16:9 窄 ⇒ 保高 450，宽 800。
+        assert_eq!(
+            fix((0, 0, 400, 450), WMSZ_BOTTOMRIGHT, (16, 9), (0, 0)),
+            (0, 0, 800, 450)
+        );
+        // 左上角：右下固定，改上 / 左沿。
+        assert_eq!(
+            fix((100, 100, 900, 400), WMSZ_TOPLEFT, (16, 9), (0, 0)),
+            (100, -50, 900, 400)
+        );
+        assert_eq!(
+            fix((500, 100, 900, 550), WMSZ_TOPLEFT, (16, 9), (0, 0)),
+            (100, 100, 900, 550)
+        );
+        // 右上角：保左下，改上沿 / 右沿。
+        assert_eq!(
+            fix((0, 100, 800, 400), WMSZ_TOPRIGHT, (16, 9), (0, 0)),
+            (0, -50, 800, 400)
+        );
+        // 左下角：保右上，改下沿 / 左沿。
+        assert_eq!(
+            fix((500, 0, 900, 450), WMSZ_BOTTOMLEFT, (16, 9), (0, 0)),
+            (100, 0, 900, 450)
+        );
+    }
+
+    /// 比例约束的是**客户区**：先扣掉非客户区（标题栏 / 边框）再算，结果再加回去。
+    #[test]
+    fn aspect_applies_to_the_client_area_not_the_frame() {
+        // 非客户区 16x39：窗口 816x? ⇒ 客户宽 800 ⇒ 客户高 450 ⇒ 窗口高 489。
+        let out = fix((0, 0, 816, 300), WMSZ_RIGHT, (16, 9), (16, 39));
+        assert_eq!(size(out), (816, 489));
+        assert_eq!((out.2 - out.0 - 16) * 9, (out.3 - out.1 - 39) * 16);
+    }
+
+    #[test]
+    fn already_on_ratio_is_unchanged() {
+        let r = (10, 20, 810, 470);
+        for e in 1..=8 {
+            assert_eq!(fix(r, e, (16, 9), (0, 0)), r, "边 {e}");
+        }
+    }
+
+    /// 退化输入原样返回：不除零、不造负尺寸。
+    #[test]
+    fn degenerate_input_is_returned_untouched() {
+        let r = (0, 0, 10, 10);
+        assert_eq!(fix(r, WMSZ_RIGHT, (0, 9), (0, 0)), r);
+        assert_eq!(fix(r, WMSZ_RIGHT, (16, 0), (0, 0)), r);
+        // 客户区被非客户区吃光。
+        assert_eq!(fix(r, WMSZ_RIGHT, (16, 9), (10, 0)), r);
     }
 }
