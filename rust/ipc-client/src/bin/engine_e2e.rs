@@ -637,6 +637,60 @@ fn run_hotkeys(client: &mut EngineClient) -> Result<(), String> {
     Ok(())
 }
 
+/// A Shift tap commits the typed letters and switches every window to English,
+/// as Windows input methods do (Share Input State defaults to All).
+fn run_shared_input_state(client: &mut EngineClient) -> Result<(), String> {
+    let first = 0x5348_4152_4544_0001_u64;
+    let second = 0x5348_4152_4544_0002_u64;
+    let shift = KEY_FLAG_SHIFT;
+    for key in [b'N' as u32, b'I' as u32] {
+        let typed = client
+            .process_key(first, key, 0, 0)
+            .ok_or("shared state typing transport failed")?;
+        if !typed.handled {
+            return Err("shared state typing was not handled".to_owned());
+        }
+    }
+    let toggle = client
+        .process_key(first, VK_SHIFT, shift, 0)
+        .ok_or("shared state toggle transport failed")?;
+    if !toggle.handled || toggle.commit != b"ni" {
+        return Err(format!(
+            "Shift did not commit the typed letters: handled={} commit={}",
+            toggle.handled,
+            utf8(&toggle.commit)
+        ));
+    }
+    let _ = client.process_key(first, VK_SHIFT, shift | KEY_FLAG_RELEASE, 0);
+    let other = client
+        .process_key(second, b'N' as u32, 0, 0)
+        .ok_or("shared state probe transport failed")?;
+    if other.handled || !other.preedit.is_empty() {
+        return Err(format!(
+            "another window did not share English mode: preedit={}",
+            utf8(&other.preedit)
+        ));
+    }
+    let restore = client
+        .process_key(second, VK_SHIFT, shift, 0)
+        .ok_or("shared state restore transport failed")?;
+    if !restore.handled {
+        return Err("Shift restore in another window was not handled".to_owned());
+    }
+    let _ = client.process_key(second, VK_SHIFT, shift | KEY_FLAG_RELEASE, 0);
+    let back = client
+        .process_key(first, b'N' as u32, 0, 0)
+        .ok_or("shared state return transport failed")?;
+    if back.preedit != b"n" {
+        return Err(format!(
+            "the first window did not share Chinese mode: preedit={}",
+            utf8(&back.preedit)
+        ));
+    }
+    let _ = client.process_key(first, VK_ESCAPE, 0, 0);
+    Ok(())
+}
+
 fn run_context_isolation(client: &mut EngineClient, first_run_rime: bool) -> Result<(), String> {
     let context_id = 0x3141_5926_u64;
     let second_context = 0x2718_2818_u64;
@@ -1053,6 +1107,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
         run_input_helpers(&mut client)?;
     }
     run_hotkeys(&mut client)?;
+    if !flags.safe_mode && !flags.first_run_rime {
+        run_shared_input_state(&mut client)?;
+    }
     run_context_isolation(&mut client, flags.first_run_rime)?;
     if flags.rime_lua {
         run_rime_lua(&mut client)?;
