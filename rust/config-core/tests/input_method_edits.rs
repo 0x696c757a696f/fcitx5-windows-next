@@ -31,3 +31,11 @@ fn a_default_outside_the_enabled_list_is_rejected() {
     });
     assert!(core.validate().is_err());
 }
+
+#[test]
+fn a_shift_tap_toggles_chinese_and_english_by_default() {
+    let core = ConfigCore::compiled_defaults();
+    let preview = core.preview();
+    assert_eq!(preview.hotkeys().toggle_input_method(), "Shift");
+    assert_eq!(preview.hotkeys().next_input_method(), "Ctrl+Shift");
+}

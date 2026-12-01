@@ -4357,13 +4357,12 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                             })
                             .map(|kept| kept.result)
                     };
-                    // A host may call OnKeyUp without testing the key first.
-                    let chord = kept.or_else(|| {
-                        is_modifier_key(virtual_key)
-                            .then(|| self.take_modifier_chord_result(context))
-                            .flatten()
-                    });
-                    if let Some(result) = chord {
+                    // Only a chord OnTestKeyUp kept switches here; a release
+                    // the test never saw ends any held chord unsent.
+                    if is_modifier_key(virtual_key) {
+                        self.runtime.borrow_mut().modifier_chord = None;
+                    }
+                    if let Some(result) = kept {
                         eaten = self.apply_modifier_chord_result(context, result)?;
                     } else if !Fcitx5TsfService::context_has_sensitive_input_scope(context) {
                         let _ = self.engine_key_result(context, wparam, lparam, true);

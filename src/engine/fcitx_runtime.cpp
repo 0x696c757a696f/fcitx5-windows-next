@@ -179,7 +179,7 @@ EngineConfig readEngineConfig() {
                                                 *config.defaultInputMethod) == config.enabled.end())
         config.defaultInputMethod = config.enabled.front();
     if (!config.hotkeyToggle)
-        config.hotkeyToggle = "Ctrl+Space";
+        config.hotkeyToggle = "Shift";
     if (!config.hotkeyNext)
         config.hotkeyNext = "Ctrl+Shift";
     return config;
