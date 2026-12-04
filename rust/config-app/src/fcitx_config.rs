@@ -16,6 +16,8 @@ use serde::Deserialize;
 pub(crate) const GLOBAL_URI: &str = "fcitx://config/global";
 pub(crate) const ADDONS_URI: &str = "fcitx://config/addons";
 pub(crate) const INPUT_METHODS_URI: &str = "fcitx://config/inputmethods";
+/// Native editors the engine serves as ordinary option pages instead.
+const ENGINE_SERVED_PAGES: [&str; 1] = ["fcitx://config/addon/pinyin/customphrase"];
 
 // Errors are Settings locale keys.
 pub(crate) const ERROR_INVALID: &str = "settings.fcitx.error.invalid";
@@ -215,10 +217,14 @@ fn option_of(description: &Tree, name: &str, spec: &Tree, depth: usize) -> Confi
             }
             OptionKind::Enum { values, labels }
         }
-        "External" => OptionKind::External {
-            uri: spec.value_of("External").to_owned(),
-            sub_config: spec.value_of("LaunchSubConfig") == "True",
-        },
+        "External" => {
+            let uri = spec.value_of("External").to_owned();
+            OptionKind::External {
+                sub_config: spec.value_of("LaunchSubConfig") == "True"
+                    || ENGINE_SERVED_PAGES.contains(&uri.as_str()),
+                uri,
+            }
+        }
         other => match description.get(other) {
             Some(group) if depth < MAX_GROUP_DEPTH => {
                 children = options_of(description, group, depth + 1);
@@ -418,6 +424,41 @@ mod tests {
             children: vec![("A".into(), Tree::leaf("a\\b\tc\nd"))],
         };
         assert_eq!(escaped.to_lines(), "A\ta\\\\b\\tc\\nd\n");
+    }
+
+    #[test]
+    fn opens_the_custom_phrase_editor_as_an_option_page() {
+        let config = parse_config(
+            r#"{"description":{"v":"","c":[
+                ["PinyinEngineConfig",{"v":"","c":[
+                    ["CustomPhrase",{"v":"","c":[
+                        ["Type",{"v":"External","c":[]}],
+                        ["Description",{"v":"Custom phrase","c":[]}],
+                        ["External",{"v":"fcitx://config/addon/pinyin/customphrase","c":[]}]
+                    ]}],
+                    ["DictManager",{"v":"","c":[
+                        ["Type",{"v":"External","c":[]}],
+                        ["Description",{"v":"Dictionaries","c":[]}],
+                        ["External",{"v":"fcitx://config/addon/pinyin/dictmanager","c":[]}]
+                    ]}]
+                ]}]
+            ]},"value":{"v":"","c":[]}}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            &config.options[0].kind,
+            OptionKind::External {
+                sub_config: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &config.options[1].kind,
+            OptionKind::External {
+                sub_config: false,
+                ..
+            }
+        ));
     }
 
     #[test]

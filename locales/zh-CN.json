@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "输入法引擎没有响应"
   ,"settings.fcitx.error.invalid": "引擎返回的设置无法识别"
   ,"settings.input.options": "选项"
+  ,"settings.excluded_apps.section": "不使用输入法的程序"
+  ,"settings.excluded_apps.hint": "每行一个程序名，例如 game.exe。这些程序里按键直接输入英文，适合与输入法冲突的游戏。改动对之后启动的程序生效。"
+  ,"settings.excluded_apps.save_failed": "无法保存程序列表：{error}"
 }

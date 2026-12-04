@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "bộ máy gõ không phản hồi"
   ,"settings.fcitx.error.invalid": "bộ máy gửi tùy chọn không đọc được"
   ,"settings.input.options": "Tùy chọn"
+  ,"settings.excluded_apps.section": "Ứng dụng không dùng bộ gõ"
+  ,"settings.excluded_apps.hint": "Mỗi dòng một tên chương trình, ví dụ game.exe. Phím trong các ứng dụng này gõ chữ thường, phù hợp với trò chơi xung đột với bộ gõ. Áp dụng cho ứng dụng mở sau đó."
+  ,"settings.excluded_apps.save_failed": "Không thể lưu danh sách ứng dụng: {error}"
 }

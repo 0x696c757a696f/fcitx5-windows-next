@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "the input method engine did not respond"
   ,"settings.fcitx.error.invalid": "the engine sent options Settings cannot read"
   ,"settings.input.options": "Options"
+  ,"settings.excluded_apps.section": "Apps without the input method"
+  ,"settings.excluded_apps.hint": "One program name per line, such as game.exe. Keys in these apps type plain letters, which suits games that conflict with input methods. Applies to apps started afterwards."
+  ,"settings.excluded_apps.save_failed": "Could not save the app list: {error}"
 }

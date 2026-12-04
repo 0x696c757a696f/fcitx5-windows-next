@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "ආදාන ක්‍රම එන්ජිම ප්‍රතිචාර නොදැක්වීය"
   ,"settings.fcitx.error.invalid": "එන්ජිම කියවිය නොහැකි විකල්ප එවීය"
   ,"settings.input.options": "විකල්ප"
+  ,"settings.excluded_apps.section": "ආදාන ක්‍රමය භාවිත නොකරන යෙදුම්"
+  ,"settings.excluded_apps.hint": "පේළියකට එක් වැඩසටහන් නමක්, උදා. game.exe. මෙම යෙදුම්වල යතුරු සාමාන්‍ය අකුරු ටයිප් කරයි; ආදාන ක්‍රම සමඟ ගැටෙන ක්‍රීඩා සඳහා සුදුසුයි. පසුව ආරම්භ කරන යෙදුම්වලට අදාළ වේ."
+  ,"settings.excluded_apps.save_failed": "යෙදුම් ලැයිස්තුව සුරැකිය නොහැක: {error}"
 }

@@ -298,4 +298,7 @@
   ,"settings.fcitx.error.no_response": "入力メソッドエンジンが応答しません"
   ,"settings.fcitx.error.invalid": "エンジンから読み取れない設定が返されました"
   ,"settings.input.options": "設定"
+  ,"settings.excluded_apps.section": "入力方式を使わないアプリ"
+  ,"settings.excluded_apps.hint": "1 行に 1 つのプログラム名（例: game.exe）。これらのアプリではキーがそのまま英字を入力します。入力方式と相性の悪いゲーム向けです。この後に起動したアプリから有効です。"
+  ,"settings.excluded_apps.save_failed": "アプリの一覧を保存できません: {error}"
 }

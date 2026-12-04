@@ -107,6 +107,16 @@ Key keyFromRequest(const FcitxKeyRequestC& request) {
         return Key(FcitxKey_Home, states, static_cast<int>(request.scanCode));
     case VK_END:
         return Key(FcitxKey_End, states, static_cast<int>(request.scanCode));
+    case VK_DECIMAL:
+        return Key(FcitxKey_KP_Decimal, states, static_cast<int>(request.scanCode));
+    case VK_ADD:
+        return Key(FcitxKey_KP_Add, states, static_cast<int>(request.scanCode));
+    case VK_SUBTRACT:
+        return Key(FcitxKey_KP_Subtract, states, static_cast<int>(request.scanCode));
+    case VK_MULTIPLY:
+        return Key(FcitxKey_KP_Multiply, states, static_cast<int>(request.scanCode));
+    case VK_DIVIDE:
+        return Key(FcitxKey_KP_Divide, states, static_cast<int>(request.scanCode));
     case VK_OEM_PLUS:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_plus
                                                                      : FcitxKey_equal,
@@ -158,6 +168,10 @@ Key keyFromRequest(const FcitxKeyRequestC& request) {
         const bool shifted = (request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0;
         return Key(static_cast<KeySym>((shifted ? FcitxKey_A : FcitxKey_a) + (vk - 'A')),
                    states, static_cast<int>(request.scanCode));
+    }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+        return Key(static_cast<KeySym>(FcitxKey_KP_0 + (vk - VK_NUMPAD0)), states,
+                   static_cast<int>(request.scanCode));
     }
     if (vk >= '0' && vk <= '9') {
         // The TSF sends the layout's character as logical text; this US

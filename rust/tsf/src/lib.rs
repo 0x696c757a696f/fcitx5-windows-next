@@ -51,10 +51,11 @@ use windows::Win32::System::Variant::{VariantClear, VT_EMPTY, VT_UNKNOWN};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, GetKeyboardLayout, GetKeyboardState, MapVirtualKeyExW, ToUnicodeEx, HKL,
-    MAPVK_VK_TO_VSC_EX, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME,
-    VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_OEM_1, VK_OEM_102, VK_OEM_2, VK_OEM_3, VK_OEM_4,
-    VK_OEM_5, VK_OEM_6, VK_OEM_7, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_PLUS, VK_PRIOR,
-    VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
+    MAPVK_VK_TO_VSC_EX, VK_ADD, VK_BACK, VK_CONTROL, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN,
+    VK_END, VK_ESCAPE, VK_HOME, VK_LCONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_MULTIPLY, VK_NEXT,
+    VK_NUMPAD0, VK_NUMPAD9, VK_OEM_1, VK_OEM_102, VK_OEM_2, VK_OEM_3, VK_OEM_4, VK_OEM_5, VK_OEM_6,
+    VK_OEM_7, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_PLUS, VK_PRIOR, VK_RETURN,
+    VK_RIGHT, VK_RMENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, ITfActiveLanguageProfileNotifySink,
@@ -2438,8 +2439,13 @@ fn logical_text_for_key(
     key_flags: u32,
     keyboard_layout: u64,
 ) -> String {
-    if key_flags & (protocol::KEY_FLAG_CONTROL | protocol::KEY_FLAG_ALT | protocol::KEY_FLAG_SUPER)
-        != 0
+    // AltGr arrives as Ctrl+Alt, but the layout's AltGr character is text.
+    let chord = if key_flags & protocol::KEY_FLAG_ALTGR != 0 {
+        protocol::KEY_FLAG_SUPER
+    } else {
+        protocol::KEY_FLAG_CONTROL | protocol::KEY_FLAG_ALT | protocol::KEY_FLAG_SUPER
+    };
+    if key_flags & chord != 0
         || key_flags & protocol::KEY_FLAG_RELEASE != 0
         || !is_character_key(virtual_key as u16)
     {
@@ -2467,6 +2473,16 @@ fn is_composition_only_key(virtual_key: u16) -> bool {
     [VK_ESCAPE, VK_TAB, VK_DELETE]
         .iter()
         .any(|key| key.0 == virtual_key)
+        || is_numpad_key(virtual_key)
+}
+
+/// Numpad digits and operators. Outside a composition they type as they are;
+/// during one the input method decides (Fcitx's keypad candidate selection).
+fn is_numpad_key(virtual_key: u16) -> bool {
+    (VK_NUMPAD0.0..=VK_NUMPAD9.0).contains(&virtual_key)
+        || [VK_DECIMAL, VK_ADD, VK_SUBTRACT, VK_MULTIPLY, VK_DIVIDE]
+            .iter()
+            .any(|key| key.0 == virtual_key)
 }
 
 /// Keys that move through or confirm a composition or a candidate list.
@@ -3663,6 +3679,10 @@ impl Fcitx5TsfService {
         }
         if pressed(VK_LWIN) || pressed(VK_RWIN) {
             flags |= protocol::KEY_FLAG_SUPER;
+        }
+        // Windows reports AltGr as Left Ctrl + Right Alt.
+        if pressed(VK_RMENU) && pressed(VK_LCONTROL) {
+            flags |= protocol::KEY_FLAG_ALTGR;
         }
         if release {
             flags |= protocol::KEY_FLAG_RELEASE;
@@ -4961,6 +4981,22 @@ mod tests {
         ] {
             assert!(!is_navigation_key(key));
         }
+    }
+
+    #[test]
+    fn numpad_keys_reach_the_engine_only_during_a_composition() {
+        for key in [
+            VK_NUMPAD0.0,
+            VK_NUMPAD9.0,
+            VK_DECIMAL.0,
+            VK_ADD.0,
+            VK_DIVIDE.0,
+        ] {
+            assert!(is_numpad_key(key));
+            assert!(is_composition_only_key(key));
+            assert!(!is_text_or_candidate_key(key));
+        }
+        assert!(!is_numpad_key(b'1' as u16));
     }
 
     #[test]
