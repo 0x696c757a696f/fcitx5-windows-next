@@ -151,7 +151,7 @@ target_link_libraries(
           fcitx5_protocol_core_rust fcitx5_engine_core_rust
           fcitx5_windows_common_core_rust
           fcitx5_config_core_rust fcitx5_package_core_rust
-          ntdll ws2_32 userenv bcrypt)
+          ntdll ws2_32 userenv bcrypt synchronization)
 fcitx_stage_native_runtime(fcitx5_engine)
 
 # Platform keyboard layer following the same design used by Fcitx5 Android:

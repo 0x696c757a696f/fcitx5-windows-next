@@ -221,7 +221,7 @@ add_dependencies(fcitx5_windows_common fcitx5_windows_common_rustlib)
 target_include_directories(
   fcitx5_windows_common
   INTERFACE "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>")
-target_link_libraries(fcitx5_windows_common INTERFACE ws2_32 userenv ntdll bcrypt advapi32 shell32 ole32 gdi32)
+target_link_libraries(fcitx5_windows_common INTERFACE ws2_32 userenv ntdll synchronization bcrypt advapi32 shell32 ole32 gdi32)
 
 set(FCITX_RUST_LAUNCHER_EXE
     "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/$<IF:$<CONFIG:Debug>,debug,release>/fcitx5-launcher.exe")
@@ -282,7 +282,7 @@ set_target_properties(fcitx5_config_core_rust
                       PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_CONFIG_CORE_STATICLIB}")
 add_dependencies(fcitx5_config_core_rust fcitx5_config_core_rustlib)
 target_link_libraries(fcitx5_config_core_rust
-                      INTERFACE advapi32 bcrypt ntdll userenv ws2_32)
+                      INTERFACE advapi32 bcrypt ntdll userenv ws2_32 synchronization)
 
 set(FCITX_RUST_PROTOCOL_CORE_STATICLIB
     "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_protocol_core.lib")
@@ -309,7 +309,7 @@ add_library(fcitx5_protocol_core_rust STATIC IMPORTED GLOBAL)
 set_target_properties(fcitx5_protocol_core_rust
                       PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_PROTOCOL_CORE_STATICLIB}")
 add_dependencies(fcitx5_protocol_core_rust fcitx5_protocol_core_rustlib)
-target_link_libraries(fcitx5_protocol_core_rust INTERFACE ws2_32 userenv ntdll)
+target_link_libraries(fcitx5_protocol_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
 # E2 side-by-side: Engine context/composition/revision ledger is Rust
 # authoritative in `fcitx5-engine-core`; `src/engine/fcitx_runtime.cpp` is not
@@ -339,7 +339,7 @@ add_library(fcitx5_engine_core_rust STATIC IMPORTED GLOBAL)
 set_target_properties(fcitx5_engine_core_rust
                       PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_ENGINE_CORE_STATICLIB}")
 add_dependencies(fcitx5_engine_core_rust fcitx5_engine_core_rustlib)
-target_link_libraries(fcitx5_engine_core_rust INTERFACE ws2_32 userenv ntdll)
+target_link_libraries(fcitx5_engine_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
 set(FCITX_RUST_TSF_DLL
     "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/$<IF:$<CONFIG:Debug>,debug,release>/fcitx5_tsf.dll")
@@ -687,6 +687,7 @@ add_library(fcitx5_package_core_rust STATIC IMPORTED GLOBAL)
 set_target_properties(fcitx5_package_core_rust PROPERTIES
                       IMPORTED_LOCATION "${FCITX_RUST_PACKAGE_CORE_STATICLIB}")
 add_dependencies(fcitx5_package_core_rust fcitx5_package_core_rustlib)
+target_link_libraries(fcitx5_package_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
 add_custom_target(
   fcitx5_downloader ALL
