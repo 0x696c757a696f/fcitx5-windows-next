@@ -10,10 +10,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $fastRoot = Join-Path $repoRoot 'out/toolchains/fast'
 $downloadRoot = Join-Path $fastRoot 'downloads'
-$llvmVersion = '22.1.8'
-$cmakeVersion = '3.31.8'
+$llvmVersion = '23.1.7'
+$cmakeVersion = '4.5.1'
 $ninjaVersion = '1.13.2'
-$sccacheVersion = '0.19.0'
+$sccacheVersion = '0.21.0'
 
 function Add-PathForCurrentAndFutureSteps {
   param([Parameter(Mandatory)] [string] $Directory)
