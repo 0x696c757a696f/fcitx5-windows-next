@@ -587,7 +587,7 @@ fn scroll_grid_rows(input: &AxisLayoutInput, options: CandidateLayoutOptions) ->
     }
     let mut items = Vec::with_capacity(input.items.len());
     let mut first_visible = usize::MAX;
-    for index in 0..input.items.len() {
+    for (index, item) in input.items.iter().enumerate() {
         let (row, column) = (index / columns, index % columns);
         let top = window.top + padding_y + row as f32 * pitch - dy;
         // Columns align on their left edge; each cell (and its highlight)
@@ -595,7 +595,7 @@ fn scroll_grid_rows(input: &AxisLayoutInput, options: CandidateLayoutOptions) ->
         let rect = Rect {
             left: column_lefts[column],
             top,
-            right: column_lefts[column] + column_widths[column].min(input.items[index].width),
+            right: column_lefts[column] + column_widths[column].min(item.width),
             bottom: top + row_height,
         };
         let visible = intersects(rect, window);

@@ -93,7 +93,7 @@
     },
     {
       "name": "rust-crate-ahash",
-      "version": "0.8.12",
+      "version": "0.8.16",
       "source": "https://github.com/tkaitchuck/ahash",
       "license": "MIT OR Apache-2.0"
     },
@@ -105,19 +105,19 @@
     },
     {
       "name": "rust-crate-arrayvec",
-      "version": "0.7.8",
+      "version": "0.7.9",
       "source": "https://github.com/bluss/arrayvec",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-blake3",
-      "version": "1.5.5",
+      "version": "1.8.9",
       "source": "https://github.com/BLAKE3-team/BLAKE3",
       "license": "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "rust-crate-cc",
-      "version": "1.4.4",
+      "version": "1.13.0",
       "source": "https://github.com/rust-lang/cc-rs",
       "license": "MIT OR Apache-2.0"
     },
@@ -129,13 +129,13 @@
     },
     {
       "name": "rust-crate-const-random",
-      "version": "0.1.18",
+      "version": "0.1.20",
       "source": "https://github.com/tkaitchuck/constrandom",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-const-random-macro",
-      "version": "0.1.16",
+      "version": "0.1.18",
       "source": "https://github.com/tkaitchuck/constrandom",
       "license": "MIT OR Apache-2.0"
     },
@@ -147,13 +147,13 @@
     },
     {
       "name": "rust-crate-constant-time-eq",
-      "version": "0.3.1",
+      "version": "0.6.2",
       "source": "https://github.com/cesarb/constant_time_eq",
       "license": "CC0-1.0 OR MIT-0 OR Apache-2.0"
     },
     {
       "name": "rust-crate-ed25519-compact",
-      "version": "2.6.0",
+      "version": "2.6.1",
       "source": "https://github.com/jedisct1/rust-ed25519-compact",
       "license": "MIT"
     },
@@ -165,7 +165,7 @@
     },
     {
       "name": "rust-crate-errno",
-      "version": "0.3.14",
+      "version": "0.3.15",
       "source": "https://github.com/lambda-fairy/rust-errno",
       "license": "MIT OR Apache-2.0"
     },
@@ -189,7 +189,7 @@
     },
     {
       "name": "rust-crate-find-msvc-tools",
-      "version": "0.1.15",
+      "version": "0.1.17",
       "source": "https://github.com/rust-lang/cc-rs",
       "license": "MIT OR Apache-2.0"
     },
@@ -201,7 +201,7 @@
     },
     {
       "name": "rust-crate-hashbrown",
-      "version": "0.17.1",
+      "version": "0.17.2",
       "source": "https://github.com/rust-lang/hashbrown",
       "license": "MIT OR Apache-2.0"
     },
@@ -292,7 +292,7 @@
     },
     {
       "name": "rust-crate-xim-ctext",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "source": "https://github.com/Riey/xim-rs",
       "license": "MIT"
     },
@@ -322,7 +322,7 @@
     },
     {
       "name": "rust-crate-toml-edit",
-      "version": "0.25.19+spec-1.1.0",
+      "version": "0.25.21+spec-1.1.0",
       "source": "https://github.com/toml-rs/toml",
       "license": "MIT OR Apache-2.0"
     },
@@ -424,7 +424,7 @@
     },
     {
       "name": "rust-crate-bumpalo",
-      "version": "3.20.3",
+      "version": "3.20.4",
       "source": "https://github.com/fitzgen/bumpalo",
       "license": "MIT OR Apache-2.0"
     },
@@ -436,7 +436,7 @@
     },
     {
       "name": "rust-crate-crc32fast",
-      "version": "1.5.4",
+      "version": "1.5.6",
       "source": "https://github.com/srijs/rust-crc32fast",
       "license": "MIT OR Apache-2.0"
     },
@@ -604,7 +604,7 @@
     },
     {
       "name": "rust-crate-pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "source": "https://github.com/taiki-e/pin-project-lite",
       "license": "Apache-2.0 OR MIT"
     },
@@ -701,7 +701,7 @@
     },
     {
       "name": "rust-crate-toml",
-      "version": "1.2.1+spec-1.1.0",
+      "version": "1.2.3+spec-1.1.0",
       "source": "https://github.com/toml-rs/toml",
       "license": "MIT OR Apache-2.0"
     },
@@ -713,7 +713,7 @@
     },
     {
       "name": "rust-crate-toml_parser",
-      "version": "1.1.5+spec-1.1.0",
+      "version": "1.1.7+spec-1.1.0",
       "source": "https://github.com/toml-rs/toml",
       "license": "MIT OR Apache-2.0"
     },
@@ -781,13 +781,13 @@
     },
     {
       "name": "rust-crate-allocator-api2",
-      "version": "0.2.21",
+      "version": "0.2.22",
       "source": "https://github.com/zakarumych/allocator-api2",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-android_system_properties",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "source": "https://github.com/nical/android_system_properties",
       "license": "MIT OR Apache-2.0"
     },
@@ -940,7 +940,7 @@
     },
     {
       "name": "rust-crate-litrs",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "source": "https://github.com/LukasKalbertodt/litrs",
       "license": "MIT OR Apache-2.0"
     },
@@ -952,13 +952,13 @@
     },
     {
       "name": "rust-crate-naga",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-naga-types",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
@@ -1000,7 +1000,7 @@
     },
     {
       "name": "rust-crate-pollster",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "source": "https://github.com/zesterer/pollster",
       "license": "Apache-2.0/MIT"
     },
@@ -1072,7 +1072,7 @@
     },
     {
       "name": "rust-crate-smallvec",
-      "version": "1.16.5",
+      "version": "1.16.6",
       "source": "https://github.com/servo/rust-smallvec",
       "license": "MIT OR Apache-2.0"
     },
@@ -1126,49 +1126,49 @@
     },
     {
       "name": "rust-crate-wgpu",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-core",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-core-deps-apple",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-core-deps-emscripten",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-core-deps-windows-linux-android",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-hal",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-naga-bridge",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wgpu-types",
-      "version": "30.0.1",
+      "version": "30.0.2",
       "source": "https://github.com/gfx-rs/wgpu",
       "license": "MIT OR Apache-2.0"
     },
@@ -1186,13 +1186,13 @@
     },
     {
       "name": "rust-crate-zerocopy",
-      "version": "0.8.63",
+      "version": "0.8.66",
       "source": "https://github.com/google/zerocopy",
       "license": "BSD-2-Clause OR Apache-2.0 OR MIT"
     },
     {
       "name": "rust-crate-zerocopy-derive",
-      "version": "0.8.63",
+      "version": "0.8.66",
       "source": "https://github.com/google/zerocopy",
       "license": "BSD-2-Clause OR Apache-2.0 OR MIT"
     },
@@ -1211,7 +1211,7 @@
     },
     {
       "name": "rust-crate-zlib-rs",
-      "version": "0.6.8",
+      "version": "0.6.9",
       "source": "https://github.com/trifectatechfoundation/zlib-rs",
       "license": "Zlib"
     },
@@ -1271,7 +1271,7 @@
     },
     {
       "name": "rust-crate-async-task",
-      "version": "4.7.1",
+      "version": "4.8.0",
       "source": "https://github.com/smol-rs/async-task",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1373,7 +1373,7 @@
     },
     {
       "name": "rust-crate-futures-lite",
-      "version": "2.6.1",
+      "version": "2.7.0",
       "source": "https://github.com/smol-rs/futures-lite",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1440,7 +1440,7 @@
     },
     {
       "name": "rust-crate-polling",
-      "version": "3.11.0",
+      "version": "3.12.0",
       "source": "https://github.com/smol-rs/polling",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1604,7 +1604,7 @@
     },
     {
       "name": "rust-crate-xcursor",
-      "version": "0.3.11",
+      "version": "0.3.12",
       "source": "https://github.com/esposm03/xcursor-rs",
       "license": "MIT"
     },
@@ -1649,6 +1649,27 @@
       "version": "2.1.0",
       "source": "https://github.com/dbus2/zbus/",
       "license": "MIT"
+    },
+    {
+      "name": "rust-crate-windows-link-0.101.0",
+      "version": "0.101.0",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0",
+      "crate": "windows-link"
+    },
+    {
+      "name": "rust-crate-windows-sys-0.101.0",
+      "version": "0.101.0",
+      "source": "https://github.com/microsoft/windows-rs",
+      "license": "MIT OR Apache-2.0",
+      "crate": "windows-sys"
+    },
+    {
+      "name": "rust-crate-cpufeatures-0.3.1",
+      "version": "0.3.1",
+      "source": "https://github.com/RustCrypto/utils",
+      "license": "MIT OR Apache-2.0",
+      "crate": "cpufeatures"
     }
   ]
 }

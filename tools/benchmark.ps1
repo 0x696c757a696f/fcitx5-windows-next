@@ -8,18 +8,18 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
-$cmake = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\fast\cmake-3.31.8\cmake-3.31.8-windows-x86_64\bin\cmake.exe'
+$cmake = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\fast\cmake-4.5.1\cmake-4.5.1-windows-x86_64\bin\cmake.exe'
 if (-not (Test-Path -LiteralPath $cmake -PathType Leaf)) {
   $cmake = (Get-Command cmake -ErrorAction Stop).Source
 }
 $cargo = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\cargo-home\bin\cargo.exe'
 $cargoHome = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\cargo-home'
 $rustupHome = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\rustup-home'
-$sccache = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\fast\sccache-0.19.0\sccache-v0.19.0-x86_64-pc-windows-msvc\sccache.exe'
+$sccache = 'D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\fast\sccache-0.21.0\sccache-v0.21.0-x86_64-pc-windows-msvc\sccache.exe'
 $cargoTarget = Join-Path $repoRoot 'out/cargo-target'
 $env:CARGO_HOME = $cargoHome
 $env:RUSTUP_HOME = $rustupHome
-$env:RUSTUP_TOOLCHAIN = '1.99.1-x86_64-pc-windows-msvc'
+$env:RUSTUP_TOOLCHAIN = '1.100.1-x86_64-pc-windows-msvc'
 $env:RUSTUP_IO_THREADS = '1'
 $env:CARGO_TARGET_DIR = $cargoTarget
 $env:RUSTC_WRAPPER = $sccache
