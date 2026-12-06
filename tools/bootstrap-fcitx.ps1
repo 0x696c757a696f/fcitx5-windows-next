@@ -36,9 +36,9 @@ foreach ($root in @($sources, $buildRoot, $stage)) {
 }
 
 $sourcePins = @(
-  @{ Name = 'fcitx5'; Url = 'https://github.com/fcitx/fcitx5.git'; Commit = 'da600263cd8a44e464aa7be8f1450e01b8f7f631' },
+  @{ Name = 'fcitx5'; Url = 'https://github.com/fcitx/fcitx5.git'; Commit = '373a3ad4983ac07054d6ce3967a59c356af942ec' },
   @{ Name = 'libime'; Url = 'https://github.com/fcitx/libime.git'; Commit = '53df6a248793f9a00c1769e658630de313f3e419' },
-  @{ Name = 'fcitx5-chinese-addons'; Url = 'https://github.com/fcitx/fcitx5-chinese-addons.git'; Commit = '4836e698890ec093dc8fe94506f1e2311ede171b' },
+  @{ Name = 'fcitx5-chinese-addons'; Url = 'https://github.com/fcitx/fcitx5-chinese-addons.git'; Commit = 'b3f3e7710f4a7f76361399833075c3a8f185590d' },
   @{ Name = 'fcitx5-rime'; Url = 'https://github.com/fcitx/fcitx5-rime.git'; Commit = 'f5048611ea60e53955d5f013f608551e85d38f09' },
   @{ Name = 'fcitx5-lua'; Url = 'https://github.com/fcitx/fcitx5-lua.git'; Commit = '9bf8d3dd2c6240d8e3e194d09547acbfa6a81204' },
   @{ Name = 'fcitx5-unikey'; Url = 'https://github.com/fcitx/fcitx5-unikey.git'; Commit = 'e1bd21c2a7990bcb6ace8fd459b2445c2ba53e10' },
