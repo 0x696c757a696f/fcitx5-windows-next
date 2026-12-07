@@ -254,6 +254,8 @@
   "settings.plugins.error.catalog_version_invalid": "Phiên bản hoặc số mục trong danh mục trình cắm không hợp lệ",
   "settings.plugins.error.catalog_fields_invalid": "Danh mục trình cắm có trường không hợp lệ",
   "settings.plugins.error.control_unavailable": "Dịch vụ trình cắm hiện không khả dụng"
+  ,"settings.plugins.error.repository_invalid": "Kho trình cắm không vượt qua kiểm tra (có thể đã hết hạn). Hãy thử lại sau hoặc cập nhật Fcitx5"
+  ,"settings.plugins.error.control_failed": "Dịch vụ trình cắm gặp lỗi: {detail}"
   ,"settings.input.list_hint": "Các bộ gõ đang bật. Phím tắt chuyển bộ gõ tiếp theo sẽ xoay vòng theo thứ tự này."
   ,"settings.input.default": "Mặc định"
   ,"settings.input.make_default": "Đặt làm mặc định"

@@ -276,7 +276,10 @@ function Invoke-ConfigureAndBuild([string] $TargetArchitecture, [bool] $Analyze)
   $cmake = Get-CMakeCommand
   $preset = Get-PresetName $TargetArchitecture
   $analyzeValue = if ($Analyze) { 'ON' } else { 'OFF' }
-  $configureArguments = @('--preset', $preset, "-DFCITX_ENABLE_MSVC_ANALYZE=$analyzeValue")
+  # Every binary reports this version and channel; Control reads the plugin
+  # repository of exactly that release, so a package must never keep the defaults.
+  $configureArguments = @('--preset', $preset, "-DFCITX_ENABLE_MSVC_ANALYZE=$analyzeValue",
+                          "-DFCITX_PRODUCT_VERSION=$Version", "-DFCITX_RELEASE_CHANNEL=$Channel")
   if ($env:FCITX_ENABLE_SCCACHE -eq '1') {
     $sccacheCommand = Get-Command sccache -ErrorAction SilentlyContinue
     if (-not $sccacheCommand) {

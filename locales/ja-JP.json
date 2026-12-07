@@ -259,6 +259,8 @@
   "settings.plugins.error.catalog_version_invalid": "プラグインカタログのバージョンまたは項目数が無効です",
   "settings.plugins.error.catalog_fields_invalid": "プラグインカタログに無効な項目があります",
   "settings.plugins.error.control_unavailable": "プラグインサービスを利用できません"
+  ,"settings.plugins.error.repository_invalid": "プラグインリポジトリの検証に失敗しました（期限切れの可能性があります）。後で再試行するか、Fcitx5 を更新してください"
+  ,"settings.plugins.error.control_failed": "プラグインサービスでエラーが発生しました: {detail}"
   ,"settings.input.list_hint": "有効な入力メソッド。「次の入力メソッド」ショートカットはこの順に切り替えます。"
   ,"settings.input.default": "既定"
   ,"settings.input.make_default": "既定にする"

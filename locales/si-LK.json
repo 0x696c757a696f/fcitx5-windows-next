@@ -254,6 +254,8 @@
   "settings.plugins.error.catalog_version_invalid": "ප්ලගින නාමාවලියේ අනුවාදය හෝ අයිතම ගණන අවලංගුයි",
   "settings.plugins.error.catalog_fields_invalid": "ප්ලගින නාමාවලියේ අවලංගු ක්ෂේත්‍ර ඇත",
   "settings.plugins.error.control_unavailable": "ප්ලගින සේවාව ලබාගත නොහැක"
+  ,"settings.plugins.error.repository_invalid": "ප්ලගින ගබඩාව සත්‍යාපනය අසාර්ථකයි (කල් ඉකුත් වී තිබිය හැක). පසුව නැවත උත්සාහ කරන්න හෝ Fcitx5 යාවත්කාලීන කරන්න"
+  ,"settings.plugins.error.control_failed": "ප්ලගින සේවාවේ දෝෂයක්: {detail}"
   ,"settings.input.list_hint": "සක්‍රිය ආදාන ක්‍රම. ඊළඟ ආදාන ක්‍රමය කෙටිමඟ මෙම අනුපිළිවෙළින් මාරු කරයි."
   ,"settings.input.default": "පෙරනිමි"
   ,"settings.input.make_default": "පෙරනිමි කරන්න"

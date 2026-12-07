@@ -131,6 +131,7 @@ jobs:
           }
           try {
             $bin = 'target/x86_64-pc-windows-msvc/release'
+            $legacyTag = 'v0.1.0'
             $targets = Get-Content -LiteralPath "$env:RUNNER_TEMP/plugin-indexes/targets.json" -Raw |
               ConvertFrom-Json
             foreach ($target in @($targets)) {
@@ -145,6 +146,20 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Uploading the index of $($target.tag) failed." }
               & gh release upload $target.tag $signature -R '${{ github.repository }}' --clobber
               if ($LASTEXITCODE -ne 0) { throw "Uploading the signature of $($target.tag) failed." }
+              # Releases up to v0.1.3 were built reporting version 0.1.0 and read
+              # the index of v0.1.0, which no longer refreshes on its own. Mirror
+              # the newest stable index there so those installs keep working.
+              $channel = (Get-Content -LiteralPath $index -Raw | ConvertFrom-Json).channel
+              if ($channel -eq 'stable' -and $target.tag -ne $legacyTag) {
+                & gh release view $legacyTag -R '${{ github.repository }}' --json tagName 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) {
+                  & gh release upload $legacyTag $index -R '${{ github.repository }}' --clobber
+                  if ($LASTEXITCODE -ne 0) { throw "Uploading the index to $legacyTag failed." }
+                  & gh release upload $legacyTag $signature -R '${{ github.repository }}' --clobber
+                  if ($LASTEXITCODE -ne 0) { throw "Uploading the signature to $legacyTag failed." }
+                }
+                $global:LASTEXITCODE = 0
+              }
             }
           } finally {
             Remove-Item -LiteralPath $key, $keyring -Force -ErrorAction SilentlyContinue

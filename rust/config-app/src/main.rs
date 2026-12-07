@@ -768,6 +768,21 @@ fn localized_plugin_error(locale: &LocaleCatalog, error: &str) -> String {
     if let Some(id) = error.strip_prefix("插件包 ID 无效：") {
         return locale.format("settings.plugins.error.invalid_id", &[("id", id)]);
     }
+    if let Some(output) = error.strip_prefix("fcitx5-control.exe 返回失败：") {
+        // Control prints "<code>: <message>" last; earlier lines may be warnings.
+        let detail = output
+            .lines()
+            .map(str::trim)
+            .rfind(|line| !line.is_empty())
+            .unwrap_or(output);
+        if detail.starts_with("invalid_repository:") {
+            return locale.text("settings.plugins.error.repository_invalid");
+        }
+        return locale.format(
+            "settings.plugins.error.control_failed",
+            &[("detail", detail)],
+        );
+    }
     let key = match error {
         "Control 返回的插件目录超过大小限制" => {
             "settings.plugins.error.catalog_too_large"
@@ -4379,6 +4394,14 @@ mod tests {
                     "运行 fcitx5-control.exe 失败：details",
                     "settings.plugins.error.control_unavailable",
                 ),
+                (
+                    "fcitx5-control.exe 返回失败",
+                    "settings.plugins.error.control_unavailable",
+                ),
+                (
+                    "fcitx5-control.exe 返回失败：warning: x\ninvalid_repository: repository identity, sequence, or freshness is invalid",
+                    "settings.plugins.error.repository_invalid",
+                ),
             ] {
                 let translated = localized_plugin_error(&catalog, error);
                 let expected = if key.ends_with("invalid_id") {
@@ -4388,6 +4411,17 @@ mod tests {
                 };
                 assert_eq!(translated, expected, "{locale} did not use {key}");
             }
+            assert_eq!(
+                localized_plugin_error(
+                    &catalog,
+                    "fcitx5-control.exe 返回失败：{\"partial\":1}\ndownload_failed: timed out\n"
+                ),
+                catalog.format(
+                    "settings.plugins.error.control_failed",
+                    &[("detail", "download_failed: timed out")]
+                ),
+                "{locale} did not keep the Control error detail"
+            );
         }
     }
 

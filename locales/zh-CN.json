@@ -259,6 +259,8 @@
   ,"settings.plugins.error.catalog_version_invalid": "插件目录版本或条目数无效"
   ,"settings.plugins.error.catalog_fields_invalid": "插件目录包含无效字段"
   ,"settings.plugins.error.control_unavailable": "插件服务不可用"
+  ,"settings.plugins.error.repository_invalid": "插件仓库校验失败（可能已过期），请稍后重试或更新 Fcitx5"
+  ,"settings.plugins.error.control_failed": "插件服务出错：{detail}"
   ,"settings.input.list_hint": "已启用的输入法，「下一个输入法」快捷键按此顺序轮换。"
   ,"settings.input.default": "默认"
   ,"settings.input.make_default": "设为默认"

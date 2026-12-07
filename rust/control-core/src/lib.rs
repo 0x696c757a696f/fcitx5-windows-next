@@ -3354,14 +3354,18 @@ version = "1"
     }
 
     #[test]
-    fn repository_default_base_url_matches_cpp_contract() {
+    fn repository_default_base_url_points_at_the_builds_own_release() {
+        let expected = format!(
+            "https://github.com/0x696c757a696f/fcitx5-windows-next/releases/download/v{}",
+            option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+        );
         assert_eq!(
             String::from_utf16(&repository_default_base_url(b"stable").unwrap()).unwrap(),
-            "https://github.com/0x696c757a696f/fcitx5-windows-next/releases/download/v0.1.0"
+            expected
         );
         assert_eq!(
             String::from_utf16(&repository_default_base_url(b"").unwrap()).unwrap(),
-            "https://github.com/0x696c757a696f/fcitx5-windows-next/releases/download/v0.1.0"
+            expected
         );
         assert!(repository_default_base_url(b"bad/channel").is_none());
     }

@@ -190,6 +190,18 @@ else()
   message(FATAL_ERROR "FCITX_RELEASE_CHANNEL must be stable, beta, or nightly")
 endif()
 
+# The version every binary reports. Package builds pass the release version, so
+# Control reads the plugin repository published with its own release instead of
+# the one of the project() placeholder version.
+set(FCITX_PRODUCT_VERSION "${PROJECT_VERSION}" CACHE STRING
+    "Release version baked into every binary")
+if(NOT FCITX_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$")
+  message(FATAL_ERROR "FCITX_PRODUCT_VERSION must look like 1.2.3 or 1.2.3-beta.1")
+endif()
+list(APPEND FCITX_RUST_BUILD_ENV
+     "FCITX_WINDOWS_VERSION=${FCITX_PRODUCT_VERSION}"
+     "FCITX_RELEASE_CHANNEL_NAME=${FCITX_RELEASE_CHANNEL}")
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerOptions)
 
@@ -220,8 +232,6 @@ add_custom_command(
   OUTPUT "${FCITX_RUST_WINDOWS_COMMON_STATICLIB}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
-    "FCITX_WINDOWS_VERSION=${PROJECT_VERSION}"
-    "FCITX_RELEASE_CHANNEL_NAME=${FCITX_RELEASE_CHANNEL}"
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-windows-common-core --lib --target
     "${FCITX_RUST_TARGET}"
@@ -230,6 +240,9 @@ add_custom_command(
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    # Rebuild when the configured version or channel changes.
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/fcitx5_windows/version.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/fcitx5_windows/release_identity.h"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust fcitx5-windows-common-core staticlib")
 add_custom_target(fcitx5_windows_common_rustlib
@@ -253,7 +266,6 @@ add_custom_target(
   BYPRODUCTS "${FCITX_LAUNCHER_SHIPPING_EXE}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
-    "FCITX_WINDOWS_VERSION=${PROJECT_VERSION}"
     "FCITX_RELEASE_DATA_DIRECTORY=${FCITX_RELEASE_DATA_DIRECTORY}"
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-launcher-core --bin
@@ -608,7 +620,7 @@ add_custom_target(
     "${FCITX_PWSH_COMMAND}" -NoLogo -NoProfile -ExecutionPolicy Bypass -File
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-rust-register-cli.ps1"
     -CargoExecutable "${FCITX_CARGO_EXECUTABLE}" -CargoTarget "${FCITX_RUST_TARGET}"
-    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${PROJECT_VERSION}"
+    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${FCITX_PRODUCT_VERSION}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -630,7 +642,7 @@ add_custom_target(
     "${FCITX_PWSH_COMMAND}" -NoLogo -NoProfile -ExecutionPolicy Bypass -File
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-rust-bootstrap-cli.ps1"
     -CargoExecutable "${FCITX_CARGO_EXECUTABLE}" -CargoTarget "${FCITX_RUST_TARGET}"
-    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${PROJECT_VERSION}"
+    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${FCITX_PRODUCT_VERSION}"
     -Profile "$<IF:$<CONFIG:Debug>,dev,release>"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
@@ -720,7 +732,7 @@ add_custom_target(
     "${FCITX_PWSH_COMMAND}" -NoLogo -NoProfile -ExecutionPolicy Bypass -File
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-rust-downloader-cli.ps1"
     -CargoExecutable "${FCITX_CARGO_EXECUTABLE}" -CargoTarget "${FCITX_RUST_TARGET}"
-    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${PROJECT_VERSION}"
+    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${FCITX_PRODUCT_VERSION}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -742,7 +754,7 @@ add_custom_target(
     "${FCITX_PWSH_COMMAND}" -NoLogo -NoProfile -ExecutionPolicy Bypass -File
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-rust-deployer-cli.ps1"
     -CargoExecutable "${FCITX_CARGO_EXECUTABLE}" -CargoTarget "${FCITX_RUST_TARGET}"
-    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${PROJECT_VERSION}"
+    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${FCITX_PRODUCT_VERSION}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -779,7 +791,7 @@ add_custom_target(
     "${FCITX_PWSH_COMMAND}" -NoLogo -NoProfile -ExecutionPolicy Bypass -File
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-rust-updater-cli.ps1"
     -CargoExecutable "${FCITX_CARGO_EXECUTABLE}" -CargoTarget "${FCITX_RUST_TARGET}"
-    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${PROJECT_VERSION}"
+    -OutputDirectory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>" -Version "${FCITX_PRODUCT_VERSION}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"

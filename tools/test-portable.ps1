@@ -62,6 +62,12 @@ try {
   $app = Join-Path $first 'Fcitx5'
   $manifest = Get-Content -LiteralPath (Join-Path $app 'manifest.json') -Raw |
     ConvertFrom-Json
+  # Control fetches the plugin repository of the release it reports; a binary
+  # that still reports the placeholder version reads a stale, expired index.
+  $reportedVersion = (& (Join-Path $app 'bin/fcitx5-control.exe') --version | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or $reportedVersion -ne $Version) {
+    throw "fcitx5-control.exe reports version '$reportedVersion', expected '$Version'."
+  }
   $entryPointHashes = @{}
   foreach ($location in @('first', 'moved')) {
     foreach ($entry in @('Start Fcitx5.exe', 'Fcitx5 Settings.exe',
