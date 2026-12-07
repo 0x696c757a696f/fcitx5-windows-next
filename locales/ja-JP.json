@@ -356,4 +356,8 @@
   ,"rime.plum.download": "ダウンロード"
   ,"rime.plum.update": "更新"
   ,"rime.status.file_installed": "{name} をインストールしました。Rime を再デプロイしています。"
+  ,"rime.recipe.moran": "魔然"
+  ,"rime.recipe.moran_hint": "自然碼双拼と補助コード（簡体字版）"
+  ,"rime.recipe.onion": "洋葱方案"
+  ,"rime.recipe.onion_hint": "注音・拼音・字形入力など繁体字向けの方案集"
 }

@@ -797,7 +797,8 @@ fn installed_message(locale: &LocaleCatalog, files: usize, schemes: usize) -> St
 }
 
 /// Unpacks the scheme files of a ZIP archive into the user folder: the
-/// repository's top folder is dropped, as GitHub archives have one.
+/// folder holding the schemes becomes the user folder; files outside it
+/// (documentation, build tools) are left out.
 fn extract_scheme_archive(user_dir: &Path, archive: &Path) -> Result<usize, String> {
     let mut names = Vec::new();
     fcitx5_package_core::extract_zip_files(
@@ -813,7 +814,10 @@ fn extract_scheme_archive(user_dir: &Path, archive: &Path) -> Result<usize, Stri
     let root = archive_root(&names).unwrap_or_default();
     fcitx5_package_core::extract_zip_files(
         archive,
-        |name| scheme_file_target(user_dir, name.strip_prefix(root.as_str()).unwrap_or(name)),
+        |name| {
+            name.strip_prefix(root.as_str())
+                .and_then(|relative| scheme_file_target(user_dir, relative))
+        },
         MAXIMUM_FILE_BYTES,
         MAXIMUM_ARCHIVE_TOTAL_BYTES,
     )

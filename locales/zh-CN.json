@@ -356,4 +356,8 @@
   ,"rime.plum.download": "下载"
   ,"rime.plum.update": "更新"
   ,"rime.status.file_installed": "{name} 已安装，Rime 正在重新部署。"
+  ,"rime.recipe.moran": "魔然"
+  ,"rime.recipe.moran_hint": "自然码双拼 + 辅助码（简体版）"
+  ,"rime.recipe.onion": "洋葱方案"
+  ,"rime.recipe.onion_hint": "注音、拼音、形码等多套方案（繁体）"
 }

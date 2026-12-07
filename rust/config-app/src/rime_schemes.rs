@@ -56,7 +56,7 @@ pub(crate) struct RecipeFile {
 
 /// Repositories the download list offers: the most used community pinyin
 /// schemes, each a complete configuration with its own dictionaries.
-pub(crate) const RECIPES: [Recipe; 3] = [
+pub(crate) const RECIPES: [Recipe; 5] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
@@ -80,6 +80,21 @@ pub(crate) const RECIPES: [Recipe; 3] = [
         repository: "gaboolic/rime-frost",
         name_key: "rime.recipe.frost",
         summary_key: "rime.recipe.frost_hint",
+        extra: None,
+    },
+    Recipe {
+        // The `simp` branch is the built simplified-character edition; the
+        // default branch must be built with `make` first.
+        repository: "rimeinn/rime-moran@simp",
+        name_key: "rime.recipe.moran",
+        summary_key: "rime.recipe.moran_hint",
+        extra: None,
+    },
+    Recipe {
+        // Its schemes live in `rimefiles/`; see `archive_root`.
+        repository: "oniondelta/Onion_Rime_Files",
+        name_key: "rime.recipe.onion",
+        summary_key: "rime.recipe.onion_hint",
         extra: None,
     },
 ];
@@ -461,8 +476,38 @@ pub(crate) fn scheme_file_target(user_dir: &Path, relative: &str) -> Option<Path
     Some(target)
 }
 
-/// The repository root inside a GitHub archive: its one top folder.
+/// The folder inside an archive whose files go into the user folder: the
+/// shallowest folder holding `.schema.yaml` files (the one with the most of
+/// them when several are equally shallow), so a repository that keeps its
+/// schemes in a subfolder installs like one that keeps them at the top.
+/// Without any scheme, the archive's one top folder, as GitHub archives
+/// have. The result is empty or ends with `/`.
 pub(crate) fn archive_root(names: &[String]) -> Option<String> {
+    let mut best: Option<(usize, usize, &str)> = None;
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for name in names {
+        if !name.to_ascii_lowercase().ends_with(SCHEMA_SUFFIX) {
+            continue;
+        }
+        let folder = name.rfind('/').map_or("", |slash| &name[..=slash]);
+        match counts.iter_mut().find(|(known, _)| *known == folder) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((folder, 1)),
+        }
+    }
+    for (folder, count) in counts {
+        let depth = folder.matches('/').count();
+        let better = best.is_none_or(|(best_depth, best_count, best_folder)| {
+            (depth, std::cmp::Reverse(count), folder)
+                < (best_depth, std::cmp::Reverse(best_count), best_folder)
+        });
+        if better {
+            best = Some((depth, count, folder));
+        }
+    }
+    if let Some((_, _, folder)) = best {
+        return Some(folder.to_owned());
+    }
     let first = names.first()?.split('/').next()?;
     let prefix = format!("{first}/");
     names
@@ -757,6 +802,22 @@ mod tests {
             "rime-ice-main/cn_dicts/base.dict.yaml".to_owned(),
         ];
         assert_eq!(archive_root(&names).as_deref(), Some("rime-ice-main/"));
+        // Schemes kept in a subfolder, next to build files.
+        let names = [
+            "Onion_Rime_Files-main/README.md".to_owned(),
+            "Onion_Rime_Files-main/squirrel_compile_files/a.yaml".to_owned(),
+            "Onion_Rime_Files-main/rimefiles/bopomo_onion.schema.yaml".to_owned(),
+            "Onion_Rime_Files-main/rimefiles/lua/x.lua".to_owned(),
+            "Onion_Rime_Files-main/rimefiles/extra/old.schema.yaml".to_owned(),
+        ];
+        assert_eq!(
+            archive_root(&names).as_deref(),
+            Some("Onion_Rime_Files-main/rimefiles/")
+        );
+        assert_eq!(
+            archive_root(&["a.schema.yaml".to_owned(), "b/c.schema.yaml".to_owned()]).as_deref(),
+            Some("")
+        );
         assert_eq!(
             archive_root(&["a.yaml".to_owned(), "b/c.yaml".to_owned()]),
             None

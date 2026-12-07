@@ -356,4 +356,8 @@
   ,"rime.plum.download": "다운로드"
   ,"rime.plum.update": "업데이트"
   ,"rime.status.file_installed": "{name} 설치됨. Rime을 다시 배포하는 중입니다."
+  ,"rime.recipe.moran": "Moran"
+  ,"rime.recipe.moran_hint": "자연마 쌍병 + 보조 코드 (간체판)"
+  ,"rime.recipe.onion": "Onion schemes"
+  ,"rime.recipe.onion_hint": "주음, 병음, 자형 입력 등 번체 입력 방안 모음"
 }
