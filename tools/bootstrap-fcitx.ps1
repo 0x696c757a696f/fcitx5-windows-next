@@ -453,4 +453,23 @@ $defaultSchema = Select-String -LiteralPath (Join-Path $rimeDataDestination 'def
 if (-not $defaultSchema -or $defaultSchema.Matches[0].Groups[1].Value -ne 'rime_frost') {
   throw 'The shipped Rime default.yaml does not start with rime_frost.'
 }
+# 白霜 uses Rime's express editor, which binds Enter (commit the typed
+# letters) but not Shift+Enter. Rime then leaves Shift+Enter to the app while
+# the composition stays open, so make it act like Enter.
+$defaultYaml = Join-Path $rimeDataDestination 'default.yaml'
+$defaultLines = [Collections.Generic.List[string]](Get-Content -LiteralPath $defaultYaml -Encoding utf8)
+$keyBinder = $defaultLines.IndexOf('key_binder:')
+$bindings = -1
+if ($keyBinder -ge 0) {
+  for ($index = $keyBinder + 1; $index -lt $defaultLines.Count; $index++) {
+    if ($defaultLines[$index] -match '^\S') { break }
+    if ($defaultLines[$index] -match '^  bindings:\s*$') { $bindings = $index; break }
+  }
+}
+if ($bindings -lt 0) { throw 'The shipped Rime default.yaml has no key_binder/bindings list.' }
+$shiftReturn = '    - { when: composing, accept: Shift+Return, send: Return }'
+if (-not $defaultLines.Contains($shiftReturn)) {
+  $defaultLines.Insert($bindings + 1, $shiftReturn)
+  [IO.File]::WriteAllLines($defaultYaml, $defaultLines, [Text.UTF8Encoding]::new($false))
+}
 Assert-Pins
