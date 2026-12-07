@@ -61,7 +61,8 @@ pub(crate) struct RecipeFile {
     pub gzip: bool,
 }
 
-/// A grammar model distilled from Qwen3-14B (11 MB).
+/// A grammar model distilled from Qwen3-14B (11 MB), preferred by every
+/// scheme this page patches.
 pub(crate) const QWEN_GRAMMAR: RecipeFile = RecipeFile {
     url: "https://github.com/mizorewww/rime-qwen-freq/releases/latest/download/qwen14b-zh-hans.gram.gz",
     file_name: "qwen14b-zh-hans.gram",
@@ -79,8 +80,7 @@ pub(crate) const WANXIANG_GRAMMAR: RecipeFile = RecipeFile {
     gzip: false,
 };
 
-/// The grammar models offered, in the order 白霜 and 雾凇 prefer them.
-/// 万象 names its own model in its schemes and keeps it.
+/// The grammar models offered, in the order 白霜, 雾凇 and 万象 prefer them.
 pub(crate) const GRAMMAR_MODELS: [RecipeFile; 2] = [QWEN_GRAMMAR, WANXIANG_GRAMMAR];
 
 /// The `grammar/language` of a model file.
@@ -132,6 +132,10 @@ const FROST_GRAMMAR_SETTINGS: [&str; 4] = [
     "grammar/collocation_penalty: -14",
     "grammar/non_collocation_penalty: -4",
 ];
+
+/// 万象's schemes that name a grammar model. They keep their own settings
+/// and only change the model.
+const WANXIANG_SCHEMAS: [&str; 3] = ["wanxiang", "wanxiang_t9", "wanxiang_t9i"];
 
 /// `custom` (a `<schema>.custom.yaml`, or `None` when there is none) set
 /// to use the grammar model `language` with `settings`. A model this page
@@ -185,7 +189,7 @@ pub(crate) fn grammar_patch(
     Some(out)
 }
 
-/// Points every installed 白霜 and 雾凇 scheme at the best grammar model in
+/// Points every installed 白霜, 雾凇 and 万象 scheme at the best grammar model in
 /// the user folder, through their `.custom.yaml`, as 雾凇's own grammar
 /// recipe does. Returns how many schemes were patched.
 pub(crate) fn apply_grammar_patches(user_dir: &Path, shared_dir: &Path) -> usize {
@@ -197,13 +201,14 @@ pub(crate) fn apply_grammar_patches(user_dir: &Path, shared_dir: &Path) -> usize
     };
     let language = grammar_language(model);
     let mut patched = 0;
-    let families: [(&[&str], &str, &[&str]); 2] = [
+    let families: [(&[&str], &str, &[&str]); 3] = [
         (&ICE_SCHEMAS, "dictionary: rime_ice", &ICE_GRAMMAR_SETTINGS),
         (
             &FROST_SCHEMAS,
             "dictionary: rime_frost",
             &FROST_GRAMMAR_SETTINGS,
         ),
+        (&WANXIANG_SCHEMAS, "dictionary: wanxiang", &[]),
     ];
     for (ids, dictionary, settings) in families {
         for id in ids {
