@@ -42,6 +42,7 @@ public static class ReadmeCaptureNative {
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rectangle);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint action, uint param, IntPtr value, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr window);
     [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr window, IntPtr deviceContext);
     [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr destination, int x, int y, int width,
@@ -60,6 +61,8 @@ public static class ReadmeCaptureNative {
 }
 '@
 [void][ReadmeCaptureNative]::SetProcessDpiAwarenessContext([IntPtr](-4))
+# SPI_SETDROPSHADOW: desktops show window shadows; Windows Server turns them off.
+[void][ReadmeCaptureNative]::SystemParametersInfoW(0x1025, 0, [IntPtr]1, 0)
 
 $modes = [ordered]@{
   light = @{ backdrop = [Drawing.Color]::FromArgb(0xF6, 0xF8, 0xFA); caption = [Drawing.Color]::FromArgb(0x0F, 0x76, 0x6E) }
