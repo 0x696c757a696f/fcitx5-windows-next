@@ -237,6 +237,8 @@ language = "zh-CN"
     Copy-Item -LiteralPath (Join-Path $x64Build "$Configuration/engine_e2e.exe") `
       -Destination $i18nClient -Force
     Write-Host 'Running real Fcitx acceptance: x64 i18n'
+    Get-ChildItem -LiteralPath (Join-Path $i18nRuntimeParent $currentGeneration) -Recurse -Filter '*.mo' |
+      Where-Object { $_.FullName -match 'zh_CN' } | ForEach-Object { Write-Host "catalog: $($_.FullName)" }
     Invoke-EngineE2e $x64Build $i18nEngine @('--i18n') $i18nClient
   } finally {
     foreach ($name in $savedLanguageVariables.Keys) {

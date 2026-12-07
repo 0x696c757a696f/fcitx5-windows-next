@@ -2,15 +2,16 @@ diff --git a/src/lib/fcitx-utils/i18n.cpp b/src/lib/fcitx-utils/i18n.cpp
 index c624820..42f2823 100644
 --- a/src/lib/fcitx-utils/i18n.cpp
 +++ b/src/lib/fcitx-utils/i18n.cpp
-@@ -12,6 +12,7 @@
+@@ -12,6 +12,8 @@
  #include <optional>
  #include <string>
  #include <string_view>
 +#include <system_error>
++#include <cstdlib>
  #include <unordered_set>
  #include <utility>
  #include <libintl.h>
-@@ -35,6 +36,50 @@ struct string_hash {
+@@ -35,6 +37,50 @@ struct string_hash {
      }
  };
  
@@ -61,7 +62,7 @@ index c624820..42f2823 100644
  class GettextManager {
  public:
      void addDomain(const char *domain,
-@@ -49,7 +94,14 @@ public:
+@@ -49,7 +95,18 @@ public:
          } else {
              path = StandardPaths::fcitxPath("localedir");
          }
@@ -70,6 +71,10 @@ index c624820..42f2823 100644
 +        // The narrow form goes through the ANSI code page and cannot name a
 +        // directory under a non-ASCII user profile.
 +        wbindtextdomain(domain, path.c_str());
++        FCITX_INFO() << "gettext domain " << domain << " at " << path
++                     << " LANGUAGE=" << (::getenv("LANGUAGE") ? ::getenv("LANGUAGE") : "(null)")
++                     << " LC_MESSAGES=" << (::getenv("LC_MESSAGES") ? ::getenv("LC_MESSAGES") : "(null)")
++                     << " probe=" << ::dgettext(domain, "Hotkey");
 +#else
          bindtextdomain(domain, path.string().c_str());
 +#endif
