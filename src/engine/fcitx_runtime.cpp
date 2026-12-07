@@ -422,13 +422,18 @@ void applyMessageLocale(const std::string& uiLanguage) {
             list.push_back(':');
         list += locale;
     }
-    if (!getEnvironment("LANGUAGE"))
+    // An empty variable counts as unset, as it does for gettext.
+    const auto isSet = [](const char* name) {
+        const auto value = getEnvironment(name);
+        return value && !value->empty();
+    };
+    if (!isSet("LANGUAGE"))
         setEnvironment("LANGUAGE", list.c_str());
     // Gettext ignores LANGUAGE while the locale is "C", which is what it
     // reads on Windows when none of these is set.
-    if (!getEnvironment("LC_ALL") && !getEnvironment("LC_MESSAGES") && !getEnvironment("LANG"))
+    if (!isSet("LC_ALL") && !isSet("LC_MESSAGES") && !isSet("LANG"))
         setEnvironment("LC_MESSAGES", locales.front().c_str());
-    if (!getEnvironment("FCITX_LOCALE"))
+    if (!isSet("FCITX_LOCALE"))
         setEnvironment("FCITX_LOCALE", locales.front().c_str());
 }
 
