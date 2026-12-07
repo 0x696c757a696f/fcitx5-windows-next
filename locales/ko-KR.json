@@ -223,7 +223,7 @@
   "settings.candidate.reset": "초기화",
   "settings.candidate.draft_loaded": "변경 사항은 즉시 저장되고 적용됩니다",
   "settings.candidate.draft_reset": "후보 레이아웃을 기본값으로 복원했습니다",
-  "settings.plugins.subtitle": "fcitx5-plugins 카탈로그 및 신뢰된 Windows 패키지",
+  "settings.plugins.subtitle": "입력기와 문자표 추가(모두 서명된 패키지)",
   "settings.plugins.repository.loading": "공식 저장소 · 읽는 중",
   "settings.plugins.repository.ready": "공식 저장소 · 서명된 카탈로그 사용 가능",
   "settings.plugins.repository.unavailable": "공식 저장소 · 사용할 수 없음{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "설치됨"
   ,"settings.plugins.available": "설치 가능"
   ,"settings.plugins.repair_hint": "설치된 플러그인을 확인하고 손상된 파일을 복구합니다"
+  ,"settings.fcitx.group.input_methods": "입력기"
+  ,"settings.fcitx.group.modules": "기능"
+  ,"settings.fcitx.group.system": "시스템"
 }

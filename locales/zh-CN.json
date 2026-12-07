@@ -223,7 +223,7 @@
   ,"settings.candidate.reset": "重置"
   ,"settings.candidate.draft_loaded": "改动会立即保存并生效"
   ,"settings.candidate.draft_reset": "候选布局已恢复默认并生效"
-  ,"settings.plugins.subtitle": "fcitx5-plugins 目录与受信任的 Windows 插件包"
+  ,"settings.plugins.subtitle": "安装更多输入法和码表，插件包均经过签名验证"
   ,"settings.plugins.repository.loading": "官方仓库 · 正在读取"
   ,"settings.plugins.repository.ready": "官方仓库 · 签名目录可用"
   ,"settings.plugins.repository.unavailable": "官方仓库 · 不可用{detail}"
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "已安装"
   ,"settings.plugins.available": "可安装"
   ,"settings.plugins.repair_hint": "检查已安装的插件并恢复损坏的文件"
+  ,"settings.fcitx.group.input_methods": "输入法"
+  ,"settings.fcitx.group.modules": "功能扩展"
+  ,"settings.fcitx.group.system": "系统"
 }

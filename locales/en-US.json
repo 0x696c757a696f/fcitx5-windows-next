@@ -223,7 +223,7 @@
   ,"settings.candidate.reset": "Reset"
   ,"settings.candidate.draft_loaded": "Changes are saved and applied right away"
   ,"settings.candidate.draft_reset": "Candidate layout restored to defaults"
-  ,"settings.plugins.subtitle": "fcitx5-plugins catalog and trusted Windows packages"
+  ,"settings.plugins.subtitle": "More input methods and tables, all from signed packages"
   ,"settings.plugins.repository.loading": "Official repository · Loading"
   ,"settings.plugins.repository.ready": "Official repository · Signed catalog available"
   ,"settings.plugins.repository.unavailable": "Official repository · Unavailable{detail}"
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "Installed"
   ,"settings.plugins.available": "Available to install"
   ,"settings.plugins.repair_hint": "Checks the installed plugins and restores damaged files"
+  ,"settings.fcitx.group.input_methods": "Input methods"
+  ,"settings.fcitx.group.modules": "Features"
+  ,"settings.fcitx.group.system": "System"
 }

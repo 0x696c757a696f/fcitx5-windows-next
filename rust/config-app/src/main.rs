@@ -1984,61 +1984,58 @@ fn windui_fcitx_addon_row(
     let (uri, title) = (addon_uri(&addon.id), addon.name.clone());
     WindUiElement::row()
         .width_match()
-        .height(48)
+        .height(44)
         .cross(WindUiAlign::Center)
         .spacing(SPACE_SM)
-        .padding_xy(SPACE_MD, SPACE_XS)
+        .padding_xy(SPACE_SM, SPACE_XS)
+        .clickable()
+        .on_click({
+            let (uri, title) = (uri.clone(), title.clone());
+            move |_| fcitx_pages.open(uri.clone(), title.clone())
+        })
         .child(
-            WindUiElement::col()
+            WindUiElement::label(addon.name)
+                .font_size(TEXT_SM)
                 .weight(1.0)
-                .spacing(SPACE_2XS)
-                .child(
-                    WindUiElement::label(addon.name)
-                        .font_size(TEXT_SM)
-                        .font_weight(WEIGHT_SEMIBOLD)
-                        .max_lines(1)
-                        .truncate(WindUiTruncate::End),
-                )
-                .child(
-                    WindUiElement::label(addon.id)
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .max_lines(1),
-                ),
+                .max_lines(1)
+                .truncate(WindUiTruncate::End)
+                .tooltip(addon.id),
         )
         .child(
             WindUiElement::button(locale.text("settings.fcitx.open"))
                 .small()
                 .outline()
+                .neutral()
                 .on_click(move |_| fcitx_pages.open(uri.clone(), title.clone())),
         )
 }
 
+/// Addon categories in the order the page shows them, with their titles.
+const FCITX_ADDON_GROUPS: [(&[&str], &str); 3] = [
+    (&["InputMethod"], "settings.fcitx.group.input_methods"),
+    (&["Module"], "settings.fcitx.group.modules"),
+    (&["Frontend", "UI", "Loader"], "settings.fcitx.group.system"),
+];
+
 /// Fcitx's own options: the global configuration and every addon that has
-/// options, including the ones plugins install.
+/// options, including the ones plugins install, grouped by kind.
 fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> WindUiElement {
     let global_title = locale.text("settings.fcitx.global");
     let configurable = fcitx_pages.addons.map(|addons| {
-        addons
+        let mut addons: Vec<AddonEntry> = addons
             .iter()
             // An addon that is not running cannot show its options.
             .filter(|addon| addon.configurable && addon.loaded)
             .cloned()
-            .collect::<Vec<_>>()
+            .collect();
+        addons.sort_by(|left, right| left.name.cmp(&right.name));
+        addons
     });
-    let row_locale = locale.clone();
-    let addons = WindUiElement::list_signal(
-        configurable,
-        |addon| addon.id.clone(),
-        move |addon| windui_fcitx_addon_row(addon, fcitx_pages, &row_locale),
-    )
-    .width_match()
-    .weight(1.0);
     let empty = fcitx_pages.lists_error_or_empty(locale.text("settings.fcitx.empty"));
-    WindUiElement::col()
-        .fill()
+    let mut page = WindUiElement::col()
+        .width_match()
         .padding(SPACE_XL)
-        .spacing(SPACE_XL)
+        .spacing(SPACE_LG)
         .child(windui_settings_page_title(
             &locale.text("nav.fcitx"),
             &locale.text("settings.fcitx.subtitle"),
@@ -2052,49 +2049,58 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
                 .on_click(move |_| fcitx_pages.open(GLOBAL_URI.to_owned(), global_title.clone())),
         )))
         .child(
-            WindUiElement::col()
+            WindUiElement::row()
                 .width_match()
-                .weight(1.0)
-                .bg_role(WindUiRole::Surface)
-                .corner(RADIUS_XL)
-                .border_role(WindUiRole::Border, 1)
-                .padding(SPACE_LG)
-                .spacing(SPACE_MD)
+                .cross(WindUiAlign::Center)
+                .spacing(SPACE_SM)
                 .child(
-                    WindUiElement::row()
-                        .width_match()
-                        .cross(WindUiAlign::Center)
-                        .spacing(SPACE_SM)
-                        .child(
-                            WindUiElement::col()
-                                .weight(1.0)
-                                .spacing(SPACE_XS)
-                                .child(windui_settings_section_title(
-                                    &locale.text("settings.fcitx.addons"),
-                                ))
-                                .child(
-                                    WindUiElement::label(locale.text("settings.fcitx.addons_hint"))
-                                        .font_size(TEXT_XS)
-                                        .fg_role(WindUiRole::TextMuted)
-                                        .width_match(),
-                                ),
-                        )
-                        .child(
-                            WindUiElement::button(locale.text("settings.fcitx.retry"))
-                                .small()
-                                .outline()
-                                .neutral()
-                                .on_click(move |_| fcitx_pages.refresh_lists()),
-                        ),
-                )
-                .child(
-                    WindUiElement::label_signal(empty)
+                    WindUiElement::label(locale.text("settings.fcitx.addons_hint"))
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted)
-                        .visible_when(move || configurable.with(Vec::is_empty)),
+                        .weight(1.0),
                 )
-                .child(addons),
+                .child(
+                    WindUiElement::button(locale.text("settings.fcitx.retry"))
+                        .small()
+                        .outline()
+                        .neutral()
+                        .on_click(move |_| fcitx_pages.refresh_lists()),
+                ),
         )
+        .child(
+            WindUiElement::label_signal(empty)
+                .font_size(TEXT_XS)
+                .fg_role(WindUiRole::TextMuted)
+                .visible_when(move || configurable.with(Vec::is_empty)),
+        );
+    for (categories, title_key) in FCITX_ADDON_GROUPS {
+        let group = configurable.map(move |addons| {
+            addons
+                .iter()
+                .filter(|addon| categories.contains(&addon.category.as_str()))
+                .cloned()
+                .collect::<Vec<_>>()
+        });
+        let row_locale = locale.clone();
+        let mut list = WindUiElement::col().width_match();
+        list = list.child(
+            WindUiElement::list_signal(
+                group,
+                |addon| addon.id.clone(),
+                move |addon| windui_fcitx_addon_row(addon, fcitx_pages, &row_locale),
+            )
+            .width_match(),
+        );
+        page = page.child(
+            WindUiElement::col()
+                .width_match()
+                .spacing(SPACE_SM)
+                .visible_when(move || group.with(|addons| !addons.is_empty()))
+                .child(windui_settings_section_title(&locale.text(title_key)))
+                .child(windui_settings_card(list)),
+        );
+    }
+    WindUiElement::scroll().fill().child(page)
 }
 
 fn windui_settings_language_controls(

@@ -218,7 +218,7 @@
   "settings.candidate.reset": "รีเซ็ต",
   "settings.candidate.draft_loaded": "การเปลี่ยนแปลงจะบันทึกและใช้ทันที",
   "settings.candidate.draft_reset": "คืนค่าเค้าโครงตัวเลือกเป็นค่าเริ่มต้นแล้ว",
-  "settings.plugins.subtitle": "แค็ตตาล็อก fcitx5-plugins และแพ็กเกจ Windows ที่เชื่อถือได้",
+  "settings.plugins.subtitle": "เพิ่มวิธีป้อนข้อมูลและตาราง จากแพ็กเกจที่ลงนามแล้ว",
   "settings.plugins.repository.loading": "ที่เก็บทางการ · กำลังโหลด",
   "settings.plugins.repository.ready": "ที่เก็บทางการ · ใช้แค็ตตาล็อกที่ลงลายเซ็นแล้วได้",
   "settings.plugins.repository.unavailable": "ที่เก็บทางการ · ใช้งานไม่ได้{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "ติดตั้งแล้ว"
   ,"settings.plugins.available": "ติดตั้งได้"
   ,"settings.plugins.repair_hint": "ตรวจสอบปลั๊กอินที่ติดตั้งและกู้คืนไฟล์ที่เสียหาย"
+  ,"settings.fcitx.group.input_methods": "วิธีป้อนข้อมูล"
+  ,"settings.fcitx.group.modules": "ฟีเจอร์"
+  ,"settings.fcitx.group.system": "ระบบ"
 }

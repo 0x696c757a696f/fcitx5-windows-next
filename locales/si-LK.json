@@ -218,7 +218,7 @@
   "settings.candidate.reset": "යළි සකසන්න",
   "settings.candidate.draft_loaded": "වෙනස්කම් වහාම සුරැකී යෙදේ",
   "settings.candidate.draft_reset": "අපේක්ෂක පිරිසැලසුම පෙරනිමියට ප්‍රතිසාධනය විය",
-  "settings.plugins.subtitle": "fcitx5-plugins නාමාවලිය සහ විශ්වාසදායක Windows පැකේජ",
+  "settings.plugins.subtitle": "තවත් ආදාන ක්‍රම සහ වගු, සියල්ල අත්සන් කළ පැකේජ වලින්",
   "settings.plugins.repository.loading": "නිල ගබඩාව · පූරණය වෙමින්",
   "settings.plugins.repository.ready": "නිල ගබඩාව · අත්සන් කළ නාමාවලිය ලබා ගත හැක",
   "settings.plugins.repository.unavailable": "නිල ගබඩාව · ලබා ගත නොහැක{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "ස්ථාපිත"
   ,"settings.plugins.available": "ස්ථාපනය කළ හැකි"
   ,"settings.plugins.repair_hint": "ස්ථාපිත ප්ලගින පරීක්ෂා කර හානි වූ ගොනු ප්‍රතිසාධනය කරයි"
+  ,"settings.fcitx.group.input_methods": "ආදාන ක්‍රම"
+  ,"settings.fcitx.group.modules": "විශේෂාංග"
+  ,"settings.fcitx.group.system": "පද්ධතිය"
 }

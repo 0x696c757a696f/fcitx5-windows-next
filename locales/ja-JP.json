@@ -223,7 +223,7 @@
   "settings.candidate.reset": "リセット",
   "settings.candidate.draft_loaded": "変更はすぐに保存され適用されます",
   "settings.candidate.draft_reset": "候補レイアウトを既定値に戻しました",
-  "settings.plugins.subtitle": "fcitx5-plugins カタログと信頼済み Windows パッケージ",
+  "settings.plugins.subtitle": "入力メソッドと文字表を追加（すべて署名済みパッケージ）",
   "settings.plugins.repository.loading": "公式リポジトリ · 読み込み中",
   "settings.plugins.repository.ready": "公式リポジトリ · 署名済みカタログを利用できます",
   "settings.plugins.repository.unavailable": "公式リポジトリ · 利用不可{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "インストール済み"
   ,"settings.plugins.available": "インストール可能"
   ,"settings.plugins.repair_hint": "インストール済みプラグインを確認し、壊れたファイルを修復します"
+  ,"settings.fcitx.group.input_methods": "入力メソッド"
+  ,"settings.fcitx.group.modules": "機能"
+  ,"settings.fcitx.group.system": "システム"
 }

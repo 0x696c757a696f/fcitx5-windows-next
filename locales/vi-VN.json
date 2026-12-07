@@ -218,7 +218,7 @@
   "settings.candidate.reset": "Đặt lại",
   "settings.candidate.draft_loaded": "Thay đổi được lưu và áp dụng ngay",
   "settings.candidate.draft_reset": "Đã khôi phục bố cục ứng viên mặc định",
-  "settings.plugins.subtitle": "Danh mục fcitx5-plugins và gói Windows đáng tin cậy",
+  "settings.plugins.subtitle": "Thêm bộ gõ và bảng mã, tất cả từ gói đã ký",
   "settings.plugins.repository.loading": "Kho chính thức · Đang tải",
   "settings.plugins.repository.ready": "Kho chính thức · Danh mục đã ký có sẵn",
   "settings.plugins.repository.unavailable": "Kho chính thức · Không khả dụng{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "Đã cài"
   ,"settings.plugins.available": "Có thể cài"
   ,"settings.plugins.repair_hint": "Kiểm tra plugin đã cài và khôi phục tệp hỏng"
+  ,"settings.fcitx.group.input_methods": "Bộ gõ"
+  ,"settings.fcitx.group.modules": "Tính năng"
+  ,"settings.fcitx.group.system": "Hệ thống"
 }

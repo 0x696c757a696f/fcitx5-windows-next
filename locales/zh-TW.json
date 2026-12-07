@@ -223,7 +223,7 @@
   "settings.candidate.reset": "重設",
   "settings.candidate.draft_loaded": "變更會立即儲存並生效",
   "settings.candidate.draft_reset": "候選版面已還原為預設值並生效",
-  "settings.plugins.subtitle": "fcitx5-plugins 目錄與受信任的 Windows 套件",
+  "settings.plugins.subtitle": "安裝更多輸入法和碼表，外掛套件均經過簽章驗證",
   "settings.plugins.repository.loading": "官方倉庫 · 正在讀取",
   "settings.plugins.repository.ready": "官方倉庫 · 簽章目錄可用",
   "settings.plugins.repository.unavailable": "官方倉庫 · 無法使用{detail}",
@@ -366,4 +366,7 @@
   ,"settings.plugins.installed": "已安裝"
   ,"settings.plugins.available": "可安裝"
   ,"settings.plugins.repair_hint": "檢查已安裝的外掛並恢復損壞的檔案"
+  ,"settings.fcitx.group.input_methods": "輸入法"
+  ,"settings.fcitx.group.modules": "功能擴充"
+  ,"settings.fcitx.group.system": "系統"
 }
