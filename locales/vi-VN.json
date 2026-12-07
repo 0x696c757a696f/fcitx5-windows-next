@@ -131,7 +131,7 @@
   "language.option.system": "Mặc định hệ thống",
   "language.option.en-US": "English",
   "language.option.zh-CN": "Tiếng Trung giản thể",
-  "language.restart_required": "Khởi động lại Cài đặt để áp dụng ngôn ngữ đã chọn.",
+  "language.restart_required": "Cài đặt sẽ mở lại bằng ngôn ngữ đã chọn, các trang tùy chọn của bộ gõ cũng đổi theo.",
   "operation.status.idle": "Sẵn sàng",
   "operation.status.running": "Đang xử lý…",
   "operation.status.success": "Hoàn thành",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "Ứng dụng không dùng bộ gõ"
   ,"settings.excluded_apps.hint": "Mỗi dòng một tên chương trình, ví dụ game.exe. Phím trong các ứng dụng này gõ chữ thường, phù hợp với trò chơi xung đột với bộ gõ. Áp dụng cho ứng dụng mở sau đó."
   ,"settings.excluded_apps.save_failed": "Không thể lưu danh sách ứng dụng: {error}"
+  ,"language.relaunch_failed": "Đã lưu ngôn ngữ. Mở lại Cài đặt để xem."
 }

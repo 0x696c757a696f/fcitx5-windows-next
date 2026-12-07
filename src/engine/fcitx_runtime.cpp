@@ -26,6 +26,7 @@
 #include <ShlObj.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -60,6 +61,8 @@ struct EngineConfig {
     bool vertical{true};
     std::optional<int> candidatePageSize;
     bool scrollMode{};
+    // Settings' display language: a tag such as "zh-CN", or "system".
+    std::string uiLanguage;
 };
 
 template <typename Function>
@@ -171,6 +174,7 @@ EngineConfig readEngineConfig() {
             config.vertical = copyConfigUtf8(view.candidateOrientation) != "horizontal";
             config.candidatePageSize = static_cast<int>(view.candidatePageSize);
             config.scrollMode = view.candidateScrollMode != 0;
+            config.uiLanguage = copyConfigUtf8(view.uiLanguage);
         }
     }
     // An unavailable ABI/path still fails soft to the same conservative
@@ -344,6 +348,88 @@ std::set<std::string> packageAddonNames() {
         }
     }
     return addons;
+}
+
+// Gettext locale names for Fcitx's own texts (option descriptions, addon
+// and input method names), most preferred first: Settings' language, or the
+// Windows display language when Settings follows the system.
+std::vector<std::string> messageLocales(std::string tag) {
+    if (tag.empty() || tag == "system") {
+        tag.clear();
+        wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
+        const LCID lcid = MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT);
+        if (const int length = LCIDToLocaleName(lcid, name, LOCALE_NAME_MAX_LENGTH, 0);
+            length > 1) {
+            for (int index = 0; index + 1 < length; ++index) {
+                if (name[index] > 0x7F)
+                    return {};
+                tag.push_back(static_cast<char>(name[index]));
+            }
+        }
+    }
+    // "zh-Hant-TW" -> language "zh", region "TW"; scripts are dropped.
+    std::vector<std::string> parts;
+    for (std::size_t start = 0; start <= tag.size();) {
+        const auto end = tag.find_first_of("-_", start);
+        parts.push_back(tag.substr(start, end == std::string::npos ? end : end - start));
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    if (parts.empty() || parts.front().size() < 2 || parts.front().size() > 3)
+        return {};
+    std::string language = parts.front();
+    std::transform(language.begin(), language.end(), language.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::string region;
+    bool traditional = false;
+    for (std::size_t index = 1; index < parts.size(); ++index) {
+        if (parts[index].size() == 2) {
+            region = parts[index];
+            std::transform(region.begin(), region.end(), region.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        } else if (parts[index] == "Hant") {
+            traditional = true;
+        }
+    }
+    std::vector<std::string> locales;
+    if (language == "zh") {
+        // Fcitx ships zh_CN and zh_TW only.
+        if (region.empty())
+            region = traditional ? "TW" : "CN";
+        locales.push_back("zh_" + region);
+        const bool hant = traditional || region == "TW" || region == "HK" || region == "MO";
+        if (const std::string fallback = hant ? "zh_TW" : "zh_CN"; fallback != locales.front())
+            locales.push_back(fallback);
+        return locales;
+    }
+    if (!region.empty())
+        locales.push_back(language + "_" + region);
+    locales.push_back(language);
+    return locales;
+}
+
+// Fcitx on Windows reads the language of its texts from these variables
+// only: gettext from LANGUAGE/LC_MESSAGES, Fcitx's own .conf translations
+// (Name[zh_CN]=...) from FCITX_LOCALE. A variable the user set wins.
+void applyMessageLocale(const std::string& uiLanguage) {
+    const auto locales = messageLocales(uiLanguage);
+    if (locales.empty())
+        return;
+    std::string list;
+    for (const auto& locale : locales) {
+        if (!list.empty())
+            list.push_back(':');
+        list += locale;
+    }
+    if (!getEnvironment("LANGUAGE"))
+        setEnvironment("LANGUAGE", list.c_str());
+    // Gettext ignores LANGUAGE while the locale is "C", which is what it
+    // reads on Windows when none of these is set.
+    if (!getEnvironment("LC_ALL") && !getEnvironment("LC_MESSAGES") && !getEnvironment("LANG"))
+        setEnvironment("LC_MESSAGES", locales.front().c_str());
+    if (!getEnvironment("FCITX_LOCALE"))
+        setEnvironment("FCITX_LOCALE", locales.front().c_str());
 }
 
 bool setupEnvironment() {
@@ -1070,6 +1156,7 @@ bool FcitxRuntime::initialize(bool safeMode) {
         if (!setupEnvironment())
             return false;
         impl_->config = readEngineConfig();
+        applyMessageLocale(impl_->config.uiLanguage);
         std::string enabledAddons;
         std::vector<std::string> arguments;
         if (safeMode) {

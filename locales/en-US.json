@@ -136,7 +136,7 @@
   ,"language.option.system": "System default"
   ,"language.option.en-US": "English"
   ,"language.option.zh-CN": "Simplified Chinese"
-  ,"language.restart_required": "Restart Settings to apply the selected language."
+  ,"language.restart_required": "Settings reopens in the chosen language, and Fcitx's option pages switch with it."
   ,"operation.status.idle": "Ready"
   ,"operation.status.running": "Working…"
   ,"operation.status.success": "Completed"
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "Apps without the input method"
   ,"settings.excluded_apps.hint": "One program name per line, such as game.exe. Keys in these apps type plain letters, which suits games that conflict with input methods. Applies to apps started afterwards."
   ,"settings.excluded_apps.save_failed": "Could not save the app list: {error}"
+  ,"language.relaunch_failed": "Language saved. Open Settings again to see it."
 }

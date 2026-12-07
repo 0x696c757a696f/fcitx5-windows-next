@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <istream>
 #include <iterator>
 #include <ostream>
@@ -35,6 +36,12 @@ constexpr std::string_view kInputMethodPrefix = "fcitx://config/inputmethod/";
 // keeps its user data.
 constexpr std::string_view kCustomPhraseUri = "fcitx://config/addon/pinyin/customphrase";
 constexpr std::string_view kCustomPhraseFile = "pinyin/customphrase";
+// Where Rime keeps its data, for Settings' scheme manager:
+// {"user_dir": "...", "shared_dir": "..."}.
+constexpr std::string_view kRimePathsUri = "fcitx://config/windows/rime";
+// Redeploys Rime after Settings changed its files. Rime deploys changed files
+// itself when it starts, so this succeeds when Rime is not running.
+constexpr std::string_view kRimeDeployUri = "fcitx://config/windows/rime/deploy";
 // Leaves room in one engine frame for the rest of the reply.
 constexpr std::size_t kCustomPhraseLimit = 128 * 1024;
 
@@ -263,11 +270,31 @@ bool writeCustomPhrase(Instance& instance, const RawConfig& raw) {
     return true;
 }
 
+std::string pathUtf8(const std::filesystem::path& path) {
+    const auto value = path.u8string();
+    return {reinterpret_cast<const char*>(value.data()), value.size()};
+}
+
+std::string rimePathsJson() {
+    const auto& paths = StandardPaths::global();
+    const auto user = paths.userDirectory(StandardPathsType::PkgData) / "rime";
+    const auto defaultYaml = paths.locate(StandardPathsType::Data, "rime-data/default.yaml");
+    std::string out = "{\"user_dir\":";
+    appendJsonString(out, pathUtf8(user.lexically_normal()));
+    out += ",\"shared_dir\":";
+    appendJsonString(out,
+                     defaultYaml.empty() ? std::string{} : pathUtf8(defaultYaml.parent_path()));
+    out.push_back('}');
+    return out;
+}
+
 } // namespace
 
 std::optional<std::string> fcitxConfigGet(Instance& instance, std::string_view uri) {
     if (uri == kCustomPhraseUri)
         return readCustomPhrase();
+    if (uri == kRimePathsUri)
+        return rimePathsJson();
     if (uri == kGlobalUri)
         return configurationJson(instance.globalConfig().config());
     if (uri == kAddonsUri)
@@ -306,6 +333,11 @@ bool fcitxConfigSet(Instance& instance, std::string_view uri, std::string_view v
         return false;
     if (uri == kCustomPhraseUri)
         return writeCustomPhrase(instance, *config);
+    if (uri == kRimeDeployUri) {
+        if (auto* rime = instance.addonManager().lookupAddon("rime"))
+            rime->setSubConfig("deploy", RawConfig{});
+        return true;
+    }
     if (uri == kGlobalUri) {
         auto& global = instance.globalConfig();
         RawConfig previous;

@@ -136,7 +136,7 @@
   "language.option.system": "시스템 기본값",
   "language.option.en-US": "English",
   "language.option.zh-CN": "중국어 간체",
-  "language.restart_required": "선택한 언어를 적용하려면 설정을 다시 시작하세요.",
+  "language.restart_required": "전환하면 설정이 선택한 언어로 다시 열리고 입력기 옵션 설명도 함께 바뀝니다.",
   "operation.status.idle": "준비됨",
   "operation.status.running": "작업 중…",
   "operation.status.success": "완료됨",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "입력기를 사용하지 않는 앱"
   ,"settings.excluded_apps.hint": "한 줄에 프로그램 이름 하나(예: game.exe). 이 앱에서는 키가 그대로 영문으로 입력되어 입력기와 충돌하는 게임에 적합합니다. 이후에 시작한 앱부터 적용됩니다."
   ,"settings.excluded_apps.save_failed": "앱 목록을 저장할 수 없습니다: {error}"
+  ,"language.relaunch_failed": "언어를 저장했습니다. 설정을 다시 열면 적용됩니다."
 }

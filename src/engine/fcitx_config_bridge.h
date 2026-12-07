@@ -16,6 +16,7 @@ namespace fcitx::windows::engine {
 //   fcitx://config/inputmethod/<input method>
 //   fcitx://config/addons        (every addon and whether it is configurable)
 //   fcitx://config/inputmethods  (every input method and whether it is configurable)
+//   fcitx://config/windows/rime  (Rime's user and shared data directories)
 // and the result is JSON. A configuration is
 //   {"description": <tree>, "value": <tree>}
 // where a tree is {"v": "<value>", "c": [["<name>", <tree>], ...]}, the
@@ -25,7 +26,8 @@ std::optional<std::string> fcitxConfigGet(Instance& instance, std::string_view u
 
 // Applies `value` to `uri` and saves it. `value` holds one option per line as
 // "<path>\t<value>", where the path is '/'-separated and the value escapes
-// '\\', '\t' and '\n' with a backslash.
+// '\\', '\t' and '\n' with a backslash. fcitx://config/windows/rime/deploy
+// redeploys Rime.
 bool fcitxConfigSet(Instance& instance, std::string_view uri, std::string_view value);
 
 } // namespace fcitx::windows::engine

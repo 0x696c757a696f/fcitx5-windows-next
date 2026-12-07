@@ -136,7 +136,7 @@
   "language.option.system": "システムに従う",
   "language.option.en-US": "English",
   "language.option.zh-CN": "簡体字中国語",
-  "language.restart_required": "選択した言語を適用するには設定を再起動してください。",
+  "language.restart_required": "切り替えると設定が選んだ言語で開き直し、入力メソッドのオプション表示も切り替わります。",
   "operation.status.idle": "準備完了",
   "operation.status.running": "処理中…",
   "operation.status.success": "完了",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "入力方式を使わないアプリ"
   ,"settings.excluded_apps.hint": "1 行に 1 つのプログラム名（例: game.exe）。これらのアプリではキーがそのまま英字を入力します。入力方式と相性の悪いゲーム向けです。この後に起動したアプリから有効です。"
   ,"settings.excluded_apps.save_failed": "アプリの一覧を保存できません: {error}"
+  ,"language.relaunch_failed": "言語を保存しました。設定を開き直すと反映されます。"
 }

@@ -131,7 +131,7 @@
   "language.option.system": "ค่าเริ่มต้นระบบ",
   "language.option.en-US": "English",
   "language.option.zh-CN": "จีนตัวย่อ",
-  "language.restart_required": "เริ่มการตั้งค่าใหม่เพื่อใช้ภาษาที่เลือก",
+  "language.restart_required": "การตั้งค่าจะเปิดใหม่ในภาษาที่เลือก และหน้าตัวเลือกของวิธีป้อนข้อมูลจะเปลี่ยนตาม",
   "operation.status.idle": "พร้อม",
   "operation.status.running": "กำลังทำงาน…",
   "operation.status.success": "เสร็จสมบูรณ์",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "แอปที่ไม่ใช้วิธีป้อนข้อมูล"
   ,"settings.excluded_apps.hint": "ใส่ชื่อโปรแกรมบรรทัดละหนึ่งชื่อ เช่น game.exe ปุ่มในแอปเหล่านี้จะพิมพ์ตัวอักษรตามปกติ เหมาะกับเกมที่ขัดกับวิธีป้อนข้อมูล มีผลกับแอปที่เปิดหลังจากนี้"
   ,"settings.excluded_apps.save_failed": "บันทึกรายการแอปไม่ได้: {error}"
+  ,"language.relaunch_failed": "บันทึกภาษาแล้ว เปิดการตั้งค่าอีกครั้งเพื่อดูผล"
 }

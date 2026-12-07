@@ -131,7 +131,7 @@
   "language.option.system": "පද්ධති පෙරනිමිය",
   "language.option.en-US": "English",
   "language.option.zh-CN": "සරල චීන",
-  "language.restart_required": "තෝරාගත් භාෂාව යෙදීමට සැකසුම් නැවත අරඹන්න.",
+  "language.restart_required": "සැකසුම් තෝරාගත් භාෂාවෙන් නැවත විවෘත වන අතර ආදාන ක්‍රම විකල්ප පිටු ද ඒ අනුව වෙනස් වේ.",
   "operation.status.idle": "සූදානම්",
   "operation.status.running": "වැඩ කරමින්…",
   "operation.status.success": "සම්පූර්ණයි",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "ආදාන ක්‍රමය භාවිත නොකරන යෙදුම්"
   ,"settings.excluded_apps.hint": "පේළියකට එක් වැඩසටහන් නමක්, උදා. game.exe. මෙම යෙදුම්වල යතුරු සාමාන්‍ය අකුරු ටයිප් කරයි; ආදාන ක්‍රම සමඟ ගැටෙන ක්‍රීඩා සඳහා සුදුසුයි. පසුව ආරම්භ කරන යෙදුම්වලට අදාළ වේ."
   ,"settings.excluded_apps.save_failed": "යෙදුම් ලැයිස්තුව සුරැකිය නොහැක: {error}"
+  ,"language.relaunch_failed": "භාෂාව සුරැකිණි. බැලීමට සැකසුම් නැවත විවෘත කරන්න."
 }

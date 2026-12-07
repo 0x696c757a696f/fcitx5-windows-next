@@ -200,6 +200,32 @@ try {
       throw "fcitx5-lua did not execute the isolated functional extension for $architecture."
     }
   }
+  # Settings set to Simplified Chinese: Fcitx's option pages and addon names
+  # must follow it, whatever the language of the test machine.
+  $i18nTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))
+  $testRoots += $i18nTestDataRoot
+  New-Item -ItemType Directory -Force -Path (Join-Path $i18nTestDataRoot 'Fcitx5') | Out-Null
+  [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $i18nTestDataRoot, 'Process')
+  Set-Content -LiteralPath (Join-Path $i18nTestDataRoot 'Fcitx5/config.toml') -Encoding utf8NoBOM `
+    -Value @'
+format_version = 1
+
+[ui]
+language = "zh-CN"
+'@
+  $savedLanguageVariables = @{}
+  foreach ($name in @('LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG', 'FCITX_LOCALE')) {
+    $savedLanguageVariables[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+    [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+  }
+  try {
+    Write-Host 'Running real Fcitx acceptance: x64 i18n'
+    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--i18n')
+  } finally {
+    foreach ($name in $savedLanguageVariables.Keys) {
+      [Environment]::SetEnvironmentVariable($name, $savedLanguageVariables[$name], 'Process')
+    }
+  }
   $rimeTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))
   $testRoots += $rimeTestDataRoot
   New-Item -ItemType Directory -Path $rimeTestDataRoot | Out-Null
@@ -224,10 +250,31 @@ default = "rime"
     Copy-Item -Destination $rimeUserDirectory -Force
   & $engine --set-input-method rime
   if ($LASTEXITCODE -ne 0) { throw 'Could not select Rime in the isolated profile.' }
-  foreach ($architecture in @('x64', 'x86')) {
-    $build = Join-Path $repoRoot "out/build/windows-$architecture-dev"
-    Write-Host "Running real Fcitx acceptance: $architecture rime-lua"
-    Invoke-EngineE2e $build $engine @('--rime-lua')
+  # Rime was built with the build machine's rime-data directory compiled in.
+  # Hide it while Rime runs, so the test fails if the engine still reads it
+  # instead of the rime-data next to the installed runtime, as on a user's
+  # machine.
+  $buildRimeData = Join-Path $stage 'share/rime-data'
+  $hiddenRimeData = "$buildRimeData.hidden-for-relocation-test"
+  $hideBuildRimeData = (Test-Path -LiteralPath $buildRimeData -PathType Container) -and
+    -not [IO.Path]::GetFullPath($runtimeRoot).StartsWith(
+      [IO.Path]::GetFullPath($buildRimeData), [StringComparison]::OrdinalIgnoreCase)
+  if ($hideBuildRimeData) {
+    if (-not (Test-Path -LiteralPath (Join-Path $runtimeRoot 'share/rime-data/default.yaml'))) {
+      throw 'The runtime under test has no share/rime-data/default.yaml.'
+    }
+    Rename-Item -LiteralPath $buildRimeData -NewName (Split-Path -Leaf $hiddenRimeData)
+  }
+  try {
+    foreach ($architecture in @('x64', 'x86')) {
+      $build = Join-Path $repoRoot "out/build/windows-$architecture-dev"
+      Write-Host "Running real Fcitx acceptance: $architecture rime-lua"
+      Invoke-EngineE2e $build $engine @('--rime-lua')
+    }
+  } finally {
+    if ($hideBuildRimeData) {
+      Rename-Item -LiteralPath $hiddenRimeData -NewName 'rime-data'
+    }
   }
   foreach ($required in @('build/luna_pinyin.schema.yaml', 'build/luna_pinyin.prism.bin')) {
     if (-not (Test-Path -LiteralPath (Join-Path $rimeUserDirectory $required) -PathType Leaf)) {

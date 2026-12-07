@@ -1,0 +1,78 @@
+diff --git a/src/lib/fcitx-utils/i18n.cpp b/src/lib/fcitx-utils/i18n.cpp
+index c624820..42f2823 100644
+--- a/src/lib/fcitx-utils/i18n.cpp
++++ b/src/lib/fcitx-utils/i18n.cpp
+@@ -12,6 +12,7 @@
+ #include <optional>
+ #include <string>
+ #include <string_view>
++#include <system_error>
+ #include <unordered_set>
+ #include <utility>
+ #include <libintl.h>
+@@ -35,6 +36,50 @@ struct string_hash {
+     }
+ };
+ 
++#ifdef _WIN32
++namespace {
++
++// Whether `dir` holds a catalog of `domain` for any language.
++bool hasCatalog(const std::filesystem::path &dir, const char *domain) {
++    std::error_code error;
++    if (dir.empty() || !std::filesystem::is_directory(dir, error)) {
++        return false;
++    }
++    const auto file = std::filesystem::path(domain).concat(".mo");
++    for (std::filesystem::directory_iterator it(dir, error), end;
++         !error && it != end; it.increment(error)) {
++        if (std::filesystem::is_regular_file(
++                it->path() / "LC_MESSAGES" / file, error)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++// Addons name the locale directory of the machine they were built on. A
++// Windows install can live anywhere, and each plugin package has its own
++// prefix, so look for the catalog where this install keeps its data.
++std::filesystem::path catalogDirectory(const char *domain,
++                                       const std::filesystem::path &preferred) {
++    if (hasCatalog(preferred, domain)) {
++        return preferred;
++    }
++    if (auto dir = StandardPaths::fcitxPath("localedir");
++        hasCatalog(dir, domain)) {
++        return dir;
++    }
++    for (const auto &dir :
++         StandardPaths::global().directories(StandardPathsType::Data)) {
++        if (auto locale = dir / "locale"; hasCatalog(locale, domain)) {
++            return locale;
++        }
++    }
++    return preferred;
++}
++
++} // namespace
++#endif
++
+ class GettextManager {
+ public:
+     void addDomain(const char *domain,
+@@ -49,7 +94,14 @@ public:
+         } else {
+             path = StandardPaths::fcitxPath("localedir");
+         }
++#ifdef _WIN32
++        path = catalogDirectory(domain, path);
++        // The narrow form goes through the ANSI code page and cannot name a
++        // directory under a non-ASCII user profile.
++        wbindtextdomain(domain, path.c_str());
++#else
+         bindtextdomain(domain, path.string().c_str());
++#endif
+         bind_textdomain_codeset(domain, "UTF-8");
+         domains_.insert(domain);
+         FCITX_DEBUG() << "Add gettext domain " << domain << " at " << dir;

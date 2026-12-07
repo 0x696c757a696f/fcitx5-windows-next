@@ -2280,7 +2280,7 @@ fn windui_settings_language_controls(
         adapter,
         status,
         (ids, labels, selection),
-        restart_message.clone(),
+        locale.text("language.relaunch_failed"),
     );
     WindUiElement::col()
         .width_match()
@@ -2292,15 +2292,44 @@ fn windui_settings_language_controls(
         ))
 }
 
-/// The language dropdown; a choice is saved at once and shows after Settings
-/// restarts.
+/// Opens a new Settings window, which reads the saved language.
+fn relaunch_settings() -> bool {
+    env::current_exe()
+        .and_then(|exe| std::process::Command::new(exe).spawn())
+        .is_ok()
+}
+
+/// The language dropdown. A choice is saved at once; Settings reopens in it,
+/// and the engine restarts so Fcitx's own texts (option pages, addon names)
+/// follow too.
 fn windui_settings_language_control<const N: usize>(
     adapter: WindUiSignal<WindUiConfigAdapter>,
     status: WindUiSignal<String>,
     (ids, labels, selection): ([&'static str; N], Vec<String>, WindUiSignal<usize>),
-    restart_message: String,
+    relaunch_failed: String,
 ) -> WindUiElement {
     let mut applied = selection.get();
+    // Set while the engine restarts for a new language; Settings reopens
+    // once it is done, because closing earlier would end the restart with it.
+    let restarting: std::rc::Rc<std::cell::RefCell<Option<std::sync::mpsc::Receiver<()>>>> =
+        Default::default();
+    let pending = restarting.clone();
+    on_settings_tick(move |ctx| {
+        let done = pending
+            .borrow()
+            .as_ref()
+            .is_some_and(|receiver| receiver.try_recv().is_ok());
+        if !done {
+            return;
+        }
+        pending.borrow_mut().take();
+        if relaunch_settings() {
+            ctx.request_close();
+        } else {
+            status.set(relaunch_failed.clone());
+            ctx.toast_ok(relaunch_failed.clone());
+        }
+    });
     save_on_change(
         move || selection.version(),
         Duration::ZERO,
@@ -2315,8 +2344,12 @@ fn windui_settings_language_control<const N: usize>(
             }) {
                 Ok(()) => {
                     applied = index;
-                    status.set(restart_message.clone());
-                    ctx.toast_ok(restart_message.clone());
+                    let (done, receiver) = std::sync::mpsc::channel();
+                    *restarting.borrow_mut() = Some(receiver);
+                    thread::spawn(move || {
+                        let _ = run_control(&[OsString::from("--restart-engine")]);
+                        let _ = done.send(());
+                    });
                 }
                 Err(error) => {
                     selection.set(applied);

@@ -18,6 +18,8 @@
 //! * `--rime-lua`             — Rime Lua translator probe candidate (implies rime)
 //! * `--typing-fuzz`          — reconnect + 4000-iteration stateful typing fuzz
 //! * `--chttrans`             — Ctrl+Shift+F toggle, pinyin "shu", 書 commit
+//! * `--i18n`                 — Settings language zh-CN: option pages and addon
+//!   names come back in Chinese, and Rime's data directories resolve
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
 #![warn(clippy::undocumented_unsafe_blocks)]
 
@@ -65,6 +67,7 @@ struct Flags {
     rime_lua: bool,
     typing_fuzz: bool,
     chttrans: bool,
+    i18n: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -79,10 +82,13 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             }
             "--typing-fuzz" => flags.typing_fuzz = true,
             "--chttrans" => flags.chttrans = true,
+            "--i18n" => flags.i18n = true,
             _ => return None,
         }
     }
-    if flags.safe_mode && flags.first_run_rime {
+    if flags.safe_mode && flags.first_run_rime
+        || flags.i18n && (flags.safe_mode || flags.first_run_rime)
+    {
         return None;
     }
     Some(flags)
@@ -1081,7 +1087,84 @@ fn run_key_repeat(client: &mut EngineClient) -> Result<u64, String> {
     Ok(last_epoch)
 }
 
+fn config_text(client: &mut EngineClient, uri: &str) -> Result<String, String> {
+    let payload = client
+        .config(fcitx5_protocol_core::ConfigOperation::Get, uri, "")
+        .ok_or_else(|| format!("{uri} did not answer"))?;
+    String::from_utf8(payload).map_err(|_| format!("{uri} answered with invalid UTF-8"))
+}
+
+/// The profile's config.toml selects zh-CN for Settings: the engine must
+/// show Fcitx's own texts in that language, including those of addons whose
+/// catalogs the build placed in a build-machine directory.
+fn run_i18n(client: &mut EngineClient) -> Result<(), String> {
+    for (uri, expected) in [
+        // fcitx5 core catalog.
+        ("fcitx://config/global", "共享输入状态"),
+        // fcitx5-chinese-addons catalog, registered with its build directory.
+        ("fcitx://config/inputmethod/shuangpin", "双拼方案"),
+        // Translated .conf names, chosen by FCITX_LOCALE.
+        ("fcitx://config/addons", "\"拼音\""),
+    ] {
+        let text = config_text(client, uri)?;
+        if !text.contains(expected) {
+            let preview: String = text.chars().take(400).collect();
+            return Err(format!(
+                "{uri} is not in Chinese (no {expected}): {preview}"
+            ));
+        }
+    }
+    let paths = config_text(client, "fcitx://config/windows/rime")?;
+    let shared = json_string_field(&paths, "shared_dir").unwrap_or_default();
+    if shared.is_empty() || !Path::new(&shared).join("default.yaml").is_file() {
+        return Err(format!("Rime shared data directory not found: {paths}"));
+    }
+    if json_string_field(&paths, "user_dir").is_none_or(|dir| dir.is_empty()) {
+        return Err(format!("Rime user directory missing: {paths}"));
+    }
+    Ok(())
+}
+
+/// A top-level string field of a flat JSON object, unescaped.
+fn json_string_field(json: &str, name: &str) -> Option<String> {
+    let start = json.find(&format!("\"{name}\":\""))? + name.len() + 4;
+    let mut value = String::new();
+    let mut characters = json[start..].chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '"' => return Some(value),
+            '\\' => match characters.next()? {
+                'n' => value.push('\n'),
+                't' => value.push('\t'),
+                'u' => {
+                    let code: String = characters.by_ref().take(4).collect();
+                    value.push(char::from_u32(u32::from_str_radix(&code, 16).ok()?)?);
+                }
+                other => value.push(other),
+            },
+            other => value.push(other),
+        }
+    }
+    None
+}
+
+fn run_i18n_main(engine_path: &Path) -> Result<(), String> {
+    let mut process = start_and_settle(engine_path, 1, false, 0, None, false)?;
+    let identity = identity_security()?;
+    let mut client = connect_engine(&identity, engine_path)?;
+    let result = run_i18n(&mut client);
+    client.close();
+    process.request_stop();
+    if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+        return Err("real engine did not stop after the i18n check".to_owned());
+    }
+    result
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
+    if flags.i18n {
+        return run_i18n_main(engine_path);
+    }
     let engine_stderr = std::env::temp_dir().join(format!(
         "fcitx5-real-engine-{}.stderr.log",
         std::process::id()
@@ -1341,7 +1424,18 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::stage_generation_from_engine_path;
+    use super::{json_string_field, stage_generation_from_engine_path};
+
+    #[test]
+    fn json_string_field_unescapes_windows_paths() {
+        let json = r#"{"user_dir":"C:\\Users\\a\u00e9\\fcitx5\\rime","shared_dir":""}"#;
+        assert_eq!(
+            json_string_field(json, "user_dir").as_deref(),
+            Some(r"C:\Users\aé\fcitx5\rime")
+        );
+        assert_eq!(json_string_field(json, "shared_dir").as_deref(), Some(""));
+        assert_eq!(json_string_field(json, "missing"), None);
+    }
     use std::path::{Path, PathBuf};
 
     #[test]

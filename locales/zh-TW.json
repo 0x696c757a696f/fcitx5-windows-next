@@ -136,7 +136,7 @@
   "language.option.system": "跟隨系統",
   "language.option.en-US": "English",
   "language.option.zh-CN": "簡體中文",
-  "language.restart_required": "請重新啟動設定以套用所選語言。",
+  "language.restart_required": "切換後設定視窗會以新語言重新開啟，輸入法的選項說明也隨之切換。",
   "operation.status.idle": "就緒",
   "operation.status.running": "處理中…",
   "operation.status.success": "已完成",
@@ -301,4 +301,5 @@
   ,"settings.excluded_apps.section": "不使用輸入法的程式"
   ,"settings.excluded_apps.hint": "每行一個程式名稱，例如 game.exe。這些程式裡按鍵直接輸入英文，適合與輸入法衝突的遊戲。變更對之後啟動的程式生效。"
   ,"settings.excluded_apps.save_failed": "無法儲存程式清單：{error}"
+  ,"language.relaunch_failed": "語言已儲存，請重新開啟設定視窗查看。"
 }
