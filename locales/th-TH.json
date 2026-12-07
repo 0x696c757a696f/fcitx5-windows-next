@@ -334,8 +334,6 @@
   ,"rime.plum.custom_hint": "ที่เก็บอื่น เช่น owner/rime-xxx"
   ,"rime.recipe.ice": "Rime Ice (雾凇拼音)"
   ,"rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included"
-  ,"rime.recipe.frost": "Rime Frost (白霜拼音)"
-  ,"rime.recipe.frost_hint": "Pinyin tuned with word frequencies from a large corpus"
   ,"rime.import.section": "นำเข้าจากเครื่องนี้"
   ,"rime.import.hint": "เลือกไฟล์ .schema.yaml / .dict.yaml ไฟล์ ZIP ของสคีมา หรือโฟลเดอร์ ระบบจะคัดลอกไปยังโฟลเดอร์ Rime"
   ,"rime.import.files": "นำเข้าไฟล์…"

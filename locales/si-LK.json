@@ -334,8 +334,6 @@
   ,"rime.plum.custom_hint": "වෙනත් ගබඩාවක්, උදා. owner/rime-xxx"
   ,"rime.recipe.ice": "Rime Ice (雾凇拼音)"
   ,"rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included"
-  ,"rime.recipe.frost": "Rime Frost (白霜拼音)"
-  ,"rime.recipe.frost_hint": "Pinyin tuned with word frequencies from a large corpus"
   ,"rime.import.section": "මෙම පරිගණකයෙන් ආයාත කරන්න"
   ,"rime.import.hint": ".schema.yaml / .dict.yaml ගොනු, ZIP එකක් හෝ ෆෝල්ඩරයක් තෝරන්න; ඒවා Rime ෆෝල්ඩරයට පිටපත් වේ."
   ,"rime.import.files": "ගොනු ආයාත කරන්න…"

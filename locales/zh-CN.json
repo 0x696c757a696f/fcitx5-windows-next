@@ -334,8 +334,6 @@
   ,"rime.plum.custom_hint": "其他仓库，如 owner/rime-xxx"
   ,"rime.recipe.ice": "雾凇拼音"
   ,"rime.recipe.ice_hint": "词库丰富、持续更新的全拼，含多种双拼"
-  ,"rime.recipe.frost": "白霜拼音"
-  ,"rime.recipe.frost_hint": "基于大规模语料词频调校的拼音"
   ,"rime.import.section": "从本机导入"
   ,"rime.import.hint": "选择 .schema.yaml / .dict.yaml 文件、方案仓库的 ZIP 压缩包或整个文件夹，会复制到你的 Rime 目录。"
   ,"rime.import.files": "导入文件…"

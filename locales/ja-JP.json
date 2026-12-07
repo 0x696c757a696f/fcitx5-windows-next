@@ -334,8 +334,6 @@
   ,"rime.plum.custom_hint": "他のリポジトリ（例：owner/rime-xxx）"
   ,"rime.recipe.ice": "雾凇拼音（Rime Ice）"
   ,"rime.recipe.ice_hint": "語彙が豊富で更新が続くピンイン（双拼も含む）"
-  ,"rime.recipe.frost": "Rime Frost (白霜拼音)"
-  ,"rime.recipe.frost_hint": "Pinyin tuned with word frequencies from a large corpus"
   ,"rime.import.section": "この PC から読み込む"
   ,"rime.import.hint": ".schema.yaml / .dict.yaml ファイル、スキームの ZIP、またはフォルダーを選ぶと Rime フォルダーにコピーします。"
   ,"rime.import.files": "ファイルを取り込む…"

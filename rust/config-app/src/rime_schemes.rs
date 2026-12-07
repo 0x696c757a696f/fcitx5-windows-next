@@ -269,7 +269,9 @@ pub(crate) fn reapply_grammar(user_dir: &Path, shared_dir: &Path) {
 /// Repositories the download list offers: complete community schemes, each
 /// with its own dictionaries. Nothing here ships with the program; a scheme
 /// is downloaded only when the user installs it.
-pub(crate) const RECIPES: [Recipe; 17] = [
+/// 白霜 is not listed: the installer ships it, and app updates bring newer
+/// versions.
+pub(crate) const RECIPES: [Recipe; 16] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
@@ -281,13 +283,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         repository: "amzxyz/rime_wanxiang",
         name_key: "rime.recipe.wanxiang",
         summary_key: "rime.recipe.wanxiang_hint",
-        folder: None,
-        release_asset: None,
-    },
-    Recipe {
-        repository: "gaboolic/rime-frost",
-        name_key: "rime.recipe.frost",
-        summary_key: "rime.recipe.frost_hint",
         folder: None,
         release_asset: None,
     },
