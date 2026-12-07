@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Rime folder"
   ,"rime.folder.open": "Open folder"
   ,"rime.deploy": "Redeploy"
+  ,"settings.plugins.installed": "Installed"
+  ,"settings.plugins.available": "Available to install"
+  ,"settings.plugins.repair_hint": "Checks the installed plugins and restores damaged files"
 }

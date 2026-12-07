@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Rime ෆෝල්ඩරය"
   ,"rime.folder.open": "ෆෝල්ඩරය විවෘත කරන්න"
   ,"rime.deploy": "නැවත යොදන්න"
+  ,"settings.plugins.installed": "ස්ථාපිත"
+  ,"settings.plugins.available": "ස්ථාපනය කළ හැකි"
+  ,"settings.plugins.repair_hint": "ස්ථාපිත ප්ලගින පරීක්ෂා කර හානි වූ ගොනු ප්‍රතිසාධනය කරයි"
 }

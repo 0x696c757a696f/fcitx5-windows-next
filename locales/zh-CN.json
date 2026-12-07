@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Rime 用户目录"
   ,"rime.folder.open": "打开文件夹"
   ,"rime.deploy": "重新部署"
+  ,"settings.plugins.installed": "已安装"
+  ,"settings.plugins.available": "可安装"
+  ,"settings.plugins.repair_hint": "检查已安装的插件并恢复损坏的文件"
 }

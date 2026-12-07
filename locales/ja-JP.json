@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Rime フォルダー"
   ,"rime.folder.open": "フォルダーを開く"
   ,"rime.deploy": "再デプロイ"
+  ,"settings.plugins.installed": "インストール済み"
+  ,"settings.plugins.available": "インストール可能"
+  ,"settings.plugins.repair_hint": "インストール済みプラグインを確認し、壊れたファイルを修復します"
 }

@@ -363,4 +363,7 @@
   ,"rime.folder.section": "โฟลเดอร์ Rime"
   ,"rime.folder.open": "เปิดโฟลเดอร์"
   ,"rime.deploy": "ปรับใช้ใหม่"
+  ,"settings.plugins.installed": "ติดตั้งแล้ว"
+  ,"settings.plugins.available": "ติดตั้งได้"
+  ,"settings.plugins.repair_hint": "ตรวจสอบปลั๊กอินที่ติดตั้งและกู้คืนไฟล์ที่เสียหาย"
 }

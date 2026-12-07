@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Rime 使用者目錄"
   ,"rime.folder.open": "開啟資料夾"
   ,"rime.deploy": "重新部署"
+  ,"settings.plugins.installed": "已安裝"
+  ,"settings.plugins.available": "可安裝"
+  ,"settings.plugins.repair_hint": "檢查已安裝的外掛並恢復損壞的檔案"
 }

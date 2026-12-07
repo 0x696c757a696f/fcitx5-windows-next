@@ -363,4 +363,7 @@
   ,"rime.folder.section": "Thư mục Rime"
   ,"rime.folder.open": "Mở thư mục"
   ,"rime.deploy": "Triển khai lại"
+  ,"settings.plugins.installed": "Đã cài"
+  ,"settings.plugins.available": "Có thể cài"
+  ,"settings.plugins.repair_hint": "Kiểm tra plugin đã cài và khôi phục tệp hỏng"
 }

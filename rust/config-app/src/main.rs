@@ -4,6 +4,7 @@ mod design;
 mod fcitx_config;
 mod fcitx_config_page;
 mod input_methods;
+mod plugin_names;
 mod rime_page;
 mod rime_schemes;
 mod settings_locale;
@@ -364,98 +365,11 @@ fn windui_settings_page_title(title: &str, subtitle: &str) -> WindUiElement {
         )
 }
 
-#[derive(Clone, Copy)]
-struct PluginCatalogEntry {
-    id: &'static str,
-    #[allow(dead_code)]
-    windows_package: bool,
-}
-
-const FCITX5_PLUGINS_REFERENCE_COMMIT: &str = "26a94720f0a01e106046f6a7607215ff96bf2f6f";
 const CONTROL_TIMEOUT_MS: u32 = 120_000;
 /// Install and update download the package first, which can take far longer than a local
 /// operation on a slow connection; stopping them early only leaves work to roll back.
 const CONTROL_TRANSFER_TIMEOUT_MS: u32 = 30 * 60 * 1000;
 const CONTROL_MAX_OUTPUT_BYTES: usize = 2 * 1024 * 1024;
-const FCITX5_PLUGIN_CATALOG: &[PluginCatalogEntry] = &[
-    PluginCatalogEntry {
-        id: "fcitx5-chinese-addons",
-        windows_package: true,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-chewing",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-jyutping",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-zhuyin",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-mozc",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-skk",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-anthy",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-kkc",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-cskk",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-hangul",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-hallelujah",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-sayura",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-thai",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-bamboo",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-unikey",
-        windows_package: true,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-rime",
-        windows_package: true,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-m17n",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-keyman",
-        windows_package: false,
-    },
-    PluginCatalogEntry {
-        id: "fcitx5-lua",
-        windows_package: true,
-    },
-];
-
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ControlPackage {
@@ -493,21 +407,22 @@ impl PluginManagerSnapshot {
     }
 }
 
-/// A row shown by the plugin manager. The reference catalog supplies stable
-/// human-facing grouping, while Control remains authoritative for package
-/// identity, metadata, availability, and lifecycle state.
+/// A row shown by the plugin manager. Control is authoritative for package
+/// identity, availability and lifecycle state; Settings only names it in the
+/// user's language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PluginCatalogRow {
     id: String,
     title: String,
     summary: String,
     category: String,
-    package: Option<ControlPackage>,
-    loaded: bool,
+    package: ControlPackage,
 }
 
-fn is_reference_plugin(id: &str) -> Option<&'static PluginCatalogEntry> {
-    FCITX5_PLUGIN_CATALOG.iter().find(|plugin| plugin.id == id)
+impl PluginCatalogRow {
+    fn installed(&self) -> bool {
+        self.package.installed_version.is_some()
+    }
 }
 
 fn is_plugin_package(package: &ControlPackage) -> bool {
@@ -529,70 +444,44 @@ fn plugin_package_type_label(locale: &LocaleCatalog, package_type: &str) -> Stri
         .unwrap_or_else(|| package_type.to_owned())
 }
 
+/// The plugin packages, installed ones first, then input methods before
+/// table data, each by name.
 fn plugin_catalog_rows(
     snapshot: &PluginManagerSnapshot,
     locale: &LocaleCatalog,
 ) -> Vec<PluginCatalogRow> {
-    let mut rows = Vec::with_capacity(FCITX5_PLUGIN_CATALOG.len() + snapshot.packages.len());
-    for reference in FCITX5_PLUGIN_CATALOG {
-        let package = snapshot
-            .package(reference.id)
-            .filter(|package| is_plugin_package(package))
-            .cloned();
-        let (title, summary, category) = package
-            .as_ref()
-            .map(|package| {
-                (
-                    package.title.clone(),
-                    package.summary.clone(),
-                    plugin_row_category(locale, package),
-                )
-            })
-            .unwrap_or_else(|| {
-                (
-                    reference.id.to_owned(),
-                    locale.text("settings.plugins.fallback_metadata"),
-                    locale.text("settings.plugins.fallback_category"),
-                )
-            });
-        rows.push(PluginCatalogRow {
-            id: reference.id.to_owned(),
-            title,
-            summary,
-            category,
-            package,
-            loaded: snapshot.loaded,
-        });
-    }
-
-    // Addons first, then input method data such as tables, each by id.
-    let mut extra = snapshot
+    let mut rows: Vec<PluginCatalogRow> = snapshot
         .packages
         .iter()
-        .filter(|package| is_plugin_package(package) && is_reference_plugin(&package.id).is_none())
-        .cloned()
-        .collect::<Vec<_>>();
-    extra.sort_by(|left, right| {
-        (left.package_type == "inputmethod-data", &left.id)
-            .cmp(&(right.package_type == "inputmethod-data", &right.id))
+        .filter(|package| is_plugin_package(package))
+        .map(|package| PluginCatalogRow {
+            id: package.id.clone(),
+            title: plugin_names::plugin_title(locale.tag(), &package.id, &package.title),
+            summary: plugin_names::plugin_summary(locale.tag(), &package.id, &package.summary),
+            category: plugin_package_type_label(
+                locale,
+                if package.package_type == "unknown" {
+                    "addon"
+                } else {
+                    &package.package_type
+                },
+            ),
+            package: package.clone(),
+        })
+        .collect();
+    rows.sort_by(|left, right| {
+        (
+            !left.installed(),
+            left.package.package_type == "inputmethod-data",
+            &left.title,
+        )
+            .cmp(&(
+                !right.installed(),
+                right.package.package_type == "inputmethod-data",
+                &right.title,
+            ))
     });
-    rows.extend(extra.into_iter().map(|package| PluginCatalogRow {
-        id: package.id.clone(),
-        title: package.title.clone(),
-        summary: package.summary.clone(),
-        category: plugin_row_category(locale, &package),
-        package: Some(package),
-        loaded: snapshot.loaded,
-    }));
     rows
-}
-
-fn plugin_row_category(locale: &LocaleCatalog, package: &ControlPackage) -> String {
-    if package.package_type == "inputmethod-data" {
-        plugin_package_type_label(locale, &package.package_type)
-    } else {
-        locale.text("settings.plugins.fallback_category")
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1059,27 +948,31 @@ fn spawn_plugin_operation(sender: WindUiSender<PluginResponse>, operation: Plugi
     });
 }
 
-fn plugin_status(row: &PluginCatalogRow, locale: &LocaleCatalog) -> String {
-    if !row.loaded {
-        return locale.text("operation.status.running");
-    }
-    let Some(package) = row.package.as_ref() else {
-        return locale.text("packages.state.unavailable");
-    };
+/// The package state worth a badge; `None` for a plain enabled or
+/// installable package, which the row's buttons already tell.
+fn plugin_status(
+    package: &ControlPackage,
+    locale: &LocaleCatalog,
+) -> Option<(String, WindUiIntent)> {
     if package.update_available {
-        return locale.text("packages.state.update_available");
+        return Some((
+            locale.text("packages.state.update_available"),
+            WindUiIntent::Primary,
+        ));
     }
-    let key = match package.state.as_deref() {
-        Some("bundled") => "packages.state.bundled",
-        Some("disabled") => "packages.state.disabled",
-        Some("trust-failed") => "packages.state.trust_failed",
-        Some("incompatible") => "packages.state.incompatible",
-        Some("pending-restart") => "packages.state.pending_restart",
-        _ if package.installed_version.is_some() => "packages.state.enabled",
-        _ if package.available_version.is_some() => "packages.state.available_online",
-        _ => "packages.state.unavailable",
+    let (key, intent) = match package.state.as_deref() {
+        Some("bundled") => ("packages.state.bundled", WindUiIntent::Neutral),
+        Some("disabled") => ("packages.state.disabled", WindUiIntent::Neutral),
+        Some("trust-failed") => ("packages.state.trust_failed", WindUiIntent::Danger),
+        Some("incompatible") => ("packages.state.incompatible", WindUiIntent::Warning),
+        Some("pending-restart") => ("packages.state.pending_restart", WindUiIntent::Warning),
+        _ if package.installed_version.is_some() => {
+            ("packages.state.enabled", WindUiIntent::Success)
+        }
+        _ if package.available_version.is_some() => return None,
+        _ => ("packages.state.unavailable", WindUiIntent::Neutral),
     };
-    locale.text(key)
+    Some((locale.text(key), intent))
 }
 
 fn package_allows_installed_action(package: &ControlPackage) -> bool {
@@ -1090,102 +983,158 @@ fn package_allows_installed_action(package: &ControlPackage) -> bool {
         )
 }
 
+/// Everything a row action needs.
+#[derive(Clone)]
+struct PluginActions {
+    snapshot: WindUiSignal<PluginManagerSnapshot>,
+    busy: WindUiSignal<bool>,
+    status: WindUiSignal<String>,
+    sender: WindUiSender<PluginResponse>,
+    locale: LocaleCatalog,
+}
+
+impl PluginActions {
+    fn start(&self, operation: PluginOperation, title: &str) {
+        self.busy.set(true);
+        let operation_label = operation.label(&self.locale);
+        self.status.set(self.locale.format(
+            "settings.plugins.operation.running",
+            &[("operation", &operation_label), ("id", title)],
+        ));
+        spawn_plugin_operation(self.sender.clone(), operation);
+    }
+
+    /// A button for `action` on package `id`, shown only when Control allows it.
+    fn button(
+        &self,
+        id: &str,
+        title: &str,
+        action: PluginAction,
+        primary: bool,
+    ) -> Option<WindUiElement> {
+        let operation = plugin_operation_for(&self.snapshot.get(), id, action)?;
+        let label = operation.label(&self.locale);
+        let actions = self.clone();
+        let title = title.to_owned();
+        let busy = self.busy;
+        let button = WindUiElement::button(label).small();
+        let button = if primary { button } else { button.outline() };
+        Some(
+            button
+                .enabled_when(move || !busy.get())
+                .on_click(move |_| actions.start(operation.clone(), &title)),
+        )
+    }
+}
+
 fn windui_plugin_row(
     row: PluginCatalogRow,
-    selected: WindUiSignal<String>,
-    snapshot: WindUiSignal<PluginManagerSnapshot>,
+    actions: &PluginActions,
     fcitx_pages: FcitxConfigPages,
-    locale: LocaleCatalog,
 ) -> WindUiElement {
-    let status = plugin_status(&row, &locale);
+    let locale = &actions.locale;
     // A plugin package "fcitx5-<addon>" carries the Fcitx addon "<addon>";
     // its options open here once the engine runs it.
     let addon = row.id.strip_prefix("fcitx5-").unwrap_or(&row.id).to_owned();
     let configurable_addon = addon.clone();
     let options_title = row.title.clone();
-    let options = WindUiElement::button(locale.text("settings.fcitx.open"))
-        .small()
-        .outline()
-        .visible_when(move || fcitx_pages.addon_configurable(&configurable_addon))
-        .on_click(move |_| fcitx_pages.open(addon_uri(&addon), options_title.clone()));
-    let row_id = row.id.clone();
-    let title = row.title.clone();
-    let summary = format!("{} · {}", row.id, row.summary);
-    let category = row.category.clone();
-    let select_id = row_id.clone();
-    WindUiElement::row()
-        .clickable()
-        .on_click(move |_| {
-            selected.set(select_id.clone());
-            // Re-evaluate the detail signals immediately while keeping the
-            // selected identity stable across dynamic list refreshes.
-            snapshot.set(snapshot.get());
-        })
-        .width_match()
-        .height(58)
+    let mut buttons = WindUiElement::row()
         .cross(WindUiAlign::Center)
         .spacing(SPACE_SM)
-        .padding_xy(SPACE_MD, SPACE_XS)
-        .bg_role(WindUiRole::SurfaceAlt)
+        .child(
+            WindUiElement::button(locale.text("settings.fcitx.open"))
+                .small()
+                .outline()
+                .neutral()
+                .visible_when(move || fcitx_pages.addon_configurable(&configurable_addon))
+                .on_click(move |_| fcitx_pages.open(addon_uri(&addon), options_title.clone())),
+        );
+    for (action, primary) in [
+        (PluginAction::Install, true),
+        (PluginAction::Update, true),
+        (PluginAction::Toggle, false),
+        (PluginAction::Remove, false),
+    ] {
+        if let Some(button) = actions.button(&row.id, &row.title, action, primary) {
+            buttons = buttons.child(button);
+        }
+    }
+    let mut heading = WindUiElement::row()
+        .cross(WindUiAlign::Center)
+        .spacing(SPACE_SM)
+        .child(
+            WindUiElement::label(row.title.clone())
+                .font_size(TEXT_SM)
+                .font_weight(WEIGHT_SEMIBOLD)
+                .max_lines(1)
+                .truncate(WindUiTruncate::End),
+        )
+        .child(
+            WindUiElement::label(row.category.clone())
+                .font_size(TEXT_XS)
+                .fg_role(WindUiRole::TextMuted),
+        );
+    if let Some((status, intent)) = plugin_status(&row.package, locale) {
+        heading = heading.child(WindUiElement::badge_intent(status, intent));
+    }
+    let version = row
+        .package
+        .installed_version
+        .clone()
+        .or_else(|| row.package.available_version.clone())
+        .map(|version| format!(" · {version}"))
+        .unwrap_or_default();
+    WindUiElement::row()
+        .width_match()
+        .cross(WindUiAlign::Center)
+        .spacing(SPACE_MD)
+        .padding_xy(SPACE_SM, SPACE_SM)
         .child(
             WindUiElement::col()
                 .weight(1.0)
                 .spacing(SPACE_2XS)
+                .child(heading)
                 .child(
-                    WindUiElement::label(title.clone())
-                        .font_size(TEXT_SM)
-                        .font_weight(WEIGHT_SEMIBOLD)
-                        .max_lines(1)
-                        .truncate(WindUiTruncate::End)
-                        .tooltip(title),
-                )
-                .child(
-                    WindUiElement::label(summary)
+                    WindUiElement::label(format!("{}{version}", row.summary))
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted)
                         .max_lines(1)
                         .truncate(WindUiTruncate::End),
                 ),
         )
-        .child(
-            WindUiElement::label(category)
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted)
-                .width(72),
-        )
-        .child(options)
-        .child(WindUiElement::badge_intent(status, WindUiIntent::Neutral))
+        .child(buttons)
 }
 
-fn windui_plugin_action(
-    label: String,
-    operation: impl Fn(&PluginManagerSnapshot, &str) -> Option<PluginOperation> + Copy + 'static,
-    selected: WindUiSignal<String>,
-    snapshot: WindUiSignal<PluginManagerSnapshot>,
-    busy: WindUiSignal<bool>,
-    status: WindUiSignal<String>,
-    sender: WindUiSender<PluginResponse>,
-    locale: LocaleCatalog,
+/// One group of plugin rows in a card, hidden while it is empty.
+fn windui_plugin_section(
+    title: String,
+    rows: WindUiSignal<Vec<PluginCatalogRow>>,
+    actions: PluginActions,
+    fcitx_pages: FcitxConfigPages,
 ) -> WindUiElement {
-    let enabled_operation =
-        move || !busy.get() && operation(&snapshot.get(), &selected.get()).is_some();
-    WindUiElement::button(label)
-        .small()
-        .outline()
-        .enabled_when(enabled_operation)
-        .on_click(move |_| {
-            let selected_id = selected.get();
-            let Some(operation) = operation(&snapshot.get(), &selected_id) else {
-                return;
-            };
-            busy.set(true);
-            let operation_label = operation.label(&locale);
-            status.set(locale.format(
-                "settings.plugins.operation.running",
-                &[("operation", &operation_label), ("id", &selected_id)],
-            ));
-            spawn_plugin_operation(sender.clone(), operation);
-        })
+    let list = WindUiElement::list_signal(
+        rows,
+        // A row is rebuilt when what its buttons depend on changes.
+        |row| {
+            format!(
+                "{}|{:?}|{:?}|{:?}|{}",
+                row.id,
+                row.package.state,
+                row.package.installed_version,
+                row.package.available_version,
+                row.package.update_available
+            )
+        },
+        move |row| windui_plugin_row(row, &actions, fcitx_pages),
+    )
+    .width_match();
+    let count = rows.map(Vec::len);
+    WindUiElement::col()
+        .width_match()
+        .spacing(SPACE_SM)
+        .visible_when(move || count.get() > 0)
+        .child(windui_settings_section_title(&title))
+        .child(windui_settings_card(list))
 }
 
 fn windui_plugins_page(
@@ -1196,9 +1145,21 @@ fn windui_plugins_page(
     fcitx_pages: FcitxConfigPages,
     locale: LocaleCatalog,
 ) -> WindUiElement {
-    let selected = windui_signal("fcitx5-chinese-addons".to_owned());
+    // Installing, removing or switching a plugin changes what the engine runs.
+    save_on_change(
+        move || snapshot.version(),
+        Duration::from_millis(1500),
+        move |_| fcitx_pages.refresh_lists(),
+    );
     let rows_locale = locale.clone();
     let rows = snapshot.map(move |state| plugin_catalog_rows(state, &rows_locale));
+    let installed = rows.map(|rows| rows.iter().filter(|row| row.installed()).cloned().collect());
+    let available = rows.map(|rows| {
+        rows.iter()
+            .filter(|row| !row.installed())
+            .cloned()
+            .collect()
+    });
     let repository_locale = locale.clone();
     let repository = snapshot.map(move |state| {
         if !state.loaded {
@@ -1211,7 +1172,7 @@ fn windui_plugins_page(
             let detail = state
                 .repository_error
                 .as_deref()
-                .map(|error| format!(": {error}"))
+                .map(|error| format!(": {}", localized_plugin_error(&repository_locale, error)))
                 .unwrap_or_default();
             repository_locale.format(
                 "settings.plugins.repository.unavailable",
@@ -1219,195 +1180,84 @@ fn windui_plugins_page(
             )
         }
     });
-    let detail_locale = locale.clone();
-    let detail = snapshot.map(move |state| {
-        let id = selected.get();
-        let category = detail_locale.text("settings.plugins.fallback_category");
-        state
-            .package(&id)
-            .map(|package| {
-                format!(
-                    "{} · {} · {}",
-                    package.title,
-                    category,
-                    plugin_package_type_label(&detail_locale, &package.package_type)
-                )
-            })
-            .unwrap_or_else(|| format!("{} · {}", id, category))
-    });
-    let summary_locale = locale.clone();
-    let summary = snapshot.map(move |state| {
-        let id = selected.get();
-        state
-            .package(&id)
-            .map(|package| package.summary.clone())
-            .unwrap_or_else(|| summary_locale.text("settings.plugins.fallback_metadata"))
-    });
-    let row_locale = locale.clone();
-    let list = WindUiElement::list_signal(
-        rows,
-        |row| row.id.clone(),
-        move |row| windui_plugin_row(row, selected, snapshot, fcitx_pages, row_locale.clone()),
-    )
-    .width_match();
+    let actions = PluginActions {
+        snapshot,
+        busy,
+        status: operation_status,
+        sender: sender.clone(),
+        locale: locale.clone(),
+    };
     let refresh_sender = sender.clone();
-    let repair_locale = locale.clone();
     let refresh_locale = locale.clone();
-    let install_sender = sender.clone();
-    let update_sender = sender.clone();
-    let toggle_sender = sender.clone();
-    let remove_sender = sender.clone();
-    let actions = vec![
-        windui_plugin_action(
-            locale.text("settings.plugins.operation.install"),
-            |state, id| plugin_operation_for(state, id, PluginAction::Install),
-            selected,
-            snapshot,
-            busy,
-            operation_status,
-            install_sender,
-            locale.clone(),
-        ),
-        windui_plugin_action(
-            locale.text("settings.plugins.operation.update"),
-            |state, id| plugin_operation_for(state, id, PluginAction::Update),
-            selected,
-            snapshot,
-            busy,
-            operation_status,
-            update_sender,
-            locale.clone(),
-        ),
-        windui_plugin_action(
-            locale.text("packages.enable_disable"),
-            |state, id| plugin_operation_for(state, id, PluginAction::Toggle),
-            selected,
-            snapshot,
-            busy,
-            operation_status,
-            toggle_sender,
-            locale.clone(),
-        ),
-        windui_plugin_action(
-            locale.text("packages.uninstall"),
-            |state, id| plugin_operation_for(state, id, PluginAction::Remove),
-            selected,
-            snapshot,
-            busy,
-            operation_status,
-            remove_sender,
-            locale.clone(),
-        ),
-        WindUiElement::button(locale.text("settings.plugins.operation.repair"))
-            .small()
-            .outline()
-            .enabled_when(move || !busy.get())
-            .on_click(move |_| {
-                busy.set(true);
-                operation_status.set(repair_locale.text("settings.plugins.operation.repairing"));
-                spawn_plugin_operation(sender.clone(), PluginOperation::Repair);
-            }),
-    ];
-    let catalog_panel = windui_settings_card(
-        WindUiElement::col()
-            .fill()
-            .spacing(SPACE_SM)
-            .child(
-                WindUiElement::label_signal(rows.map({
-                    let locale = locale.clone();
-                    move |rows| {
-                        locale.format(
-                            "settings.plugins.catalog_count",
-                            &[("count", &rows.len().to_string())],
-                        )
-                    }
-                }))
-                .font_size(TEXT_BASE)
-                .font_weight(WEIGHT_SEMIBOLD),
-            )
-            .child(WindUiElement::scroll().weight(1.0).child(list)),
-    )
-    .height_match()
-    .weight(1.0);
-    let detail_panel = windui_settings_card(
-        WindUiElement::scroll().fill().child(
+    let repair_locale = locale.clone();
+    let header = WindUiElement::row()
+        .width_match()
+        .cross(WindUiAlign::Center)
+        .spacing(SPACE_SM)
+        .child(
             WindUiElement::col()
-                .width_match()
-                .spacing(SPACE_MD)
+                .weight(1.0)
+                .spacing(SPACE_2XS)
                 .child(
-                    WindUiElement::label_signal(detail)
-                        .font_size(TEXT_SM)
-                        .font_weight(WEIGHT_SEMIBOLD),
-                )
-                .child(
-                    WindUiElement::label_signal(summary)
+                    WindUiElement::label_signal(repository)
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted),
                 )
-                .child(WindUiElement::divider())
-                .child(WindUiElement::grid(1, 6, actions).width_match())
                 .child(
                     WindUiElement::label_signal(operation_status)
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted)
                         .width_match(),
-                )
-                .child(
-                    WindUiElement::label(locale.format(
-                        "settings.plugins.reference_note",
-                        &[("commit", FCITX5_PLUGINS_REFERENCE_COMMIT)],
-                    ))
-                    .font_size(TEXT_XS)
-                    .fg_role(WindUiRole::TextMuted)
-                    .width_match(),
                 ),
-        ),
+        )
+        .child(
+            WindUiElement::button(locale.text("packages.refresh"))
+                .small()
+                .outline()
+                .enabled_when(move || !busy.get())
+                .on_click(move |_| {
+                    busy.set(true);
+                    operation_status.set(refresh_locale.text("settings.plugins.refresh_signed"));
+                    spawn_plugin_operation(refresh_sender.clone(), PluginOperation::Refresh);
+                }),
+        )
+        .child(
+            WindUiElement::button(locale.text("settings.plugins.operation.repair"))
+                .small()
+                .outline()
+                .neutral()
+                .tooltip(locale.text("settings.plugins.repair_hint"))
+                .enabled_when(move || !busy.get())
+                .on_click(move |_| {
+                    busy.set(true);
+                    operation_status
+                        .set(repair_locale.text("settings.plugins.operation.repairing"));
+                    spawn_plugin_operation(sender.clone(), PluginOperation::Repair);
+                }),
+        );
+    WindUiElement::scroll().fill().child(
+        WindUiElement::col()
+            .width_match()
+            .padding(SPACE_XL)
+            .spacing(SPACE_LG)
+            .child(windui_settings_page_title(
+                &locale.text("nav.packages"),
+                &locale.text("settings.plugins.subtitle"),
+            ))
+            .child(header)
+            .child(windui_plugin_section(
+                locale.text("settings.plugins.installed"),
+                installed,
+                actions.clone(),
+                fcitx_pages,
+            ))
+            .child(windui_plugin_section(
+                locale.text("settings.plugins.available"),
+                available,
+                actions,
+                fcitx_pages,
+            )),
     )
-    .width(300)
-    .height_match();
-    WindUiElement::col()
-        .fill()
-        .padding(SPACE_XL)
-        .spacing(SPACE_MD)
-        .child(windui_settings_page_title(
-            &locale.text("nav.packages"),
-            &locale.text("settings.plugins.subtitle"),
-        ))
-        .child(
-            WindUiElement::row()
-                .width_match()
-                .cross(WindUiAlign::Center)
-                .spacing(SPACE_SM)
-                .child(
-                    WindUiElement::label_signal(repository)
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .weight(1.0),
-                )
-                .child(
-                    WindUiElement::button(locale.text("packages.refresh"))
-                        .small()
-                        .outline()
-                        .enabled_when(move || !busy.get())
-                        .on_click(move |_| {
-                            busy.set(true);
-                            operation_status
-                                .set(refresh_locale.text("settings.plugins.refresh_signed"));
-                            spawn_plugin_operation(
-                                refresh_sender.clone(),
-                                PluginOperation::Refresh,
-                            );
-                        }),
-                ),
-        )
-        .child(
-            WindUiElement::row()
-                .width_match()
-                .weight(1.0)
-                .spacing(SPACE_MD)
-                .child(catalog_panel)
-                .child(detail_panel),
-        )
 }
 
 /// Hotkeys the engine's switch classifier recognizes.
@@ -4321,31 +4171,6 @@ mod tests {
     }
 
     #[test]
-    fn pinned_plugin_catalog_is_complete_and_unique() {
-        assert_eq!(FCITX5_PLUGIN_CATALOG.len(), 19);
-        let mut ids = FCITX5_PLUGIN_CATALOG
-            .iter()
-            .map(|plugin| plugin.id)
-            .collect::<Vec<_>>();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), FCITX5_PLUGIN_CATALOG.len());
-        assert_eq!(
-            FCITX5_PLUGIN_CATALOG
-                .iter()
-                .filter(|plugin| plugin.windows_package)
-                .map(|plugin| plugin.id)
-                .collect::<Vec<_>>(),
-            [
-                "fcitx5-chinese-addons",
-                "fcitx5-unikey",
-                "fcitx5-rime",
-                "fcitx5-lua"
-            ]
-        );
-    }
-
-    #[test]
     fn plugin_control_arguments_validate_ids_without_a_catalog_whitelist() {
         assert_eq!(
             plugin_control_arguments(&PluginOperation::SetState {
@@ -4634,17 +4459,16 @@ mod tests {
         let locale = LocaleCatalog::new("en-US", "en-US");
         let rows = plugin_catalog_rows(&snapshot, &locale);
         let ids = rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>();
+        // Installed first, then add-ons before table data, each by name.
         assert_eq!(
-            ids.len(),
-            22,
-            "19 references plus addon, installed unknown and input method data"
+            ids,
+            [
+                "fcitx5-rime",
+                "legacy-installed",
+                "community-addon",
+                "community-addon-data"
+            ]
         );
-        assert_eq!(ids.iter().filter(|id| **id == "fcitx5-rime").count(), 1);
-        assert!(ids.contains(&"community-addon"));
-        assert!(ids.contains(&"legacy-installed"));
-        assert!(!ids.contains(&"core-package"));
-        assert!(!ids.contains(&"theme-package"));
-        assert_eq!(ids.last(), Some(&"community-addon-data"));
         let data = rows.last().expect("input method data row");
         assert_eq!(
             data.category,
@@ -4654,25 +4478,16 @@ mod tests {
             plugin_operation_for(&snapshot, "community-addon-data", PluginAction::Install),
             Some(PluginOperation::Install("community-addon-data".to_owned()))
         );
-
-        let rime = rows
-            .iter()
-            .find(|row| row.id == "fcitx5-rime")
-            .expect("rime row");
+        let rime = &rows[0];
         assert_eq!(rime.title, "Control Rime");
         assert_eq!(rime.summary, "Control-owned summary");
-        assert!(rime.package.is_some());
-
-        let mozc = rows
-            .iter()
-            .find(|row| row.id == "fcitx5-mozc")
-            .expect("reference row remains visible");
-        assert!(mozc.package.is_none());
         assert_eq!(
             plugin_operation_for(&snapshot, "fcitx5-mozc", PluginAction::Install),
             None,
-            "source-only reference rows never manufacture actions"
+            "a package Control does not list has no actions"
         );
+        let chinese = plugin_catalog_rows(&snapshot, &LocaleCatalog::new("zh-CN", "en-US"));
+        assert_eq!(chinese[0].title, "中州韵（Rime）");
     }
 
     #[test]
@@ -4685,12 +4500,8 @@ mod tests {
         .expect("valid non-addon reference collision");
 
         let locale = LocaleCatalog::new("en-US", "en-US");
-        let row = plugin_catalog_rows(&snapshot, &locale)
-            .into_iter()
-            .find(|row| row.id == "fcitx5-mozc")
-            .expect("reference row remains visible");
         assert!(
-            row.package.is_none(),
+            plugin_catalog_rows(&snapshot, &locale).is_empty(),
             "non-addon metadata is not a plugin row"
         );
         for action in [
