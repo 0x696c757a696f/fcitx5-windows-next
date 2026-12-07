@@ -42,3 +42,11 @@ jobs:
         with:
           name: shots
           path: ${{ runner.temp }}/shots
+      - name: Dump
+        run: |
+          foreach ($name in @('candidate-stacked-light.png','candidate-stacked-dark.png')) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP/shots/$name"))
+            Write-Host "BEGIN $name"
+            for ($i = 0; $i -lt $b.Length; $i += 2000) { Write-Host ("B64:" + $b.Substring($i, [Math]::Min(2000, $b.Length - $i))) }
+            Write-Host "END $name"
+          }
