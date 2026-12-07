@@ -68,12 +68,22 @@ set(FCITX_RUSTUP_HOME "${REPOSITORY_ROOT}/out/toolchains/rust/rustup-home")
 set(FCITX_RUST_CARGO_HOME "${REPOSITORY_ROOT}/out/toolchains/rust/cargo-home")
 set(FCITX_RUSTC_WRAPPER
     "${REPOSITORY_ROOT}/out/toolchains/fast/sccache-0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc/sccache.exe")
-set(FCITX_RUST_TARGET_DIR "${REPOSITORY_ROOT}/out/toolchains/rust/target-gnu")
 set(FCITX_RUST_TARGET "x86_64-pc-windows-gnu")
+include("${REPOSITORY_ROOT}/cmake/SharedCargo.cmake")
+fcitx_detect_shared_cargo("${FCITX_RUST_CARGO}" FCITX_RUST_CARGO_IS_SHARED_FORK)
+if(FCITX_RUST_CARGO_IS_SHARED_FORK)
+  # huacnlee/cargo ignores CARGO_TARGET_DIR and always uses <workspace>/target;
+  # the GNU target triple keeps these artifacts apart from the MSVC ones.
+  set(FCITX_RUST_TARGET_DIR "${REPOSITORY_ROOT}/target")
+  fcitx_shared_cargo_env("${FCITX_RUSTUP_HOME}" "${REPOSITORY_ROOT}" FCITX_RUST_TARGET_DIR_ENV)
+else()
+  set(FCITX_RUST_TARGET_DIR "${REPOSITORY_ROOT}/out/toolchains/rust/target-gnu")
+  set(FCITX_RUST_TARGET_DIR_ENV "CARGO_TARGET_DIR=${FCITX_RUST_TARGET_DIR}")
+endif()
 set(FCITX_RUST_CARGO_ENV
     "RUSTUP_HOME=${FCITX_RUSTUP_HOME}"
     "CARGO_HOME=${FCITX_RUST_CARGO_HOME}"
-    "CARGO_TARGET_DIR=${FCITX_RUST_TARGET_DIR}"
+    ${FCITX_RUST_TARGET_DIR_ENV}
     "CC_x86_64_pc_windows_gnu=${CMAKE_C_COMPILER}"
     "CXX_x86_64_pc_windows_gnu=${CMAKE_CXX_COMPILER}"
     "AR_x86_64_pc_windows_gnu=${CMAKE_AR}"

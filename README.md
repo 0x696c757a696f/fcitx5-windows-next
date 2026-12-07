@@ -215,6 +215,8 @@ Requirements:
 
 The repository bootstrap manages the pinned Rust and supporting toolchains; you do not need to install them by hand.
 
+Local builds use [huacnlee/cargo](https://huacnlee.github.io/cargo/), a drop-in Cargo fork pinned in `tools/prepare-rust.ps1`. Every git worktree of the repository shares one build directory under the pinned `CARGO_HOME` that trims itself, so a new worktree reuses what the others built; Rust artifacts land in `./target`. A new linked worktree links `out/toolchains` to the main checkout's. Set `FCITX_SHARED_CARGO=0` to go back to the stock Cargo; CI always uses the stock Cargo.
+
 ```powershell
 ./tools/build.ps1 bootstrap
 ./tools/build.ps1 dev  -Architecture x64

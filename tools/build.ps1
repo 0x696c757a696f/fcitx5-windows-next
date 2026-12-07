@@ -321,6 +321,44 @@ function Invoke-Tests([string] $TargetArchitecture) {
   )
 }
 
+function Connect-WorktreeToolchains {
+  # huacnlee/cargo (see prepare-rust.ps1) keeps build units in
+  # CARGO_HOME/targets, so a linked worktree only reuses the builds of the
+  # others when it uses the same pinned toolchains. A new linked worktree
+  # links out/toolchains to the main checkout's instead of downloading them.
+  if ($env:FCITX_SHARED_CARGO -eq '0' -or $env:CI -eq 'true' -or $env:GITHUB_ACTIONS -eq 'true') {
+    return
+  }
+  $toolchains = Join-Path $repoRoot 'out/toolchains'
+  if (Test-Path -LiteralPath $toolchains) {
+    return
+  }
+  $git = Get-Command git -ErrorAction SilentlyContinue
+  if (-not $git) {
+    return
+  }
+  $gitDir = & $git.Source -C $repoRoot rev-parse --path-format=absolute --git-dir 2>$null
+  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitDir)) {
+    return
+  }
+  $commonDir = & $git.Source -C $repoRoot rev-parse --path-format=absolute --git-common-dir 2>$null
+  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($commonDir)) {
+    return
+  }
+  $gitDir = [System.IO.Path]::GetFullPath($gitDir)
+  $commonDir = [System.IO.Path]::GetFullPath($commonDir)
+  if ($gitDir -eq $commonDir -or [System.IO.Path]::GetFileName($commonDir) -ne '.git') {
+    return
+  }
+  $mainToolchains = Join-Path (Split-Path -Parent $commonDir) 'out/toolchains'
+  if (-not (Test-Path -LiteralPath $mainToolchains -PathType Container)) {
+    return
+  }
+  New-Item -ItemType Directory -Force -Path (Join-Path $repoRoot 'out') | Out-Null
+  New-Item -ItemType Junction -Path $toolchains -Target $mainToolchains | Out-Null
+  Write-Host "Linked worktree: using the toolchains of $mainToolchains"
+}
+
 function Remove-BuildOutput {
   $outputPath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'out'))
   $rootPrefix = $repoRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) +
@@ -330,15 +368,31 @@ function Remove-BuildOutput {
     throw "Refusing to clean unexpected path: $outputPath"
   }
   if (Test-Path -LiteralPath $outputPath) {
+    # A linked worktree's out/toolchains may be a junction to the main
+    # checkout's toolchains: remove the link itself, never its target.
+    $toolchains = Get-Item -LiteralPath (Join-Path $outputPath 'toolchains') -Force -ErrorAction SilentlyContinue
+    if ($toolchains -and $toolchains.Attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) {
+      [System.IO.Directory]::Delete($toolchains.FullName, $false)
+    }
     Remove-Item -LiteralPath $outputPath -Recurse -Force
   }
   Write-Host "Clean output: $outputPath"
+  # huacnlee/cargo writes final artifacts here; its build units in
+  # CARGO_HOME/targets trim themselves.
+  $cargoTargetPath = Join-Path $repoRoot 'target'
+  if (Test-Path -LiteralPath $cargoTargetPath) {
+    Remove-Item -LiteralPath $cargoTargetPath -Recurse -Force
+    Write-Host "Clean output: $cargoTargetPath"
+  }
 }
 
 Push-Location $repoRoot
 try {
   # Keep compiler, linker and packaging scratch files on the workspace drive.
   # This is especially important on development machines with a small system disk.
+  if ($Command -ne 'clean') {
+    Connect-WorktreeToolchains
+  }
   New-Item -ItemType Directory -Force -Path $buildTempRoot | Out-Null
   $env:TEMP = $buildTempRoot
   $env:TMP = $buildTempRoot

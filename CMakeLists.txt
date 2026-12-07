@@ -123,14 +123,28 @@ set(FCITX_RUSTUP_HOME "${CMAKE_CURRENT_SOURCE_DIR}/out/toolchains/rust/rustup-ho
     "Pinned Rustup home")
 set(FCITX_CARGO_HOME "${CMAKE_CURRENT_SOURCE_DIR}/out/toolchains/rust/cargo-home" CACHE PATH
     "Pinned Cargo home")
-if(DEFINED ENV{FCITX_CARGO_TARGET_DIR} AND NOT "$ENV{FCITX_CARGO_TARGET_DIR}" STREQUAL "")
-  set(_fcitx_default_cargo_target_dir "$ENV{FCITX_CARGO_TARGET_DIR}")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/SharedCargo.cmake")
+fcitx_detect_shared_cargo("${FCITX_CARGO_EXECUTABLE}" FCITX_CARGO_IS_SHARED_FORK)
+if(FCITX_CARGO_IS_SHARED_FORK)
+  # huacnlee/cargo always writes final artifacts to <workspace>/target.
+  set(FCITX_CARGO_TARGET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/target" CACHE PATH
+      "Worktree-local Cargo target directory" FORCE)
+  message(STATUS "Cargo: huacnlee/cargo (shared build directory, artifacts in ./target)")
 else()
-  set(_fcitx_default_cargo_target_dir "${CMAKE_CURRENT_SOURCE_DIR}/out/cargo-target")
+  if(DEFINED ENV{FCITX_CARGO_TARGET_DIR} AND NOT "$ENV{FCITX_CARGO_TARGET_DIR}" STREQUAL "")
+    set(_fcitx_default_cargo_target_dir "$ENV{FCITX_CARGO_TARGET_DIR}")
+  else()
+    set(_fcitx_default_cargo_target_dir "${CMAKE_CURRENT_SOURCE_DIR}/out/cargo-target")
+  endif()
+  if(FCITX_CARGO_TARGET_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/target")
+    # Left behind by an earlier configure with huacnlee/cargo.
+    set(FCITX_CARGO_TARGET_DIR "${_fcitx_default_cargo_target_dir}" CACHE PATH
+        "Worktree-local Cargo target directory" FORCE)
+  endif()
+  set(FCITX_CARGO_TARGET_DIR "${_fcitx_default_cargo_target_dir}" CACHE PATH
+      "Worktree-local Cargo target directory")
+  unset(_fcitx_default_cargo_target_dir)
 endif()
-set(FCITX_CARGO_TARGET_DIR "${_fcitx_default_cargo_target_dir}" CACHE PATH
-    "Worktree-local Cargo target directory")
-unset(_fcitx_default_cargo_target_dir)
 set(FCITX_RUST_BUILD_ENV)
 if("$ENV{GITHUB_ACTIONS}" STREQUAL "true" AND
    NOT "$ENV{ACTIONS_RUNTIME_TOKEN}" STREQUAL "" AND
@@ -144,8 +158,15 @@ else()
 endif()
 list(APPEND FCITX_RUST_BUILD_ENV
      "RUSTUP_HOME=${FCITX_RUSTUP_HOME}"
-     "CARGO_HOME=${FCITX_CARGO_HOME}"
-     "CARGO_TARGET_DIR=${FCITX_CARGO_TARGET_DIR}")
+     "CARGO_HOME=${FCITX_CARGO_HOME}")
+if(FCITX_CARGO_IS_SHARED_FORK)
+  # The helper scripts fall back to <repo>/target when CARGO_TARGET_DIR is unset.
+  fcitx_shared_cargo_env("${FCITX_RUSTUP_HOME}" "${CMAKE_CURRENT_SOURCE_DIR}" _fcitx_shared_cargo_env)
+  list(APPEND FCITX_RUST_BUILD_ENV ${_fcitx_shared_cargo_env})
+  unset(_fcitx_shared_cargo_env)
+else()
+  list(APPEND FCITX_RUST_BUILD_ENV "CARGO_TARGET_DIR=${FCITX_CARGO_TARGET_DIR}")
+endif()
 if(NOT "$ENV{RUSTC_WRAPPER}" STREQUAL "")
   list(APPEND FCITX_RUST_BUILD_ENV "RUSTC_WRAPPER=$ENV{RUSTC_WRAPPER}")
 elseif(FCITX_SCCACHE_EXECUTABLE)
