@@ -15,7 +15,7 @@ unsigned int fcitx5_windows_common_architecture();
 
 namespace fcitx::windows {
 
-inline constexpr std::string_view kVersion = "@PROJECT_VERSION@";
+inline constexpr std::string_view kVersion = "@FCITX_PRODUCT_VERSION@";
 
 enum class Architecture {
     x86,

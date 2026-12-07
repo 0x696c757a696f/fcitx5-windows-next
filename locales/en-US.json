@@ -259,6 +259,8 @@
   ,"settings.plugins.error.catalog_version_invalid": "The plugin catalog version or item count is invalid"
   ,"settings.plugins.error.catalog_fields_invalid": "The plugin catalog contains invalid fields"
   ,"settings.plugins.error.control_unavailable": "The plugin service is unavailable"
+  ,"settings.plugins.error.repository_invalid": "The plugin repository failed verification (it may have expired). Try again later or update Fcitx5."
+  ,"settings.plugins.error.control_failed": "The plugin service failed: {detail}"
   ,"settings.input.list_hint": "Enabled input methods. The next-input-method hotkey cycles through them in this order."
   ,"settings.input.default": "Default"
   ,"settings.input.make_default": "Make default"

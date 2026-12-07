@@ -115,6 +115,8 @@ const WINDUI_SETTINGS_KEYS: &[&str] = &[
     "settings.plugins.error.catalog_version_invalid",
     "settings.plugins.error.catalog_fields_invalid",
     "settings.plugins.error.control_unavailable",
+    "settings.plugins.error.repository_invalid",
+    "settings.plugins.error.control_failed",
     "nav.fcitx",
     "settings.fcitx.subtitle",
     "settings.fcitx.global",

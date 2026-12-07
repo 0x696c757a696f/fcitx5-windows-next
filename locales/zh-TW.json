@@ -259,6 +259,8 @@
   "settings.plugins.error.catalog_version_invalid": "外掛目錄版本或項目數無效",
   "settings.plugins.error.catalog_fields_invalid": "外掛目錄包含無效欄位",
   "settings.plugins.error.control_unavailable": "外掛服務無法使用"
+  ,"settings.plugins.error.repository_invalid": "外掛倉庫驗證失敗（可能已過期），請稍後重試或更新 Fcitx5"
+  ,"settings.plugins.error.control_failed": "外掛服務出錯：{detail}"
   ,"settings.input.list_hint": "已啟用的輸入法，「下一個輸入法」快速鍵依此順序輪換。"
   ,"settings.input.default": "預設"
   ,"settings.input.make_default": "設為預設"
