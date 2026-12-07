@@ -65,6 +65,34 @@ struct EngineConfig {
     std::string uiLanguage;
 };
 
+// Number of candidates reachable through the list's bulk API, or -1 when the
+// list must be read page by page. Rime implements candidateFromAll() but
+// reports totalSize() == -1, so in scroll mode its candidates are counted by
+// reading ahead until the list ends; without that the expanded grid never
+// opens for Rime.
+int bulkCandidateCount(const CandidateList& list, bool scrollMode) {
+    const auto* bulk = list.toBulk();
+    if (!bulk)
+        return -1;
+    if (const int total = bulk->totalSize(); total >= 0)
+        return total;
+    if (!scrollMode)
+        return -1;
+    int count = 0;
+    try {
+        while (count < kMaximumCandidateViews) {
+            (void)bulk->candidateFromAll(count);
+            ++count;
+        }
+    } catch (const std::exception&) {
+    }
+    return count > list.size() ? count : -1;
+}
+
+const CandidateWord& candidateAt(const CandidateList& list, bool bulk, int index) {
+    return bulk ? list.toBulk()->candidateFromAll(index) : list.candidate(index);
+}
+
 template <typename Function>
 Function resolveProcAddress(HMODULE module, const char* name) noexcept {
 #if defined(__clang__)
@@ -957,15 +985,13 @@ class FcitxRuntime::Impl final {
             &revision);
         if (hasCandidates) {
             const int fcitxPageSize = std::clamp(candidateList->size(), 0, kMaximumCandidateViews);
-            const auto* bulk = candidateList->toBulk();
-            const int reportedTotal = bulk ? bulk->totalSize() : fcitxPageSize;
-            // Some addons (e.g. Rime) expose a BulkCandidateList without a
-            // real bulk API: totalSize() returns -1 and globalCursorIndex()
-            // returns -1. Treat them as an ordinary pageable list so the UI
-            // gets page-local candidates plus a valid selection; otherwise the
-            // selection would be missing and the candidate window renders
-            // without any highlight.
-            const bool realBulk = bulk != nullptr && reportedTotal >= 0;
+            // Rime exposes a BulkCandidateList whose totalSize() and
+            // globalCursorIndex() are -1. Outside scroll mode it is read as an
+            // ordinary pageable list, so the UI gets page-local candidates
+            // plus a valid selection; in scroll mode its candidates are
+            // counted ahead (bulkCandidateCount) so the grid can expand.
+            const int reportedTotal = bulkCandidateCount(*candidateList, config.scrollMode);
+            const bool realBulk = reportedTotal >= 0;
             const int pageSize = realBulk
                                      ? std::clamp(config.candidatePageSize.value_or(fcitxPageSize),
                                                   1, kMaximumCandidateViews)
@@ -995,8 +1021,7 @@ class FcitxRuntime::Impl final {
             const int dimension = (std::max)(1, pageSize);
             output.candidates.reserve(static_cast<std::size_t>(size));
             for (int index = 0; index < size; ++index) {
-                const auto& word =
-                    realBulk ? bulk->candidateFromAll(index) : candidateList->candidate(index);
+                const auto& word = candidateAt(*candidateList, realBulk, index);
                 std::string label;
                 if (!realBulk) {
                     label = candidateList->label(index).toString();
@@ -1283,17 +1308,17 @@ RuntimeResult FcitxRuntime::processKey(const ClientContextKey& key,
     keyEvent.imOverridden =
         (hasImOverride && inputMethodOverridden != 0) || impl_->sharesSwitch(context) ? 1U : 0U;
     if (const auto list = context.inputPanel().candidateList(); list && !list->empty()) {
-        const auto* bulk = list->toBulk();
+        const int bulkCount = bulkCandidateCount(*list, impl_->config.scrollMode);
         const auto* bulkCursor = list->toBulkCursor();
         auto* pageable = list->toPageable();
         keyEvent.hasCandidates = 1U;
-        keyEvent.view.count = bulk && bulk->totalSize() >= 0 ? bulk->totalSize() : list->size();
+        keyEvent.view.count = bulkCount >= 0 ? bulkCount : list->size();
         keyEvent.view.listSize = static_cast<std::int32_t>(list->size());
         keyEvent.view.cursor = static_cast<std::int32_t>(list->cursorIndex());
         keyEvent.view.bulkCursor =
             bulkCursor ? static_cast<std::int32_t>(bulkCursor->globalCursorIndex()) : -1;
         keyEvent.view.hasBulkCursor = bulkCursor ? 1U : 0U;
-        keyEvent.view.hasBulk = bulk && bulk->totalSize() >= 0 ? 1U : 0U;
+        keyEvent.view.hasBulk = bulkCount >= 0 ? 1U : 0U;
         keyEvent.view.pageable = pageable ? 1U : 0U;
         keyEvent.view.hasPrev = pageable && pageable->hasPrev() ? 1U : 0U;
         keyEvent.view.hasNext = pageable && pageable->hasNext() ? 1U : 0U;
@@ -1344,13 +1369,10 @@ RuntimeResult FcitxRuntime::processKey(const ClientContextKey& key,
     if (decision.candidateConsume) {
         const auto list = context.inputPanel().candidateList();
         if (list) {
-            const auto* bulk = list->toBulk();
+            const bool bulk = bulkCandidateCount(*list, impl_->config.scrollMode) >= 0;
             auto* pageable = list->toPageable();
             const auto selectCandidate = [&](std::uint32_t index) {
-                const auto& candidate = bulk && bulk->totalSize() >= 0
-                                            ? bulk->candidateFromAll(static_cast<int>(index))
-                                            : list->candidate(static_cast<int>(index));
-                candidate.select(&context);
+                candidateAt(*list, bulk, static_cast<int>(index)).select(&context);
             };
             switch (decision.candidateAction) {
             case FCITX_ENGINE_CORE_CANDIDATE_ACTION_SELECT_AND_CLEAR:
@@ -1414,17 +1436,14 @@ RuntimeResult FcitxRuntime::selectCandidate(std::uint32_t targetProcessId,
     if (!candidateList || encodedIndex == 0)
         throw std::invalid_argument("candidate selection is unavailable");
     const std::size_t index = static_cast<std::size_t>(encodedIndex - 1U);
-    const auto* bulk = candidateList->toBulk();
-    const int count = bulk && bulk->totalSize() >= 0 ? bulk->totalSize() : candidateList->size();
+    // Indices are global when collectResult published the bulk list and
+    // page-local otherwise; bulkCandidateCount decides both the same way.
+    const int bulkCount = bulkCandidateCount(*candidateList, impl_->config.scrollMode);
+    const int count = bulkCount >= 0 ? bulkCount : candidateList->size();
     if (index >= static_cast<std::size_t>(std::clamp(count, 0, kMaximumCandidateViews))) {
         throw std::invalid_argument("candidate selection index is invalid");
     }
-    // Rime's bulk list has no real bulk API (totalSize() < 0) and reports
-    // page-local candidates, as collectResult and processKey assume.
-    const auto& candidate = bulk && bulk->totalSize() >= 0
-                                ? bulk->candidateFromAll(static_cast<int>(index))
-                                : candidateList->candidate(static_cast<int>(index));
-    candidate.select(&context);
+    candidateAt(*candidateList, bulkCount >= 0, static_cast<int>(index)).select(&context);
     (void)fcitx5_engine_core_clear_selected_override(impl_->ledger.get(), &ledgerKey);
     RuntimeResult output = impl_->collectResult(found->first, context, true);
     output.ownerConnectionId = found->first.connectionId;

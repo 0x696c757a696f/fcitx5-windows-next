@@ -133,7 +133,10 @@ try {
     (Join-Path $patchDir 'windui-vendor-check-cfg.patch'),
     # Toast top inset below a custom title bar, and Element::height_wrap for
     # lists that should be as tall as their rows (Settings layout fixes).
-    (Join-Path $patchDir 'windui-toast-inset-and-wrap-height.patch')
+    (Join-Path $patchDir 'windui-toast-inset-and-wrap-height.patch'),
+    # Keycap (1️⃣) and other U+FE0F emoji sequences go to Segoe UI Emoji as a
+    # whole, instead of a digit in the main font plus an empty keycap box.
+    (Join-Path $patchDir 'windui-emoji-presentation-sequences.patch')
   )
   foreach ($patch in $patches) {
     if (-not (Test-Path -LiteralPath $patch -PathType Leaf)) {

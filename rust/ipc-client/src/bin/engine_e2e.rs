@@ -16,6 +16,8 @@
 //! * `--safe-mode`            — engine started in safe mode
 //! * `--first-run-rime`       — Rime first context isolation
 //! * `--rime-lua`             — Rime Lua translator probe candidate (implies rime)
+//! * `--rime-scroll`          — Rime under the scroll layout (page size 5): the
+//!   whole candidate list is published and paging moves the highlight through it
 //! * `--typing-fuzz`          — reconnect + 4000-iteration stateful typing fuzz
 //! * `--chttrans`             — Ctrl+Shift+F toggle, pinyin "shu", 書 commit
 //! * `--i18n`                 — Settings language zh-CN: option pages and addon
@@ -58,6 +60,7 @@ const VK_PRIOR: u32 = 0x21;
 const VK_NEXT: u32 = 0x22;
 const VK_OEM_1: u32 = 0xBA; // ';'
 const VK_OEM_7: u32 = 0xDE; // '\''
+const VK_OEM_PERIOD: u32 = 0xBE;
 const VK_SHIFT: u32 = 0x10;
 
 #[derive(Default)]
@@ -65,6 +68,7 @@ struct Flags {
     safe_mode: bool,
     first_run_rime: bool,
     rime_lua: bool,
+    rime_scroll: bool,
     typing_fuzz: bool,
     chttrans: bool,
     i18n: bool,
@@ -79,6 +83,10 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--rime-lua" => {
                 flags.first_run_rime = true;
                 flags.rime_lua = true;
+            }
+            "--rime-scroll" => {
+                flags.first_run_rime = true;
+                flags.rime_scroll = true;
             }
             "--typing-fuzz" => flags.typing_fuzz = true,
             "--chttrans" => flags.chttrans = true,
@@ -824,6 +832,57 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
     Ok(())
 }
 
+/// Rime reports no candidate total, so the engine counts its candidates ahead
+/// in scroll mode. The test profile sets the scroll layout with page size 5.
+fn run_rime_scroll(client: &mut EngineClient) -> Result<(), String> {
+    const PAGE_SIZE: usize = 5;
+    let scroll_context = 0x5343_524F_4C4C_u64;
+    let mut typed = None;
+    for key in [b'S' as u32, b'H' as u32, b'I' as u32] {
+        let outcome = client
+            .process_key(scroll_context, key, 0, 0)
+            .ok_or("Rime scroll input transport failed")?;
+        if !outcome.handled {
+            return Err("Rime scroll input was not handled".to_owned());
+        }
+        typed = Some(outcome);
+    }
+    let typed = typed.expect("three scroll keys");
+    if typed.candidates.len() <= 2 * PAGE_SIZE {
+        return Err(format!(
+            "Rime scroll mode published {} candidates, not the whole list",
+            typed.candidates.len()
+        ));
+    }
+    let next = client
+        .process_key(scroll_context, VK_OEM_PERIOD, 0, 0)
+        .ok_or("Rime scroll page key transport failed")?;
+    if !next.handled
+        || !next.commit.is_empty()
+        || next.selected_candidate as usize != PAGE_SIZE
+        || next.candidates.len() != typed.candidates.len()
+    {
+        return Err(format!(
+            "Rime scroll page key did not move the highlight to the next column: selected={} candidates={} commit={}",
+            next.selected_candidate,
+            next.candidates.len(),
+            utf8(&next.commit)
+        ));
+    }
+    let expected = next.candidates[PAGE_SIZE].text_utf8.clone();
+    let commit = client
+        .process_key(scroll_context, VK_SPACE, 0, 0)
+        .ok_or("Rime scroll commit transport failed")?;
+    if !commit.handled || commit.commit != expected || !commit.preedit.is_empty() {
+        return Err(format!(
+            "Rime scroll Space committed {} instead of {}",
+            utf8(&commit.commit),
+            utf8(&expected)
+        ));
+    }
+    Ok(())
+}
+
 fn run_typing_fuzz_reconnect(
     identity: &CurrentUserRuntimeIdentity,
     engine_path: &Path,
@@ -1196,6 +1255,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     run_context_isolation(&mut client, flags.first_run_rime)?;
     if flags.rime_lua {
         run_rime_lua(&mut client)?;
+    }
+    if flags.rime_scroll {
+        run_rime_scroll(&mut client)?;
     }
     if flags.typing_fuzz {
         run_typing_fuzz_reconnect(&identity, engine_path)?;

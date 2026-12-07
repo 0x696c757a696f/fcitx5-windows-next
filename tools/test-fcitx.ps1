@@ -288,6 +288,21 @@ default = "rime"
       Write-Host "Running real Fcitx acceptance: $architecture rime-lua"
       Invoke-EngineE2e $build $engine @('--rime-lua')
     }
+    # Scroll layout: Rime's list has no total, so the engine reads it ahead.
+    Set-Content -LiteralPath (Join-Path $rimeTestDataRoot 'Fcitx5/config.toml') -Encoding utf8NoBOM `
+      -Value @'
+format_version = 1
+
+[input_methods]
+enabled = ["rime"]
+default = "rime"
+
+[candidate]
+layout_type = "scroll"
+page_size = 5
+'@
+    Write-Host 'Running real Fcitx acceptance: x64 rime-scroll'
+    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--rime-scroll')
   } finally {
     if ($hideBuildRimeData) {
       Rename-Item -LiteralPath $hiddenRimeData -NewName 'rime-data'
