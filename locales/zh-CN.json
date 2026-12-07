@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "正在后台同步用户数据…"
   ,"rime.status.sync_folder": "已更改同步文件夹。"
   ,"rime.error.sync": "同步失败：{error}"
+  ,"rime.open_schemes": "方案与下载"
 }

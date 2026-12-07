@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "백그라운드에서 사용자 데이터를 동기화하는 중…"
   ,"rime.status.sync_folder": "동기화 폴더를 변경했습니다."
   ,"rime.error.sync": "동기화 실패: {error}"
+  ,"rime.open_schemes": "스키마"
 }

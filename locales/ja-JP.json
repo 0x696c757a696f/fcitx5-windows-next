@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "バックグラウンドでユーザーデータを同期しています…"
   ,"rime.status.sync_folder": "同期フォルダーを変更しました。"
   ,"rime.error.sync": "同期に失敗しました：{error}"
+  ,"rime.open_schemes": "スキーマ"
 }

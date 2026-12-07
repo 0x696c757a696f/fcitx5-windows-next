@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "กำลังซิงค์ข้อมูลผู้ใช้เบื้องหลัง…"
   ,"rime.status.sync_folder": "เปลี่ยนโฟลเดอร์ซิงค์แล้ว"
   ,"rime.error.sync": "ซิงค์ไม่สำเร็จ: {error}"
+  ,"rime.open_schemes": "สคีมา"
 }

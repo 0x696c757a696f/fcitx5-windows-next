@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "Đang đồng bộ dữ liệu người dùng ở nền…"
   ,"rime.status.sync_folder": "Đã đổi thư mục đồng bộ."
   ,"rime.error.sync": "Đồng bộ thất bại: {error}"
+  ,"rime.open_schemes": "Kiểu gõ"
 }

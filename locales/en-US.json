@@ -407,4 +407,5 @@
   ,"rime.status.syncing": "Syncing user data in the background…"
   ,"rime.status.sync_folder": "Sync folder changed."
   ,"rime.error.sync": "Sync failed: {error}"
+  ,"rime.open_schemes": "Schemes"
 }

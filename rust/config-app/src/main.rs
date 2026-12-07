@@ -1006,6 +1006,8 @@ struct PluginActions {
     status: WindUiSignal<String>,
     sender: WindUiSender<PluginResponse>,
     locale: LocaleCatalog,
+    /// The sidebar selection, for the Rime row's link to the Rime page.
+    nav: WindUiSignal<usize>,
 }
 
 impl PluginActions {
@@ -1055,15 +1057,18 @@ fn windui_plugin_row(
     let options_title = row.title.clone();
     let mut buttons = WindUiElement::row()
         .cross(WindUiAlign::Center)
-        .spacing(SPACE_SM)
-        .child(
-            WindUiElement::button(locale.text("settings.fcitx.open"))
-                .small()
-                .outline()
-                .neutral()
-                .visible_when(move || fcitx_pages.addon_configurable(&configurable_addon))
-                .on_click(move |_| fcitx_pages.open(addon_uri(&addon), options_title.clone())),
-        );
+        .spacing(SPACE_SM);
+    if addon == RIME_ADDON {
+        buttons = buttons.child(windui_rime_schemes_button(actions.nav, fcitx_pages, locale));
+    }
+    let mut buttons = buttons.child(
+        WindUiElement::button(locale.text("settings.fcitx.open"))
+            .small()
+            .outline()
+            .neutral()
+            .visible_when(move || fcitx_pages.addon_configurable(&configurable_addon))
+            .on_click(move |_| fcitx_pages.open(addon_uri(&addon), options_title.clone())),
+    );
     for (action, primary) in [
         (PluginAction::Install, true),
         (PluginAction::Update, true),
@@ -1158,6 +1163,7 @@ fn windui_plugins_page(
     operation_status: WindUiSignal<String>,
     sender: WindUiSender<PluginResponse>,
     fcitx_pages: FcitxConfigPages,
+    nav: WindUiSignal<usize>,
     locale: LocaleCatalog,
 ) -> WindUiElement {
     // Installing, removing or switching a plugin changes what the engine runs.
@@ -1201,6 +1207,7 @@ fn windui_plugins_page(
         status: operation_status,
         sender: sender.clone(),
         locale: locale.clone(),
+        nav,
     };
     let refresh_sender = sender.clone();
     let refresh_locale = locale.clone();
@@ -1406,10 +1413,32 @@ fn windui_engine_restart_channel(
     })
 }
 
+/// The Rime addon and input method id.
+const RIME_ADDON: &str = "rime";
+/// The sidebar position of the Rime page.
+const RIME_NAV: usize = 3;
+
+/// Opens the Rime page, where schemes are chosen, imported and downloaded;
+/// Fcitx's own Rime options do not cover that.
+fn windui_rime_schemes_button(
+    nav: WindUiSignal<usize>,
+    fcitx_pages: FcitxConfigPages,
+    locale: &LocaleCatalog,
+) -> WindUiElement {
+    WindUiElement::button(locale.text("rime.open_schemes"))
+        .small()
+        .outline()
+        .on_click(move |_| {
+            fcitx_pages.close();
+            nav.set(RIME_NAV);
+        })
+}
+
 fn windui_input_method_row(
     row: InputMethodRow,
     draft: WindUiSignal<InputMethodDraft>,
     fcitx_pages: FcitxConfigPages,
+    nav: WindUiSignal<usize>,
     locale: LocaleCatalog,
 ) -> WindUiElement {
     let (options_id, options_title) = (row.id.clone(), row.name.clone());
@@ -1419,6 +1448,8 @@ fn windui_input_method_row(
         .outline()
         .visible_when(move || fcitx_pages.input_method_configurable(&configurable_id))
         .on_click(move |_| fcitx_pages.open(input_method_uri(&options_id), options_title.clone()));
+    let schemes =
+        (row.id == RIME_ADDON).then(|| windui_rime_schemes_button(nav, fcitx_pages, &locale));
     let (default_id, up_id, remove_id) = (row.id.clone(), row.id.clone(), row.id.clone());
     let default_control = if row.is_default {
         WindUiElement::badge_intent(locale.text("settings.input.default"), WindUiIntent::Success)
@@ -1453,6 +1484,7 @@ fn windui_input_method_row(
                         .max_lines(1),
                 ),
         )
+        .children(schemes)
         .child(options)
         .child(default_control)
         .child(
@@ -1485,6 +1517,7 @@ fn windui_input_method_settings(
     choices: Vec<InputMethodChoice>,
     restart_sender: WindUiSender<Result<(), String>>,
     fcitx_pages: FcitxConfigPages,
+    nav: WindUiSignal<usize>,
     locale: &LocaleCatalog,
 ) -> WindUiElement {
     let snapshot = adapter.with(|adapter| adapter.preview());
@@ -1504,7 +1537,7 @@ fn windui_input_method_settings(
     let list = WindUiElement::list_signal(
         rows,
         |row| row.id.clone(),
-        move |row| windui_input_method_row(row, draft, fcitx_pages, row_locale.clone()),
+        move |row| windui_input_method_row(row, draft, fcitx_pages, nav, row_locale.clone()),
     )
     .width_match()
     // As tall as its rows, so two or three input methods leave no empty
@@ -1772,6 +1805,7 @@ fn windui_settings_root(
         input_method_choices,
         engine_restart_sender,
         fcitx_pages,
+        nav,
         &locale,
     );
     let themes = candidate_adapter.with(WindUiConfigAdapter::theme_choices);
@@ -1929,6 +1963,7 @@ fn windui_settings_root(
                 plugin_status,
                 plugin_sender,
                 fcitx_pages,
+                nav,
                 plugin_locale,
             )
             .visible_when(move || shows(2)),
