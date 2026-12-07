@@ -366,4 +366,6 @@
   ,"rime.recipe.wubi06_hint": "新世纪五笔，另含 86/98 五笔、仓颉、粤拼等"
   ,"rime.recipe.wubi": "Rime 五笔"
   ,"rime.recipe.wubi_hint": "默认 86 版，附 98、06 码表，可用拼音反查"
+  ,"rime.recipe.wubi86_jidian": "五笔 86 极点"
+  ,"rime.recipe.wubi86_jidian_hint": "极点码表的 86 五笔，可五笔拼音混输"
 }

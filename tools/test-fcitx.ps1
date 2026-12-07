@@ -276,7 +276,8 @@ default = "rime"
       Rename-Item -LiteralPath $hiddenRimeData -NewName 'rime-data'
     }
   }
-  foreach ($required in @('build/luna_pinyin.schema.yaml', 'build/luna_pinyin.prism.bin')) {
+  foreach ($required in @('build/lua_probe.schema.yaml', 'build/lua_probe.prism.bin',
+      'build/luna_pinyin.table.bin')) {
     if (-not (Test-Path -LiteralPath (Join-Path $rimeUserDirectory $required) -PathType Leaf)) {
       throw "Rime did not deploy required artifact: $required"
     }

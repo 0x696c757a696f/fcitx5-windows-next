@@ -60,7 +60,7 @@ pub(crate) struct RecipeFile {
 /// Repositories the download list offers: complete community schemes, each
 /// with its own dictionaries. Nothing here ships with the program; a scheme
 /// is downloaded only when the user installs it.
-pub(crate) const RECIPES: [Recipe; 8] = [
+pub(crate) const RECIPES: [Recipe; 9] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
@@ -125,6 +125,13 @@ pub(crate) const RECIPES: [Recipe; 8] = [
         repository: "mrshiqiqi/rime-wubi",
         name_key: "rime.recipe.wubi",
         summary_key: "rime.recipe.wubi_hint",
+        folder: None,
+        extra: None,
+    },
+    Recipe {
+        repository: "KyleBing/rime-wubi86-jidian",
+        name_key: "rime.recipe.wubi86_jidian",
+        summary_key: "rime.recipe.wubi86_jidian_hint",
         folder: None,
         extra: None,
     },

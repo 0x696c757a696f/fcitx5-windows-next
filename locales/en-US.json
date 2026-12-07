@@ -366,4 +366,6 @@
   ,"rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese"
   ,"rime.recipe.wubi": "Rime Wubi"
   ,"rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup"
+  ,"rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)"
+  ,"rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing"
 }

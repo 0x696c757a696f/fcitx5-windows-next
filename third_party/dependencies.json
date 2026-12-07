@@ -20,6 +20,12 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later"
     },
     {
+      "name": "rime-frost",
+      "version": "cd4398584ac15f97320d53f114a991e5b0e4ac12",
+      "source": "https://github.com/gaboolic/rime-frost/tree/cd4398584ac15f97320d53f114a991e5b0e4ac12",
+      "license": "GPL-3.0-only"
+    },
+    {
       "name": "llvm-libcxx-runtime",
       "version": "22.1.8-1",
       "source": "https://packages.msys2.org/packages/mingw-w64-clang-x86_64-libc%2B%2B",

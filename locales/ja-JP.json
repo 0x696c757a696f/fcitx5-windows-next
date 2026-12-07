@@ -366,4 +366,6 @@
   ,"rime.recipe.wubi06_hint": "新世紀五筆。86/98 五筆、倉頡、粤拼なども収録"
   ,"rime.recipe.wubi": "Rime 五筆"
   ,"rime.recipe.wubi_hint": "既定は 86 版。98・06 版の表と拼音逆引き付き"
+  ,"rime.recipe.wubi86_jidian": "五筆 86 極点"
+  ,"rime.recipe.wubi86_jidian_hint": "極点コード表の 86 五筆。拼音との混合入力も可"
 }

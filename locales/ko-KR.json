@@ -366,4 +366,6 @@
   ,"rime.recipe.wubi06_hint": "신세기 오필, 86/98 오필·창힐·광둥어 포함"
   ,"rime.recipe.wubi": "Rime Wubi"
   ,"rime.recipe.wubi_hint": "기본 86판, 98·06 코드표와 병음 역조회 포함"
+  ,"rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)"
+  ,"rime.recipe.wubi86_jidian_hint": "지뎬 코드표 86 오필, 병음 혼합 입력 지원"
 }
