@@ -423,6 +423,43 @@ fn resolve_default_process_paths(directory: &Path, generation: &OsStr) -> (PathB
     }
 }
 
+/// The launcher of the current runtime generation, when this launcher is the top-level
+/// `bin` copy of an installation that has one. The sign-in entry and the portable "Start
+/// Fcitx5" start the top-level copy; it hands over to the generation copy so no long-running
+/// process keeps files in the top-level `bin` open, and an update can replace them while the
+/// input method keeps running.
+#[must_use]
+pub fn generation_launcher_for(
+    options: &LauncherOptions,
+    executable_directory: &Path,
+) -> Option<PathBuf> {
+    if !options.installed_defaults
+        || options.engine_path.is_some()
+        || options.ui_path.is_some()
+        || options.generation.is_some()
+        || options.state_file.is_some()
+    {
+        return None;
+    }
+    generation_launcher_in(executable_directory, &generation(options))
+}
+
+fn generation_launcher_in(executable_directory: &Path, generation: &OsStr) -> Option<PathBuf> {
+    if executable_directory.file_name() != Some(OsStr::new("bin")) || generation.is_empty() {
+        return None;
+    }
+    let bin = executable_directory
+        .parent()?
+        .join("runtime")
+        .join(generation)
+        .join("bin");
+    let launcher = bin.join("fcitx5-launcher.exe");
+    (launcher.is_file()
+        && bin.join("fcitx5-engine.exe").is_file()
+        && bin.join("fcitx5-ui.exe").is_file())
+    .then_some(launcher)
+}
+
 fn temporary_path(path: &Path) -> PathBuf {
     let mut value = path.as_os_str().to_os_string();
     value.push(format!(
@@ -1418,6 +1455,52 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn top_level_launcher_hands_over_to_the_generation_copy() {
+        let root = std::env::temp_dir().join(format!(
+            "fcitx5-launcher-handover-{}-{}",
+            std::process::id(),
+            TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let bin = root.join("bin");
+        let runtime_bin = root.join("runtime").join("0123456789ab").join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(&runtime_bin).unwrap();
+        let generation = OsStr::new("0123456789ab");
+        // An incomplete generation keeps the top-level launcher in charge.
+        fs::write(runtime_bin.join("fcitx5-launcher.exe"), b"").unwrap();
+        assert_eq!(generation_launcher_in(&bin, generation), None);
+        fs::write(runtime_bin.join("fcitx5-engine.exe"), b"").unwrap();
+        fs::write(runtime_bin.join("fcitx5-ui.exe"), b"").unwrap();
+        assert_eq!(
+            generation_launcher_in(&bin, generation),
+            Some(runtime_bin.join("fcitx5-launcher.exe"))
+        );
+        assert_eq!(
+            generation_launcher_in(&bin, OsStr::new("ffffffffffff")),
+            None
+        );
+        // The generation copy itself never forwards again.
+        assert_eq!(generation_launcher_in(&runtime_bin, generation), None);
+        // A caller that chose its processes, generation or state file is never forwarded.
+        for options in [
+            LauncherOptions {
+                installed_defaults: true,
+                generation: Some(generation.to_os_string()),
+                ..LauncherOptions::default()
+            },
+            LauncherOptions {
+                installed_defaults: true,
+                engine_path: Some(runtime_bin.join("fcitx5-engine.exe")),
+                ..LauncherOptions::default()
+            },
+            LauncherOptions::default(),
+        ] {
+            assert_eq!(generation_launcher_for(&options, &bin), None);
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn startup_crashes_enter_safe_mode_without_respawn_loop() {

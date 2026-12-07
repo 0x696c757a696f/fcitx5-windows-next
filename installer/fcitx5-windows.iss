@@ -82,42 +82,103 @@ Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}
 Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\x86\fcitx5-tsf.dll"" ""{tmp}\Fcitx5Tsf\x86\fcitx5-tsf.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated; Check: IsWin64
 Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--register --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated
 Filename: "{app}\bin\fcitx5-register-x86.exe"; Parameters: "--register --dll ""{app}\tsf\x86\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsWin64
+; Switch over only now: the previous generation served input during the whole
+; copy. Its launcher saves user data and exits, hosts that still hold the old
+; TSF DLL follow the new generation on their next key, and the new launcher
+; starts right away so the gap stays short.
+Filename: "{app}\bin\fcitx5-control.exe"; Parameters: "--retire-generations"; Flags: runhidden waituntilterminated runasoriginaluser; Check: UpgradingExistingInstallCheck
+Filename: "{app}\bin\fcitx5-launcher.exe"; Parameters: "--background"; Flags: runhidden nowait runasoriginaluser; Check: UpgradingExistingInstallCheck
+Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--cleanup-install ""{app}"""; Flags: runhidden waituntilterminated
 Filename: "{app}\bin\fcitx5-config.exe"; Description: "Open Fcitx5 settings"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{app}\bin\fcitx5-register-x86.exe"; Parameters: "--unregister --dll ""{app}\tsf\x86\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsWin64; RunOnceId: "unregister-x86-tsf"
 Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; RunOnceId: "unregister-x64-tsf"
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\pending-delete"
+
 [Code]
 var
-  RestartFcitxAfterInstall: Boolean;
   UpgradingExistingInstall: Boolean;
 
+function UpgradingExistingInstallCheck: Boolean;
+begin
+  Result := UpgradingExistingInstall;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Control: String;
-  ResultCode: Integer;
 begin
   Result := '';
-  { An update replaces bin while the user's launcher, engine and UI may still
-    run. Stop them first: applications that keep the old TSF DLL loaded then
-    follow the new generation instead of talking to a second engine. }
-  Control := ExpandConstant('{app}\bin\fcitx5-control.exe');
-  UpgradingExistingInstall := FileExists(Control);
-  if FileExists(Control) and
-     ExecAsOriginalUser(Control, '--shutdown', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and
-     (ResultCode = 0) then
-  begin
-    RestartFcitxAfterInstall := True;
-    Sleep(2000);
+  UpgradingExistingInstall := FileExists(ExpandConstant('{app}\bin\fcitx5-control.exe'));
+end;
+
+{ Windows lets a running program or a loaded library be renamed, but not
+  overwritten. Move every such file below Directory into the pending-delete
+  folder so the new version can be written in its place while the input method
+  keeps running; fcitx5-updater --cleanup-install removes them once they are
+  free, or at the next restart. Files nothing holds open stay where they are
+  and are overwritten as usual. }
+procedure MoveOpenImagesAside(const Directory, Relative, PendingRoot: String);
+var
+  FindRec: TFindRec;
+  Path, Extension, Target: String;
+  Stream: TFileStream;
+  InUse: Boolean;
+begin
+  if not FindFirst(Directory + '\*', FindRec) then
+    Exit;
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+      begin
+        Path := Directory + '\' + FindRec.Name;
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+          MoveOpenImagesAside(Path, Relative + '\' + FindRec.Name, PendingRoot)
+        else
+        begin
+          Extension := Lowercase(ExtractFileExt(FindRec.Name));
+          if (Extension = '.exe') or (Extension = '.dll') then
+          begin
+            InUse := False;
+            try
+              Stream := TFileStream.Create(Path, fmOpenReadWrite or fmShareDenyNone);
+              Stream.Free;
+            except
+              InUse := True;
+            end;
+            if InUse then
+            begin
+              Target := PendingRoot + Relative + '\' + FindRec.Name;
+              ForceDirectories(ExtractFileDir(Target));
+              if RenameFile(Path, Target) then
+                Log('Moved open file aside: ' + Path)
+              else
+                Log('Could not move open file aside: ' + Path);
+            end;
+          end;
+        end;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
   end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Owner: String;
+  Owner, PendingRoot: String;
   ResultCode: Integer;
 begin
+  if (CurStep = ssInstall) and UpgradingExistingInstall then
+  begin
+    PendingRoot := ExpandConstant('{app}\pending-delete\') +
+      GetDateTimeString('yyyymmddhhnnss', #0, #0);
+    MoveOpenImagesAside(ExpandConstant('{app}\bin'), '\bin', PendingRoot);
+    MoveOpenImagesAside(ExpandConstant('{app}\lib'), '\lib', PendingRoot);
+    MoveOpenImagesAside(ExpandConstant('{app}\runtime\{#ReleaseGeneration}'),
+      '\runtime\{#ReleaseGeneration}', PendingRoot);
+  end;
   if CurStep = ssPostInstall then
   begin
     Owner := ExpandConstant('{param:UPDATEOWNER|builtin}');
@@ -135,9 +196,6 @@ begin
     if not UpgradingExistingInstall then
       ExecAsOriginalUser(ExpandConstant('{app}\bin\fcitx5-control.exe'),
         '--set-startup enabled', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    if RestartFcitxAfterInstall then
-      ExecAsOriginalUser(ExpandConstant('{app}\bin\fcitx5-launcher.exe'), '--background', '',
-        SW_HIDE, ewNoWait, ResultCode);
   end;
 end;
 

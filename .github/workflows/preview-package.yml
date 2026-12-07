@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/preview-package.yml
+      - installer/**
       - third_party/patches/**
       - tools/bootstrap-fcitx.ps1
       - tools/check-plugin-inventory.py
@@ -18,6 +19,7 @@ on:
       - tools/prepare-fork-plugins.ps1
       - tools/release-plugin-inventory.json
       - tools/stage-package.ps1
+      - tools/test-installer-upgrade.ps1
   workflow_dispatch:
 
 permissions:
@@ -164,6 +166,10 @@ jobs:
 
       - name: Build, test, and stage the unsigned package
         run: ./tools/verify-product.ps1 package -Version 0.1.0 -Channel nightly
+
+      - name: Update the installed input method while it runs
+        timeout-minutes: 20
+        run: ./tools/test-installer-upgrade.ps1 -Version 0.1.0 -Channel nightly
 
       - name: Verify the pinned fork plugins against the staged runtime
         timeout-minutes: 30

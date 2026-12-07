@@ -4746,6 +4746,141 @@ pub mod update {
         Ok(true)
     }
 
+    /// Directory, under the installation root, where the installer moves files that a running
+    /// process kept open, so it can write the new version next to them.
+    pub const PENDING_DELETE_DIRECTORY: &str = "pending-delete";
+
+    #[derive(Clone, Debug, Default, Eq, PartialEq)]
+    pub struct InstallCleanupSummary {
+        /// Old runtime generations removed now.
+        pub generations_removed: Vec<String>,
+        /// Old runtime generations still in use; the next update removes them.
+        pub generations_in_use: Vec<String>,
+        /// Files and directories Windows deletes at the next restart.
+        pub scheduled_for_reboot: usize,
+        /// Leftovers that could neither be deleted nor scheduled.
+        pub failed: usize,
+    }
+
+    /// Whether a process still runs from, or has loaded a module of, `directory`. Windows
+    /// refuses write access to a mapped executable image, so a failed write open of any
+    /// program or library means the generation is still in use.
+    fn directory_images_in_use(directory: &Path) -> bool {
+        let Ok(entries) = fs::read_dir(directory) else {
+            return false;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else {
+                return true;
+            };
+            if kind.is_dir() {
+                if directory_images_in_use(&path) {
+                    return true;
+                }
+                continue;
+            }
+            let image = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|value| {
+                    value.eq_ignore_ascii_case("exe") || value.eq_ignore_ascii_case("dll")
+                });
+            if image && fs::OpenOptions::new().write(true).open(&path).is_err() {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Deletes `path` and everything below it. What a running process keeps open is
+    /// registered for deletion at the next restart, files before their directories so the
+    /// directories are empty by then.
+    fn remove_tree_or_schedule(path: &Path, summary: &mut InstallCleanupSummary) {
+        let Ok(metadata) = fs::symlink_metadata(path) else {
+            return;
+        };
+        if metadata.is_dir() && !metadata.file_type().is_symlink() {
+            if let Ok(entries) = fs::read_dir(path) {
+                for entry in entries.filter_map(Result::ok) {
+                    remove_tree_or_schedule(&entry.path(), summary);
+                }
+            }
+            if fs::remove_dir(path).is_err() {
+                if win32_fs_adapter::schedule_delete_on_reboot(path).is_ok() {
+                    summary.scheduled_for_reboot += 1;
+                } else {
+                    summary.failed += 1;
+                }
+            }
+            return;
+        }
+        let removed = if metadata.is_dir() {
+            fs::remove_dir(path)
+        } else {
+            win32_fs_adapter::delete_file(path)
+        };
+        if removed.is_err() {
+            if win32_fs_adapter::schedule_delete_on_reboot(path).is_ok() {
+                summary.scheduled_for_reboot += 1;
+            } else {
+                summary.failed += 1;
+            }
+        }
+    }
+
+    /// Removes what an update leaves behind: runtime generations other than the current one
+    /// once nothing runs from them, files the installer moved aside because they were open,
+    /// and renamed TSF DLLs that applications no longer hold.
+    pub fn cleanup_install_leftovers(root: &Path) -> Result<InstallCleanupSummary, String> {
+        if !root.is_absolute() || path_contains_reparse_component(root).unwrap_or(true) {
+            return Err("installation root is invalid".to_owned());
+        }
+        let mut summary = InstallCleanupSummary::default();
+        let state = read_runtime_generation_state(root)?;
+        let current = ascii_from_buffer(&state.current_generation)?;
+        let runtime = root.join("runtime");
+        // Without a published current generation every runtime directory may be the live
+        // one, so none of them is touched.
+        if generation_token(&current) && runtime.join(&current).is_dir() {
+            if let Ok(entries) = fs::read_dir(&runtime) {
+                let mut generations = entries
+                    .filter_map(Result::ok)
+                    .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                    .filter_map(|entry| entry.file_name().to_str().map(ToOwned::to_owned))
+                    .filter(|name| *name != current && generation_token(name))
+                    .collect::<Vec<_>>();
+                generations.sort();
+                for generation in generations {
+                    let directory = runtime.join(&generation);
+                    if directory_images_in_use(&directory) {
+                        summary.generations_in_use.push(generation);
+                        continue;
+                    }
+                    if fs::remove_dir_all(&directory).is_err() {
+                        remove_tree_or_schedule(&directory, &mut summary);
+                    }
+                    summary.generations_removed.push(generation);
+                }
+            }
+        }
+        let pending = root.join(PENDING_DELETE_DIRECTORY);
+        if pending.is_dir() && fs::remove_dir_all(&pending).is_err() {
+            remove_tree_or_schedule(&pending, &mut summary);
+        }
+        for architecture in ["x64", "x86"] {
+            let pending_tsf = cleanup_old_tsf_dlls(&root.join("tsf").join(architecture))?;
+            for path in pending_tsf {
+                if win32_fs_adapter::schedule_delete_on_reboot(&path).is_ok() {
+                    summary.scheduled_for_reboot += 1;
+                } else {
+                    summary.failed += 1;
+                }
+            }
+        }
+        Ok(summary)
+    }
+
     fn ascii_from_buffer(buffer: &[u8]) -> Result<String, String> {
         String::from_utf8(
             buffer
@@ -8256,6 +8391,70 @@ mod tests {
                 .is_err()
         );
 
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn install_cleanup_removes_only_idle_old_generations() {
+        let root = std::env::temp_dir().join(format!(
+            "fcitx5-package-core-install-cleanup-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let generation_file = |generation: &str, relative: &str| {
+            let path = root.join("runtime").join(generation).join(relative);
+            fs::create_dir_all(path.parent().unwrap()).expect("generation directory");
+            fs::write(&path, generation).expect("generation file");
+            path
+        };
+        generation_file("aaaaaaaaaaaa", "bin/fcitx5-engine.exe");
+        generation_file("aaaaaaaaaaaa", "share/fcitx5/data.txt");
+        let busy = generation_file("bbbbbbbbbbbb", "lib/fcitx5/addon.dll");
+        generation_file("cccccccccccc", "bin/fcitx5-engine.exe");
+        fs::create_dir_all(root.join("runtime").join("Not-A-Generation")).unwrap();
+        let moved = root.join("pending-delete/1/bin/fcitx5-config.exe");
+        fs::create_dir_all(moved.parent().unwrap()).unwrap();
+        fs::write(&moved, b"old").unwrap();
+        let old_tsf = root.join("tsf/x64/fcitx5-tsf.old.aaaaaaaaaaaa.1.dll");
+        fs::create_dir_all(old_tsf.parent().unwrap()).unwrap();
+        fs::write(&old_tsf, b"old").unwrap();
+
+        // Without a published current generation nothing under runtime is removed.
+        let summary = update::cleanup_install_leftovers(&root).expect("cleanup");
+        assert!(summary.generations_removed.is_empty());
+        assert!(root.join("runtime/aaaaaaaaaaaa").is_dir());
+        assert!(!root.join("pending-delete").exists());
+        assert!(!old_tsf.exists());
+
+        update::publish_runtime_generation(&root, "cccccccccccc", "build")
+            .expect("current generation publishes");
+        // An exclusive handle stands in for a loaded module of a running engine.
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&busy)
+                .expect("busy module opens")
+        };
+        let summary = update::cleanup_install_leftovers(&root).expect("cleanup");
+        assert_eq!(summary.generations_removed, vec!["aaaaaaaaaaaa".to_owned()]);
+        assert_eq!(summary.generations_in_use, vec!["bbbbbbbbbbbb".to_owned()]);
+        assert_eq!(summary.failed, 0);
+        assert!(!root.join("runtime/aaaaaaaaaaaa").exists());
+        assert!(busy.is_file());
+        assert!(root
+            .join("runtime/cccccccccccc/bin/fcitx5-engine.exe")
+            .is_file());
+        assert!(root.join("runtime/Not-A-Generation").is_dir());
+        drop(held);
+
+        let summary = update::cleanup_install_leftovers(&root).expect("cleanup");
+        assert_eq!(summary.generations_removed, vec!["bbbbbbbbbbbb".to_owned()]);
+        assert!(summary.generations_in_use.is_empty());
+        assert!(!root.join("runtime/bbbbbbbbbbbb").exists());
+        assert!(update::cleanup_install_leftovers(Path::new("relative")).is_err());
         let _ = fs::remove_dir_all(root);
     }
 

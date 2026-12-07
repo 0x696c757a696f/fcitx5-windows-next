@@ -79,7 +79,7 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "Usage: fcitx5-control [--data-root PATH] ",
     "--status|--diagnostics-plan|--restart-engine|--validate-config FILE|--apply-config FILE|",
     "--reset-config|--get-startup|--set-startup enabled|disabled|",
-    "--get-input-methods|--set-input-method ID|--shutdown|",
+    "--get-input-methods|--set-input-method ID|--shutdown|--retire-generations|",
     "--themes-list|--themes-detail ID|--themes-export ID|--themes-export-to ID FILE|",
     "--themes-import FILE|",
     "--themes-duplicate SOURCE_ID NEW_ID|--themes-delete ID|",
