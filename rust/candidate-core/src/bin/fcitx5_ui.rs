@@ -1674,7 +1674,7 @@ fn synthetic_preview(host: &mut Host, scroll_demo: bool) {
             CandidateRecord {
                 id: 1,
                 label_utf8: b"1".to_vec(),
-                text_utf8: "输入法".as_bytes().to_vec(),
+                text_utf8: "1\u{FE0F}\u{20E3}|#\u{FE0F}\u{20E3}|1\u{20E3}|\u{1F51F}|😀|🇨🇳".as_bytes().to_vec(),
                 comment_utf8: "shūrùfǎ".as_bytes().to_vec(),
             },
             CandidateRecord {
