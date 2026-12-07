@@ -64,7 +64,7 @@ pub(crate) struct RecipeFile {
 /// Repositories the download list offers: complete community schemes, each
 /// with its own dictionaries. Nothing here ships with the program; a scheme
 /// is downloaded only when the user installs it.
-pub(crate) const RECIPES: [Recipe; 16] = [
+pub(crate) const RECIPES: [Recipe; 17] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
@@ -146,6 +146,15 @@ pub(crate) const RECIPES: [Recipe; 16] = [
         summary_key: "rime.recipe.wubi86_jidian_hint",
         folder: None,
         release_asset: None,
+        extra: None,
+    },
+    Recipe {
+        // 冰雪拼音: 冰雪四拼, 冰雪双拼 and the other snow schemes in one ZIP.
+        repository: "rimeinn/rime-snow-pinyin",
+        name_key: "rime.recipe.snow",
+        summary_key: "rime.recipe.snow_hint",
+        folder: None,
+        release_asset: Some("snow-pinyin."),
         extra: None,
     },
     Recipe {
