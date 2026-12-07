@@ -30,6 +30,9 @@ const WINHTTP_QUERY_FLAG_NUMBER: Dword = 0x2000_0000;
 const MOVEFILE_WRITE_THROUGH: Dword = 0x0000_0008;
 const MAXIMUM_MANIFEST_BYTES: u64 = 1024 * 1024;
 const MAXIMUM_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
+/// Rime data from GitHub: repository archives and release files such as
+/// grammar models, which run to a few hundred megabytes.
+const MAXIMUM_SCHEME_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
 /// Hosts a Rime scheme repository archive may be requested from; GitHub then
 /// redirects to its archive host.
 const SCHEME_ARCHIVE_HOSTS: [&str; 2] = ["github.com", "codeload.github.com"];
@@ -438,8 +441,8 @@ enum Expected<'a> {
     Hash(&'a str),
     /// Signed metadata, verified by the caller; small.
     SignedMetadata,
-    /// A Rime scheme repository archive from GitHub, which Rime's own
-    /// installer (plum) downloads the same way without a signature.
+    /// A Rime scheme repository archive or release file from GitHub, which
+    /// Rime's own installer (plum) downloads the same way without a signature.
     SchemeArchive,
 }
 
@@ -460,7 +463,8 @@ fn download(url: &OsStr, expected: Expected<'_>, destination: &Path) -> Result<(
         ));
     }
     let maximum = match expected {
-        Expected::Hash(_) | Expected::SchemeArchive => MAXIMUM_DOWNLOAD_BYTES,
+        Expected::Hash(_) => MAXIMUM_DOWNLOAD_BYTES,
+        Expected::SchemeArchive => MAXIMUM_SCHEME_DOWNLOAD_BYTES,
         Expected::SignedMetadata => MAXIMUM_MANIFEST_BYTES,
     };
     let expected = match expected {

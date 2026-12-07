@@ -40,6 +40,18 @@ pub(crate) struct Recipe {
     pub name_key: &'static str,
     /// Locale key of the one-line description.
     pub summary_key: &'static str,
+    /// A data file the scheme can use that its repository does not hold.
+    pub extra: Option<RecipeFile>,
+}
+
+/// A single file published next to a scheme (a release asset), installed
+/// into the user folder under `file_name`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RecipeFile {
+    pub url: &'static str,
+    pub file_name: &'static str,
+    pub name_key: &'static str,
+    pub summary_key: &'static str,
 }
 
 /// Repositories the download list offers: the most used community pinyin
@@ -49,16 +61,26 @@ pub(crate) const RECIPES: [Recipe; 3] = [
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
         summary_key: "rime.recipe.ice_hint",
+        extra: None,
     },
     Recipe {
         repository: "amzxyz/rime_wanxiang",
         name_key: "rime.recipe.wanxiang",
         summary_key: "rime.recipe.wanxiang_hint",
+        // wanxiang.schema.yaml names this model (`grammar/language`); Rime
+        // uses it once the file is in the user folder.
+        extra: Some(RecipeFile {
+            url: "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+            file_name: "wanxiang-lts-zh-hans.gram",
+            name_key: "rime.recipe.wanxiang_grammar",
+            summary_key: "rime.recipe.wanxiang_grammar_hint",
+        }),
     },
     Recipe {
         repository: "gaboolic/rime-frost",
         name_key: "rime.recipe.frost",
         summary_key: "rime.recipe.frost_hint",
+        extra: None,
     },
 ];
 

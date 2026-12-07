@@ -351,4 +351,9 @@
   ,"settings.fcitx.group.system": "系統"
   ,"rime.recipe.wanxiang": "萬象拼音"
   ,"rime.recipe.wanxiang_hint": "全拼與各種雙拼，支援輔助碼，詞庫與語料持續更新"
+  ,"rime.recipe.wanxiang_grammar": "萬象語法模型"
+  ,"rime.recipe.wanxiang_grammar_hint": "讓萬象整句輸入更準確（幾百 MB）"
+  ,"rime.plum.download": "下載"
+  ,"rime.plum.update": "更新"
+  ,"rime.status.file_installed": "{name} 已安裝，Rime 正在重新部署。"
 }

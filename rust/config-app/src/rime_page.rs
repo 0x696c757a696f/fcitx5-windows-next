@@ -5,7 +5,7 @@
 //! installer (plum, "东风破") does. Every change is written at once and Rime
 //! redeploys right after.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,16 +15,16 @@ use std::time::Duration;
 use windui::core::EventCtx;
 use windui::prelude::{
     signal as windui_signal, Align as WindUiAlign, App as WindUiApp, Element as WindUiElement,
-    Intent as WindUiIntent, PickDialog, Role as WindUiRole, Sender as WindUiSender,
-    Signal as WindUiSignal, Truncate as WindUiTruncate,
+    Insets as WindUiInsets, Intent as WindUiIntent, PickDialog, Role as WindUiRole,
+    Sender as WindUiSender, Signal as WindUiSignal, Truncate as WindUiTruncate,
 };
 
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
 use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
     archive_root, enabled_schemes, import_path, installed_schemes, repository_archive_url,
-    save_enabled_schemes, scheme_file_target, scheme_ids_in, Scheme, MAXIMUM_ARCHIVE_TOTAL_BYTES,
-    MAXIMUM_FILE_BYTES, RECIPES,
+    save_enabled_schemes, scheme_file_target, scheme_ids_in, RecipeFile, Scheme,
+    MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
 use super::{
@@ -75,6 +75,8 @@ pub(crate) struct RimePage {
     status: WindUiSignal<String>,
     busy: WindUiSignal<bool>,
     repository: WindUiSignal<String>,
+    /// Which recipe data files (such as a grammar model) are in the user folder.
+    present_files: WindUiSignal<BTreeSet<&'static str>>,
     sender: WindUiSignal<Option<WindUiSender<RimeMessage>>>,
 }
 
@@ -89,6 +91,7 @@ impl RimePage {
             status: windui_signal(locale.text("rime.status.loading")),
             busy: windui_signal(false),
             repository: windui_signal(String::new()),
+            present_files: windui_signal(BTreeSet::new()),
             sender: windui_signal(None),
         };
         let receive_locale = locale.clone();
@@ -224,6 +227,14 @@ impl RimePage {
         self.order.set(order);
         self.switches.set(switches);
         self.rows.set(rows);
+        self.present_files.set(
+            RECIPES
+                .iter()
+                .filter_map(|recipe| recipe.extra)
+                .filter(|file| paths.user.join(file.file_name).is_file())
+                .map(|file| file.file_name)
+                .collect(),
+        );
     }
 
     /// The switcher list the switches ask for: the written order, then the
@@ -351,7 +362,7 @@ impl RimePage {
         self.spawn(move |_| {
             let before = scheme_ids_in(&paths.user);
             RimeMessage::Installed(
-                download_scheme_archive(&url)
+                download_from_github(&url, "zip")
                     .and_then(|archive| {
                         let result = extract_scheme_archive(&paths.user, &archive.0);
                         drop(archive);
@@ -364,6 +375,33 @@ impl RimePage {
                             scheme_ids_in(&paths.user)
                                 .len()
                                 .saturating_sub(before.len()),
+                        )
+                    })
+                    .map_err(|error| locale.format("rime.error.download", &[("error", &error)])),
+            )
+        });
+    }
+
+    /// Downloads a recipe's data file into the user folder, replacing an
+    /// older copy only once the new one is complete.
+    fn download_file(self, file: RecipeFile, locale: &LocaleCatalog) {
+        let Some(paths) = self.paths.get() else {
+            return;
+        };
+        self.busy.set(true);
+        self.status.set(locale.format(
+            "rime.status.downloading",
+            &[("repository", &locale.text(file.name_key))],
+        ));
+        let locale = locale.clone();
+        self.spawn(move |_| {
+            RimeMessage::Installed(
+                download_from_github(file.url, "part")
+                    .and_then(|download| install_file(&download.0, &paths.user, file.file_name))
+                    .map(|()| {
+                        locale.format(
+                            "rime.status.file_installed",
+                            &[("name", &locale.text(file.name_key))],
                         )
                     })
                     .map_err(|error| locale.format("rime.error.download", &[("error", &error)])),
@@ -573,6 +611,9 @@ impl RimePage {
                             .on_click(move |_| self.download(recipe.repository, &recipe_locale)),
                     ),
             );
+            if let Some(file) = recipe.extra {
+                recipes = recipes.child(self.recipe_file_row(file, locale));
+            }
         }
         let custom_locale = locale.clone();
         let plum_card = windui_settings_card(
@@ -631,6 +672,64 @@ impl RimePage {
                 .child(import_card)
                 .child(folder_card),
         )
+    }
+
+    /// A recipe's extra data file, under its recipe.
+    fn recipe_file_row(self, file: RecipeFile, locale: &LocaleCatalog) -> WindUiElement {
+        let idle = move || !self.busy.get();
+        let present = move || {
+            self.present_files
+                .with(|files| files.contains(file.file_name))
+        };
+        let download_locale = locale.clone();
+        let update_locale = locale.clone();
+        WindUiElement::row()
+            .width_match()
+            .cross(WindUiAlign::Center)
+            .spacing(SPACE_SM)
+            .padding_edges(WindUiInsets::new(
+                SPACE_LG + SPACE_SM,
+                SPACE_XS,
+                SPACE_SM,
+                SPACE_XS,
+            ))
+            .child(
+                WindUiElement::col()
+                    .weight(1.0)
+                    .spacing(2)
+                    .child(
+                        WindUiElement::label(locale.text(file.name_key))
+                            .font_size(TEXT_SM)
+                            .max_lines(1),
+                    )
+                    .child(
+                        WindUiElement::label(format!(
+                            "{} · {}",
+                            locale.text(file.summary_key),
+                            file.file_name
+                        ))
+                        .font_size(TEXT_XS)
+                        .fg_role(WindUiRole::TextMuted)
+                        .max_lines(1)
+                        .truncate(WindUiTruncate::Middle),
+                    ),
+            )
+            .child(
+                WindUiElement::button(locale.text("rime.plum.download"))
+                    .small()
+                    .outline()
+                    .enabled_when(idle)
+                    .visible_when(move || !present())
+                    .on_click(move |_| self.download_file(file, &download_locale)),
+            )
+            .child(
+                WindUiElement::button(locale.text("rime.plum.update"))
+                    .small()
+                    .outline()
+                    .enabled_when(idle)
+                    .visible_when(present)
+                    .on_click(move |_| self.download_file(file, &update_locale)),
+            )
     }
 
     fn scheme_row(self, row: SchemeRow, locale: &LocaleCatalog) -> WindUiElement {
@@ -730,14 +829,28 @@ impl Drop for DownloadedArchive {
     }
 }
 
-/// Downloads a GitHub repository archive with the package downloader.
-fn download_scheme_archive(url: &str) -> Result<DownloadedArchive, String> {
+/// Copies a downloaded file into `directory` as `name`: it is written next
+/// to its final place first, so Rime never reads half a file.
+fn install_file(source: &Path, directory: &Path, name: &str) -> Result<(), String> {
+    std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    let partial = directory.join(format!("{name}.part"));
+    let result = std::fs::copy(source, &partial)
+        .and_then(|_| std::fs::rename(&partial, directory.join(name)));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    result.map_err(|error| error.to_string())
+}
+
+/// Downloads a GitHub repository archive or release file with the package
+/// downloader, into a temporary file with the given extension.
+fn download_from_github(url: &str, extension: &str) -> Result<DownloadedArchive, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let downloader = std::env::current_exe()
         .map_err(|error| error.to_string())?
         .with_file_name("fcitx5-downloader.exe");
     let destination = std::env::temp_dir().join(format!(
-        "fcitx5-rime-scheme-{}-{}.zip",
+        "fcitx5-rime-download-{}-{}.{extension}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
