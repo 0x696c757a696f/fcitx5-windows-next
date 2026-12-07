@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "{name} is deleted."
   ,"rime.error.grammar": "Could not change the grammar model: {error}"
   ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
+  ,"rime.sync.section": "පරිශීලක දත්ත සමමුහූර්ත කරන්න"
+  ,"rime.sync.hint": "ඉගෙන ගත් වචන සමමුහූර්ත ෆෝල්ඩරය සමඟ ඒකාබද්ධ කර සැකසුම් එහි උපස්ථ කරයි. OneDrive වැනි වලාකුළු ෆෝල්ඩරයක් තෝරා එක් එක් පරිගණකයේ සමමුහූර්ත කරන්න."
+  ,"rime.sync.now": "දැන් සමමුහූර්ත කරන්න"
+  ,"rime.sync.choose": "සමමුහූර්ත ෆෝල්ඩරය තෝරන්න"
+  ,"rime.sync.reset": "පෙරනිමිය භාවිත කරන්න"
+  ,"rime.sync.pick": "Rime සමමුහූර්ත ෆෝල්ඩරය තෝරන්න"
+  ,"rime.status.syncing": "පසුබිමේ පරිශීලක දත්ත සමමුහූර්ත කරමින්…"
+  ,"rime.status.sync_folder": "සමමුහූර්ත ෆෝල්ඩරය වෙනස් කළා."
+  ,"rime.error.sync": "සමමුහූර්තය අසාර්ථකයි: {error}"
 }

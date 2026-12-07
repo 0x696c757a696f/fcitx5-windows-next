@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "{name} is deleted."
   ,"rime.error.grammar": "Could not change the grammar model: {error}"
   ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
+  ,"rime.sync.section": "Sync user data"
+  ,"rime.sync.hint": "Merges your learned words with the sync folder and backs up your settings there. Point it at a cloud drive folder (such as OneDrive) and sync on each computer."
+  ,"rime.sync.now": "Sync now"
+  ,"rime.sync.choose": "Choose sync folder"
+  ,"rime.sync.reset": "Use default"
+  ,"rime.sync.pick": "Choose the Rime sync folder"
+  ,"rime.status.syncing": "Syncing user data in the background…"
+  ,"rime.status.sync_folder": "Sync folder changed."
+  ,"rime.error.sync": "Sync failed: {error}"
 }

@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "{name} is deleted."
   ,"rime.error.grammar": "Could not change the grammar model: {error}"
   ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
+  ,"rime.sync.section": "Đồng bộ dữ liệu người dùng"
+  ,"rime.sync.hint": "Gộp các từ đã học với thư mục đồng bộ và sao lưu cài đặt vào đó. Hãy chọn một thư mục đám mây (như OneDrive) và đồng bộ trên từng máy."
+  ,"rime.sync.now": "Đồng bộ ngay"
+  ,"rime.sync.choose": "Chọn thư mục đồng bộ"
+  ,"rime.sync.reset": "Dùng mặc định"
+  ,"rime.sync.pick": "Chọn thư mục đồng bộ Rime"
+  ,"rime.status.syncing": "Đang đồng bộ dữ liệu người dùng ở nền…"
+  ,"rime.status.sync_folder": "Đã đổi thư mục đồng bộ."
+  ,"rime.error.sync": "Đồng bộ thất bại: {error}"
 }

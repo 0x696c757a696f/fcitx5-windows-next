@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "已刪除 {name}。"
   ,"rime.error.grammar": "無法變更語法模型：{error}"
   ,"rime.grammar.hint": "語法模型能讓整句輸入更準確。下載後點「使用」，白霜、霧凇、萬象會改用它，並自動重新部署 Rime；點「停用」恢復各方案自帶的設定。"
+  ,"rime.sync.section": "同步使用者資料"
+  ,"rime.sync.hint": "把學到的詞和同步資料夾裡的詞合併，並把設定備份過去。設成 OneDrive 之類的雲端資料夾，在每台電腦上按一次同步即可。"
+  ,"rime.sync.now": "立即同步"
+  ,"rime.sync.choose": "選擇同步資料夾"
+  ,"rime.sync.reset": "恢復預設"
+  ,"rime.sync.pick": "選擇中州韻同步資料夾"
+  ,"rime.status.syncing": "正在背景同步使用者資料…"
+  ,"rime.status.sync_folder": "已變更同步資料夾。"
+  ,"rime.error.sync": "同步失敗：{error}"
 }

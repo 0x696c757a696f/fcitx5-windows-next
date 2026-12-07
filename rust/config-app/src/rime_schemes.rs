@@ -716,6 +716,59 @@ fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
     })
 }
 
+/// Where Rime keeps its own install settings, the sync folder among them.
+const INSTALLATION_FILE: &str = "installation.yaml";
+const SYNC_DIR_KEY: &str = "sync_dir:";
+
+/// The sync folder set in `installation.yaml`, if any. Without one Rime
+/// syncs to `sync` in the user folder.
+pub(crate) fn sync_dir(user_dir: &Path) -> Option<PathBuf> {
+    let text = read_text(&user_dir.join(INSTALLATION_FILE))?;
+    let value = text
+        .lines()
+        .find_map(|line| line.strip_prefix(SYNC_DIR_KEY))?
+        .trim();
+    let value = match value
+        .strip_prefix('\'')
+        .and_then(|inner| inner.strip_suffix('\''))
+    {
+        Some(inner) => inner.replace("''", "'"),
+        None => scalar(value),
+    };
+    (!value.is_empty()).then(|| PathBuf::from(value))
+}
+
+/// `installation.yaml` with the sync folder set to `dir`, or removed.
+pub(crate) fn with_sync_dir(existing: &str, dir: Option<&Path>) -> String {
+    let mut lines: Vec<String> = existing
+        .lines()
+        .filter(|line| !line.starts_with(SYNC_DIR_KEY))
+        .map(str::to_owned)
+        .collect();
+    if let Some(dir) = dir {
+        lines.push(format!(
+            "{SYNC_DIR_KEY} '{}'",
+            dir.to_string_lossy().replace('\'', "''")
+        ));
+    }
+    let mut text = lines.join("\n");
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text
+}
+
+/// Sets the sync folder, or goes back to Rime's default with `None`.
+pub(crate) fn set_sync_dir(user_dir: &Path, dir: Option<&Path>) -> io::Result<()> {
+    let path = user_dir.join(INSTALLATION_FILE);
+    let existing = read_text(&path).unwrap_or_default();
+    if dir.is_none() && sync_dir(user_dir).is_none() {
+        return Ok(());
+    }
+    fs::create_dir_all(user_dir)?;
+    write_atomically(&path, &with_sync_dir(&existing, dir))
+}
+
 /// Sets the schemes the switcher offers. A `default.custom.yaml` this cannot
 /// edit in place is kept next to the new one as `.bak`.
 pub(crate) fn save_enabled_schemes(user_dir: &Path, ids: &[String]) -> io::Result<()> {
@@ -1283,5 +1336,32 @@ mod tests {
         for invalid in ["", "rime", "a/b/c", "../x/y", "a/b@", "a b/c", "a/b@x?y"] {
             assert_eq!(repository_archive_url(invalid), None, "{invalid}");
         }
+    }
+
+    #[test]
+    fn sets_and_clears_the_sync_folder() {
+        let dir = std::env::temp_dir().join(format!("rime-sync-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join(INSTALLATION_FILE),
+            "distribution_code_name: fcitx-rime\ninstallation_id: abc\nsync_dir: old\n",
+        )
+        .unwrap();
+        assert_eq!(sync_dir(&dir), Some(PathBuf::from("old")));
+        let target = Path::new(r"D:\OneDrive\Rime's sync");
+        set_sync_dir(&dir, Some(target)).unwrap();
+        let text = fs::read_to_string(dir.join(INSTALLATION_FILE)).unwrap();
+        assert_eq!(
+            text,
+            "distribution_code_name: fcitx-rime\ninstallation_id: abc\nsync_dir: 'D:\\OneDrive\\Rime''s sync'\n"
+        );
+        assert_eq!(sync_dir(&dir).as_deref(), Some(target));
+        set_sync_dir(&dir, None).unwrap();
+        assert_eq!(sync_dir(&dir), None);
+        assert!(fs::read_to_string(dir.join(INSTALLATION_FILE))
+            .unwrap()
+            .contains("installation_id: abc"));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

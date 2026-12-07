@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "已删除 {name}。"
   ,"rime.error.grammar": "无法更改语法模型：{error}"
   ,"rime.grammar.hint": "语法模型能让整句输入更准确。下载后点「使用」，白霜、雾凇、万象会改用它，并自动重新部署 Rime；点「停用」恢复各方案自带的设置。"
+  ,"rime.sync.section": "同步用户数据"
+  ,"rime.sync.hint": "把学到的词和同步文件夹里的词合并，并把设置备份过去。设成 OneDrive 之类的网盘文件夹，在每台电脑上点一次同步即可。"
+  ,"rime.sync.now": "立即同步"
+  ,"rime.sync.choose": "选择同步文件夹"
+  ,"rime.sync.reset": "恢复默认"
+  ,"rime.sync.pick": "选择中州韵同步文件夹"
+  ,"rime.status.syncing": "正在后台同步用户数据…"
+  ,"rime.status.sync_folder": "已更改同步文件夹。"
+  ,"rime.error.sync": "同步失败：{error}"
 }

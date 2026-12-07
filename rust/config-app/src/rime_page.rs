@@ -24,8 +24,8 @@ use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
     archive_root, enabled_grammar, enabled_schemes, import_path, installed_schemes,
     latest_release_url, reapply_grammar, release_asset_url, repository_archive_url,
-    save_enabled_schemes, scheme_file_target, scheme_ids_in, set_grammar, RecipeFile, Scheme,
-    GRAMMAR_MODELS, MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
+    save_enabled_schemes, scheme_file_target, scheme_ids_in, set_grammar, set_sync_dir, sync_dir,
+    RecipeFile, Scheme, GRAMMAR_MODELS, MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
 use super::{
@@ -34,6 +34,7 @@ use super::{
 
 const RIME_PATHS_URI: &str = "fcitx://config/windows/rime";
 const RIME_DEPLOY_URI: &str = "fcitx://config/windows/rime/deploy";
+const RIME_SYNC_URI: &str = "fcitx://config/windows/rime/sync";
 /// A repository download can be large (rime-ice is tens of megabytes).
 const DOWNLOAD_TIMEOUT_MS: u32 = 30 * 60 * 1000;
 const DOWNLOAD_OUTPUT_BYTES: usize = 64 * 1024;
@@ -65,6 +66,7 @@ enum RimeMessage {
     /// downloaded but not in use does not).
     Changed(Result<String, String>, bool),
     Deployed(Result<(), String>),
+    Synced(Result<(), String>),
 }
 
 #[derive(Clone, Copy)]
@@ -83,6 +85,8 @@ pub(crate) struct RimePage {
     present_files: WindUiSignal<BTreeSet<&'static str>>,
     /// The grammar model turned on, by file name.
     grammar_in_use: WindUiSignal<Option<&'static str>>,
+    /// The folder Rime syncs user data to, for display.
+    sync_folder: WindUiSignal<String>,
     sender: WindUiSignal<Option<WindUiSender<RimeMessage>>>,
 }
 
@@ -99,6 +103,7 @@ impl RimePage {
             repository: windui_signal(String::new()),
             present_files: windui_signal(BTreeSet::new()),
             grammar_in_use: windui_signal(None),
+            sync_folder: windui_signal(String::new()),
             sender: windui_signal(None),
         };
         let receive_locale = locale.clone();
@@ -189,6 +194,16 @@ impl RimePage {
                     }
                 }
             }
+            RimeMessage::Synced(Ok(())) => {
+                let message = locale.text("rime.status.syncing");
+                self.status.set(message.clone());
+                ctx.toast_ok(message);
+            }
+            RimeMessage::Synced(Err(error)) => {
+                let message = locale.format("rime.error.sync", &[("error", &locale.text(&error))]);
+                self.status.set(message.clone());
+                ctx.toast_err(message);
+            }
             RimeMessage::Deployed(Ok(())) => self.status.set(locale.text("rime.status.deployed")),
             RimeMessage::Deployed(Err(error)) => {
                 let message = locale.format(
@@ -249,6 +264,12 @@ impl RimePage {
         );
         self.grammar_in_use
             .set(enabled_grammar(&paths.user).map(|model| model.file_name));
+        self.sync_folder.set(
+            sync_dir(&paths.user)
+                .unwrap_or_else(|| paths.user.join("sync"))
+                .display()
+                .to_string(),
+        );
     }
 
     /// The switcher list the switches ask for: the written order, then the
@@ -317,6 +338,40 @@ impl RimePage {
     fn deploy(self) {
         self.spawn(|root| {
             RimeMessage::Deployed(engine_set(root, RIME_DEPLOY_URI, &Tree::default()))
+        });
+    }
+
+    /// Merges the user dictionaries with the sync folder and backs up the
+    /// user's settings there; Rime does the work in the background.
+    fn sync(self) {
+        self.spawn(|root| RimeMessage::Synced(engine_set(root, RIME_SYNC_URI, &Tree::default())));
+    }
+
+    /// Points the sync folder at `dir`, or back at Rime's default.
+    fn set_sync_folder(self, dir: Option<PathBuf>, locale: &LocaleCatalog) {
+        let Some(paths) = self.paths.get() else {
+            return;
+        };
+        let locale = locale.clone();
+        self.spawn(move |_| {
+            RimeMessage::Changed(
+                set_sync_dir(&paths.user, dir.as_deref())
+                    .map(|()| locale.text("rime.status.sync_folder"))
+                    .map_err(|error| {
+                        locale.format("rime.error.sync", &[("error", &error.to_string())])
+                    }),
+                false,
+            )
+        });
+    }
+
+    fn pick_sync_folder(self, ctx: &mut EventCtx, locale: &LocaleCatalog) {
+        let title = locale.text("rime.sync.pick");
+        let locale = locale.clone();
+        ctx.request_pick_folder(PickDialog::new().title(title), move |picked| {
+            if let Some(folder) = picked {
+                self.set_sync_folder(Some(folder), &locale);
+            }
         });
     }
 
@@ -537,6 +592,9 @@ impl RimePage {
                 .unwrap_or_default()
         });
         let deploy_locale = locale.clone();
+        let sync_locale = locale.clone();
+        let choose_locale = locale.clone();
+        let reset_locale = locale.clone();
 
         let status = WindUiElement::row()
             .width_match()
@@ -590,6 +648,50 @@ impl RimePage {
                                     self.status.set(deploy_locale.text("rime.status.deploying"));
                                     self.deploy();
                                 }),
+                        ),
+                )
+                .child(windui_settings_section_title(
+                    &locale.text("rime.sync.section"),
+                ))
+                .child(
+                    WindUiElement::label(locale.text("rime.sync.hint"))
+                        .font_size(TEXT_XS)
+                        .fg_role(WindUiRole::TextMuted),
+                )
+                .child(
+                    WindUiElement::label_signal(self.sync_folder)
+                        .font_size(TEXT_XS)
+                        .fg_role(WindUiRole::TextMuted)
+                        .max_lines(2)
+                        .truncate(WindUiTruncate::Middle),
+                )
+                .child(
+                    WindUiElement::row()
+                        .spacing(SPACE_SM)
+                        .child(
+                            WindUiElement::button(locale.text("rime.sync.now"))
+                                .small()
+                                .outline()
+                                .enabled_when(idle)
+                                .on_click(move |_| {
+                                    self.status.set(sync_locale.text("rime.status.syncing"));
+                                    self.sync();
+                                }),
+                        )
+                        .child(
+                            WindUiElement::button(locale.text("rime.sync.choose"))
+                                .small()
+                                .outline()
+                                .enabled_when(idle)
+                                .on_click(move |ctx| self.pick_sync_folder(ctx, &choose_locale)),
+                        )
+                        .child(
+                            WindUiElement::button(locale.text("rime.sync.reset"))
+                                .small()
+                                .outline()
+                                .neutral()
+                                .enabled_when(idle)
+                                .on_click(move |_| self.set_sync_folder(None, &reset_locale)),
                         ),
                 ),
         );

@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "{name} を削除しました。"
   ,"rime.error.grammar": "文法モデルを変更できません：{error}"
   ,"rime.grammar.hint": "文法モデルで文変換がより正確になります。ダウンロード後「使用」を選ぶと白霜・霧凇・万象が切り替わり、Rime を再デプロイします。「停止」で各方案の元の設定に戻ります。"
+  ,"rime.sync.section": "ユーザーデータの同期"
+  ,"rime.sync.hint": "学習した語を同期フォルダーの内容と統合し、設定もそこへバックアップします。OneDrive などのクラウドフォルダーを指定し、各 PC で同期してください。"
+  ,"rime.sync.now": "今すぐ同期"
+  ,"rime.sync.choose": "同期フォルダーを選択"
+  ,"rime.sync.reset": "既定に戻す"
+  ,"rime.sync.pick": "Rime の同期フォルダーを選択"
+  ,"rime.status.syncing": "バックグラウンドでユーザーデータを同期しています…"
+  ,"rime.status.sync_folder": "同期フォルダーを変更しました。"
+  ,"rime.error.sync": "同期に失敗しました：{error}"
 }

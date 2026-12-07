@@ -396,4 +396,13 @@
   ,"rime.status.file_deleted": "{name} is deleted."
   ,"rime.error.grammar": "Could not change the grammar model: {error}"
   ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
+  ,"rime.sync.section": "ซิงค์ข้อมูลผู้ใช้"
+  ,"rime.sync.hint": "รวมคำที่เรียนรู้กับโฟลเดอร์ซิงค์และสำรองการตั้งค่าไว้ที่นั่น ตั้งเป็นโฟลเดอร์คลาวด์ (เช่น OneDrive) แล้วซิงค์ในแต่ละเครื่อง"
+  ,"rime.sync.now": "ซิงค์ตอนนี้"
+  ,"rime.sync.choose": "เลือกโฟลเดอร์ซิงค์"
+  ,"rime.sync.reset": "ใช้ค่าเริ่มต้น"
+  ,"rime.sync.pick": "เลือกโฟลเดอร์ซิงค์ของ Rime"
+  ,"rime.status.syncing": "กำลังซิงค์ข้อมูลผู้ใช้เบื้องหลัง…"
+  ,"rime.status.sync_folder": "เปลี่ยนโฟลเดอร์ซิงค์แล้ว"
+  ,"rime.error.sync": "ซิงค์ไม่สำเร็จ: {error}"
 }

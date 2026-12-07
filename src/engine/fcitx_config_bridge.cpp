@@ -42,6 +42,9 @@ constexpr std::string_view kRimePathsUri = "fcitx://config/windows/rime";
 // Redeploys Rime after Settings changed its files. Rime deploys changed files
 // itself when it starts, so this succeeds when Rime is not running.
 constexpr std::string_view kRimeDeployUri = "fcitx://config/windows/rime/deploy";
+// Syncs Rime's user data (user dictionaries and backed-up settings) with the
+// sync folder named in installation.yaml. Fails when Rime is not available.
+constexpr std::string_view kRimeSyncUri = "fcitx://config/windows/rime/sync";
 // Leaves room in one engine frame for the rest of the reply.
 constexpr std::size_t kCustomPhraseLimit = 128 * 1024;
 
@@ -336,6 +339,13 @@ bool fcitxConfigSet(Instance& instance, std::string_view uri, std::string_view v
     if (uri == kRimeDeployUri) {
         if (auto* rime = instance.addonManager().lookupAddon("rime"))
             rime->setSubConfig("deploy", RawConfig{});
+        return true;
+    }
+    if (uri == kRimeSyncUri) {
+        auto* rime = instance.addonManager().lookupAddon("rime");
+        if (!rime)
+            return false;
+        rime->setSubConfig("sync", RawConfig{});
         return true;
     }
     if (uri == kGlobalUri) {
