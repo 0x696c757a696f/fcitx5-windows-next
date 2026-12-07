@@ -47,18 +47,116 @@ pub(crate) struct Recipe {
     /// than the repository itself (for schemes whose dictionaries are only
     /// published in releases).
     pub release_asset: Option<&'static str>,
-    /// A data file the scheme can use that its repository does not hold.
-    pub extra: Option<RecipeFile>,
 }
 
-/// A single file published next to a scheme (a release asset), installed
-/// into the user folder under `file_name`.
+/// A single data file published apart from the schemes (a release asset),
+/// installed into the user folder under `file_name`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RecipeFile {
     pub url: &'static str,
     pub file_name: &'static str,
     pub name_key: &'static str,
     pub summary_key: &'static str,
+}
+
+/// 万象's grammar model (about 400 MB, too large to ship). 万象 and the
+/// shipped 白霜 name it in `grammar/language`, and 雾凇 is patched to use it
+/// (`grammar_patch`); Rime uses it once the file is in the user folder.
+pub(crate) const GRAMMAR_MODEL: RecipeFile = RecipeFile {
+    url: "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    file_name: "wanxiang-lts-zh-hans.gram",
+    name_key: "rime.recipe.wanxiang_grammar",
+    summary_key: "rime.recipe.wanxiang_grammar_hint",
+};
+
+/// 雾凇's schemes, which use the grammar model only through a patch.
+const ICE_SCHEMAS: [&str; 8] = [
+    "rime_ice",
+    "double_pinyin",
+    "double_pinyin_abc",
+    "double_pinyin_flypy",
+    "double_pinyin_jiajia",
+    "double_pinyin_mspy",
+    "double_pinyin_sogou",
+    "double_pinyin_ziguang",
+];
+
+/// The patch 雾凇's own grammar recipe (others/recipes/grammar) writes.
+const ICE_GRAMMAR_PATCH: [&str; 9] = [
+    "grammar/language: wanxiang-lts-zh-hans",
+    "grammar/collocation_max_length: 6",
+    "grammar/collocation_min_length: 2",
+    "grammar/collocation_penalty: -14",
+    "grammar/non_collocation_penalty: -6",
+    "grammar/weak_collocation_penalty: -100",
+    "grammar/rear_penalty: -18",
+    "translator/contextual_suggestions: false",
+    "translator/max_homophones: 8",
+];
+
+/// `custom` (a `<schema>.custom.yaml`, or `None` when there is none) with
+/// 雾凇's grammar patch added. `None` when it already sets a grammar or its
+/// `patch` is not a block this can add to.
+pub(crate) fn grammar_patch(custom: Option<&str>) -> Option<String> {
+    let lines: String = ICE_GRAMMAR_PATCH
+        .iter()
+        .map(|line| format!("  {line}\n"))
+        .collect();
+    let Some(custom) = custom else {
+        return Some(format!("patch:\n{lines}"));
+    };
+    if custom.contains("grammar") {
+        return None;
+    }
+    let mut out = String::with_capacity(custom.len() + lines.len());
+    let mut added = false;
+    for line in custom.split_inclusive('\n') {
+        out.push_str(line);
+        if !added && line.trim_end() == "patch:" {
+            if !line.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(&lines);
+            added = true;
+        }
+    }
+    if added {
+        return Some(out);
+    }
+    if custom.lines().any(|line| line.starts_with("patch")) {
+        return None;
+    }
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("patch:\n");
+    out.push_str(&lines);
+    Some(out)
+}
+
+/// Patches every installed 雾凇 scheme in the user folder to use the
+/// grammar model, as 雾凇's own grammar recipe does. Returns how many
+/// schemes were patched.
+pub(crate) fn apply_grammar_patches(user_dir: &Path) -> usize {
+    if !user_dir.join(GRAMMAR_MODEL.file_name).is_file() {
+        return 0;
+    }
+    let mut patched = 0;
+    for id in ICE_SCHEMAS {
+        let schema = read_text(&user_dir.join(format!("{id}{SCHEMA_SUFFIX}")));
+        // Only 雾凇's own: other schemes use the double_pinyin names too.
+        if !schema.is_some_and(|text| text.contains("dictionary: rime_ice")) {
+            continue;
+        }
+        let path = user_dir.join(format!("{id}.custom.yaml"));
+        let existing = read_text(&path);
+        if let Some(text) = grammar_patch(existing.as_deref()) {
+            if write_atomically(&path, &text).is_ok() {
+                patched += 1;
+            }
+        }
+    }
+    patched
 }
 
 /// Repositories the download list offers: complete community schemes, each
@@ -71,22 +169,13 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.ice_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         repository: "amzxyz/rime_wanxiang",
         name_key: "rime.recipe.wanxiang",
         summary_key: "rime.recipe.wanxiang_hint",
-        // wanxiang.schema.yaml names this model (`grammar/language`); Rime
-        // uses it once the file is in the user folder.
         folder: None,
         release_asset: None,
-        extra: Some(RecipeFile {
-            url: "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram",
-            file_name: "wanxiang-lts-zh-hans.gram",
-            name_key: "rime.recipe.wanxiang_grammar",
-            summary_key: "rime.recipe.wanxiang_grammar_hint",
-        }),
     },
     Recipe {
         repository: "gaboolic/rime-frost",
@@ -94,7 +183,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.frost_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         // The `simp` branch is the built simplified-character edition; the
@@ -104,7 +192,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.moran_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         // Its schemes live in `rimefiles/`; see `archive_root`.
@@ -113,7 +200,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.onion_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         // Its own installer copies `rime/` into the Rime folder.
@@ -122,7 +208,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.keytao_hint",
         folder: Some("rime"),
         release_asset: None,
-        extra: None,
     },
     Recipe {
         repository: "CNMan/rime-data",
@@ -130,7 +215,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.wubi06_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         repository: "mrshiqiqi/rime-wubi",
@@ -138,7 +222,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.wubi_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         repository: "KyleBing/rime-wubi86-jidian",
@@ -146,7 +229,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.wubi86_jidian_hint",
         folder: None,
         release_asset: None,
-        extra: None,
     },
     Recipe {
         // 冰雪拼音: 冰雪四拼, 冰雪双拼 and the other snow schemes in one ZIP.
@@ -155,7 +237,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.snow_hint",
         folder: None,
         release_asset: Some("snow-pinyin."),
-        extra: None,
     },
     Recipe {
         repository: "0x696c757a696f/eosphoros-keytao",
@@ -163,7 +244,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.eosphoros_hint",
         folder: None,
         release_asset: Some("eosphoros-rime-full."),
-        extra: None,
     },
     Recipe {
         repository: "hugh7007/xmjd6-rere",
@@ -172,7 +252,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         folder: None,
         // The desktop Rime package; the other ZIPs are for other programs.
         release_asset: Some("xmjd6."),
-        extra: None,
     },
     // 宇浩: each edition is one release ZIP; the repository has no dictionaries.
     Recipe {
@@ -181,7 +260,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.yuhao_xingchen_hint",
         folder: None,
         release_asset: Some("xingchen_v"),
-        extra: None,
     },
     Recipe {
         repository: "forfudan/yuhao-ime-release",
@@ -189,7 +267,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.yuhao_guanghua_hint",
         folder: None,
         release_asset: Some("guanghua_v"),
-        extra: None,
     },
     Recipe {
         repository: "forfudan/yuhao-ime-release",
@@ -197,7 +274,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.yuhao_qingyun_hint",
         folder: None,
         release_asset: Some("qingyun_v"),
-        extra: None,
     },
     Recipe {
         repository: "forfudan/yuhao-ime-release",
@@ -205,7 +281,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.yuhao_riyue_hint",
         folder: None,
         release_asset: Some("riyue_v"),
-        extra: None,
     },
     Recipe {
         repository: "forfudan/yuhao-ime-release",
@@ -213,7 +288,6 @@ pub(crate) const RECIPES: [Recipe; 17] = [
         summary_key: "rime.recipe.yuhao_lingming_hint",
         folder: None,
         release_asset: Some("lingming_v"),
-        extra: None,
     },
 ];
 
@@ -934,6 +1008,26 @@ mod tests {
         assert!(target("default.custom.yaml").is_some());
         fs::write(user.0.join("default.custom.yaml"), "patch:\n").unwrap();
         assert_eq!(target("default.custom.yaml"), None);
+    }
+
+    #[test]
+    fn adds_the_grammar_patch() {
+        let fresh = grammar_patch(None).expect("new file");
+        assert!(fresh.starts_with("patch:\n  grammar/language: wanxiang-lts-zh-hans\n"));
+        let merged = grammar_patch(Some("# mine\npatch:\n  menu/page_size: 9\n")).unwrap();
+        assert_eq!(
+            merged,
+            format!(
+                "# mine\npatch:\n{}  menu/page_size: 9\n",
+                &fresh["patch:\n".len()..]
+            )
+        );
+        assert_eq!(grammar_patch(Some("patch:\n  grammar/language: x\n")), None);
+        assert_eq!(grammar_patch(Some("patch: {menu/page_size: 9}\n")), None);
+        assert_eq!(
+            grammar_patch(Some("# only a comment")).unwrap(),
+            format!("# only a comment\n{fresh}")
+        );
     }
 
     #[test]

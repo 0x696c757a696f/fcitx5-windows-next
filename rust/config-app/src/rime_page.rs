@@ -15,16 +15,17 @@ use std::time::Duration;
 use windui::core::EventCtx;
 use windui::prelude::{
     signal as windui_signal, Align as WindUiAlign, App as WindUiApp, Element as WindUiElement,
-    Insets as WindUiInsets, Intent as WindUiIntent, PickDialog, Role as WindUiRole,
-    Sender as WindUiSender, Signal as WindUiSignal, Truncate as WindUiTruncate,
+    Intent as WindUiIntent, PickDialog, Role as WindUiRole, Sender as WindUiSender,
+    Signal as WindUiSignal, Truncate as WindUiTruncate,
 };
 
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
 use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
-    archive_root, enabled_schemes, import_path, installed_schemes, latest_release_url,
-    release_asset_url, repository_archive_url, save_enabled_schemes, scheme_file_target,
-    scheme_ids_in, RecipeFile, Scheme, MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
+    apply_grammar_patches, archive_root, enabled_schemes, import_path, installed_schemes,
+    latest_release_url, release_asset_url, repository_archive_url, save_enabled_schemes,
+    scheme_file_target, scheme_ids_in, RecipeFile, Scheme, GRAMMAR_MODEL,
+    MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
 use super::{
@@ -228,9 +229,8 @@ impl RimePage {
         self.switches.set(switches);
         self.rows.set(rows);
         self.present_files.set(
-            RECIPES
-                .iter()
-                .filter_map(|recipe| recipe.extra)
+            [GRAMMAR_MODEL]
+                .into_iter()
                 .filter(|file| paths.user.join(file.file_name).is_file())
                 .map(|file| file.file_name)
                 .collect(),
@@ -382,6 +382,8 @@ impl RimePage {
                     .and_then(|archive| {
                         let result = extract_scheme_archive(&paths.user, &archive.0, folder);
                         drop(archive);
+                        // A newly installed 雾凇 uses an already downloaded model.
+                        apply_grammar_patches(&paths.user);
                         result
                     })
                     .map(|copied| {
@@ -414,6 +416,9 @@ impl RimePage {
             RimeMessage::Installed(
                 download_from_github(file.url, "part")
                     .and_then(|download| install_file(&download.0, &paths.user, file.file_name))
+                    .map(|()| {
+                        apply_grammar_patches(&paths.user);
+                    })
                     .map(|()| {
                         locale.format(
                             "rime.status.file_installed",
@@ -589,7 +594,12 @@ impl RimePage {
                 ),
         );
 
-        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
+        // The grammar model first: the shipped 白霜 uses it too.
+        let mut recipes = WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_XS)
+            .child(self.recipe_file_row(GRAMMAR_MODEL, locale))
+            .child(WindUiElement::divider());
         for recipe in RECIPES {
             let recipe_locale = locale.clone();
             recipes = recipes.child(
@@ -634,9 +644,6 @@ impl RimePage {
                             }),
                     ),
             );
-            if let Some(file) = recipe.extra {
-                recipes = recipes.child(self.recipe_file_row(file, locale));
-            }
         }
         let custom_locale = locale.clone();
         let plum_card = windui_settings_card(
@@ -697,7 +704,7 @@ impl RimePage {
         )
     }
 
-    /// A recipe's extra data file, under its recipe.
+    /// A data file that is not part of any scheme, such as the grammar model.
     fn recipe_file_row(self, file: RecipeFile, locale: &LocaleCatalog) -> WindUiElement {
         let idle = move || !self.busy.get();
         let present = move || {
@@ -710,12 +717,7 @@ impl RimePage {
             .width_match()
             .cross(WindUiAlign::Center)
             .spacing(SPACE_SM)
-            .padding_edges(WindUiInsets::new(
-                SPACE_LG + SPACE_SM,
-                SPACE_XS,
-                SPACE_SM,
-                SPACE_XS,
-            ))
+            .padding_xy(SPACE_SM, SPACE_XS)
             .child(
                 WindUiElement::col()
                     .weight(1.0)

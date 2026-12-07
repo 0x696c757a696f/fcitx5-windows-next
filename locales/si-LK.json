@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
   ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
   ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "Makes Wanxiang pick whole sentences more accurately (a few hundred MB)"
+  ,"rime.recipe.wanxiang_grammar_hint": "More accurate whole sentences in White Frost, Rime Ice and Wanxiang (about 400 MB)"
   ,"rime.plum.download": "Download"
   ,"rime.plum.update": "Update"
   ,"rime.status.file_installed": "{name} is installed. Rime is redeploying."

@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "Wanxiang 병음"
   ,"rime.recipe.wanxiang_hint": "전체 병음과 모든 쌍병 배열, 보조 코드 지원"
   ,"rime.recipe.wanxiang_grammar": "Wanxiang 문법 모델"
-  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang 문장 입력을 더 정확하게 합니다 (수백 MB)"
+  ,"rime.recipe.wanxiang_grammar_hint": "백상·무송·만상의 문장 입력을 더 정확하게 (약 400 MB)"
   ,"rime.plum.download": "다운로드"
   ,"rime.plum.update": "업데이트"
   ,"rime.status.file_installed": "{name} 설치됨. Rime을 다시 배포하는 중입니다."
