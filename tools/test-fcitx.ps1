@@ -146,7 +146,8 @@ $previousNamespace = [Environment]::GetEnvironmentVariable(
 [Environment]::SetEnvironmentVariable(
   'FCITX5_RELEASE_GENERATION', $currentGeneration, 'Process')
 
-function Invoke-EngineE2e([string] $Build, [string] $EnginePath, [string[]] $Scenario) {
+function Invoke-EngineE2e([string] $Build, [string] $EnginePath, [string[]] $Scenario,
+  [string] $Client = '') {
   $previousScenarioNamespace = [Environment]::GetEnvironmentVariable(
     'FCITX5_TEST_NAMESPACE', 'Process')
   try {
@@ -154,7 +155,8 @@ function Invoke-EngineE2e([string] $Build, [string] $EnginePath, [string[]] $Sce
     [Environment]::SetEnvironmentVariable(
       'FCITX5_TEST_NAMESPACE', $scenarioNamespace, 'Process')
     $arguments = @($EnginePath) + $Scenario
-    & (Join-Path $Build "$Configuration/engine_e2e.exe") @arguments
+    if (-not $Client) { $Client = Join-Path $Build "$Configuration/engine_e2e.exe" }
+    & $Client @arguments
     if ($LASTEXITCODE -ne 0) { throw "engine_e2e failed with exit code $LASTEXITCODE" }
   } finally {
     [Environment]::SetEnvironmentVariable(
@@ -219,8 +221,23 @@ language = "zh-CN"
     [Environment]::SetEnvironmentVariable($name, $null, 'Process')
   }
   try {
+    # The engine answers configuration requests only from Settings, that is
+    # fcitx5-config.exe in bin\ above runtime\<generation>. Give the test
+    # client that place in a copy of the runtime.
+    $i18nRuntimeBase = Join-Path $testDataParent ('fcitx-runtime-' + [guid]::NewGuid().ToString('N'))
+    $testRoots += $i18nRuntimeBase
+    $i18nRuntimeParent = Join-Path $i18nRuntimeBase 'runtime'
+    New-Item -ItemType Directory -Force -Path $i18nRuntimeParent, (Join-Path $i18nRuntimeBase 'bin') |
+      Out-Null
+    Copy-Item -LiteralPath $runtimeRoot -Destination (Join-Path $i18nRuntimeParent $currentGeneration) `
+      -Recurse -Force
+    $i18nEngine = Join-Path $i18nRuntimeParent "$currentGeneration/bin/fcitx5-engine.exe"
+    $i18nClient = Join-Path $i18nRuntimeBase 'bin/fcitx5-config.exe'
+    $x64Build = Join-Path $repoRoot 'out/build/windows-x64-dev'
+    Copy-Item -LiteralPath (Join-Path $x64Build "$Configuration/engine_e2e.exe") `
+      -Destination $i18nClient -Force
     Write-Host 'Running real Fcitx acceptance: x64 i18n'
-    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--i18n')
+    Invoke-EngineE2e $x64Build $i18nEngine @('--i18n') $i18nClient
   } finally {
     foreach ($name in $savedLanguageVariables.Keys) {
       [Environment]::SetEnvironmentVariable($name, $savedLanguageVariables[$name], 'Process')
