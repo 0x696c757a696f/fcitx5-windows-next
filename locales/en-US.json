@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
   ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
   ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "More accurate whole sentences in White Frost, Rime Ice and Wanxiang (about 400 MB)"
+  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB); also used by White Frost and Rime Ice without the Qwen model"
   ,"rime.plum.download": "Download"
   ,"rime.plum.update": "Update"
   ,"rime.status.file_installed": "{name} is installed. Rime is redeploying."
@@ -384,4 +384,6 @@
   ,"rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)"
   ,"rime.recipe.snow": "Snow Pinyin"
   ,"rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin"
+  ,"rime.recipe.qwen_grammar": "Qwen grammar model"
+  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate; White Frost and Rime Ice use it first"
 }

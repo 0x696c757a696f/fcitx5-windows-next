@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "萬象拼音"
   ,"rime.recipe.wanxiang_hint": "全拼與各種雙拼，支援輔助碼，詞庫與語料持續更新"
   ,"rime.recipe.wanxiang_grammar": "萬象語法模型"
-  ,"rime.recipe.wanxiang_grammar_hint": "讓白霜、霧凇、萬象整句更準確（約 400 MB）"
+  ,"rime.recipe.wanxiang_grammar_hint": "萬象自帶模型（約 400 MB）；沒有 Qwen 模型時白霜、霧凇也用它"
   ,"rime.plum.download": "下載"
   ,"rime.plum.update": "更新"
   ,"rime.status.file_installed": "{name} 已安裝，Rime 正在重新部署。"
@@ -384,4 +384,6 @@
   ,"rime.recipe.eosphoros_hint": "鍵道 6，約 117 萬詞條（通用完整版）"
   ,"rime.recipe.snow": "冰雪拼音"
   ,"rime.recipe.snow_hint": "含冰雪四拼等，帶聲調的頂功拼音"
+  ,"rime.recipe.qwen_grammar": "Qwen 語法模型"
+  ,"rime.recipe.qwen_grammar_hint": "體積小（11 MB）、整句準；白霜、霧凇優先使用"
 }

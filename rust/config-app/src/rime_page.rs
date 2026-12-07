@@ -24,7 +24,7 @@ use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
     apply_grammar_patches, archive_root, enabled_schemes, import_path, installed_schemes,
     latest_release_url, release_asset_url, repository_archive_url, save_enabled_schemes,
-    scheme_file_target, scheme_ids_in, RecipeFile, Scheme, GRAMMAR_MODEL,
+    scheme_file_target, scheme_ids_in, RecipeFile, Scheme, GRAMMAR_MODELS,
     MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
@@ -229,7 +229,7 @@ impl RimePage {
         self.switches.set(switches);
         self.rows.set(rows);
         self.present_files.set(
-            [GRAMMAR_MODEL]
+            GRAMMAR_MODELS
                 .into_iter()
                 .filter(|file| paths.user.join(file.file_name).is_file())
                 .map(|file| file.file_name)
@@ -383,7 +383,7 @@ impl RimePage {
                         let result = extract_scheme_archive(&paths.user, &archive.0, folder);
                         drop(archive);
                         // A newly installed 雾凇 uses an already downloaded model.
-                        apply_grammar_patches(&paths.user);
+                        apply_grammar_patches(&paths.user, &paths.shared);
                         result
                     })
                     .map(|copied| {
@@ -414,10 +414,12 @@ impl RimePage {
         let locale = locale.clone();
         self.spawn(move |_| {
             RimeMessage::Installed(
-                download_from_github(file.url, "part")
-                    .and_then(|download| install_file(&download.0, &paths.user, file.file_name))
+                download_from_github(file.url, if file.gzip { "gz" } else { "part" })
+                    .and_then(|download| {
+                        install_file(&download.0, &paths.user, file.file_name, file.gzip)
+                    })
                     .map(|()| {
-                        apply_grammar_patches(&paths.user);
+                        apply_grammar_patches(&paths.user, &paths.shared);
                     })
                     .map(|()| {
                         locale.format(
@@ -594,12 +596,12 @@ impl RimePage {
                 ),
         );
 
-        // The grammar model first: the shipped 白霜 uses it too.
-        let mut recipes = WindUiElement::col()
-            .width_match()
-            .spacing(SPACE_XS)
-            .child(self.recipe_file_row(GRAMMAR_MODEL, locale))
-            .child(WindUiElement::divider());
+        // The grammar models first: the shipped 白霜 uses them too.
+        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
+        for model in GRAMMAR_MODELS {
+            recipes = recipes.child(self.recipe_file_row(model, locale));
+        }
+        recipes = recipes.child(WindUiElement::divider());
         for recipe in RECIPES {
             let recipe_locale = locale.clone();
             recipes = recipes.child(
@@ -885,13 +887,22 @@ impl Drop for DownloadedArchive {
     }
 }
 
-/// Copies a downloaded file into `directory` as `name`: it is written next
-/// to its final place first, so Rime never reads half a file.
-fn install_file(source: &Path, directory: &Path, name: &str) -> Result<(), String> {
+/// Copies a downloaded file (unpacking it when `gzip`) into `directory` as
+/// `name`: it is written next to its final place first, so Rime never reads
+/// half a file.
+fn install_file(source: &Path, directory: &Path, name: &str, gzip: bool) -> Result<(), String> {
     std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
     let partial = directory.join(format!("{name}.part"));
-    let result = std::fs::copy(source, &partial)
-        .and_then(|_| std::fs::rename(&partial, directory.join(name)));
+    let copied = if gzip {
+        std::fs::File::open(source).and_then(|input| {
+            let mut output = std::fs::File::create(&partial)?;
+            std::io::copy(&mut flate2::read::GzDecoder::new(input), &mut output)?;
+            output.sync_all()
+        })
+    } else {
+        std::fs::copy(source, &partial).map(|_| ())
+    };
+    let result = copied.and_then(|()| std::fs::rename(&partial, directory.join(name)));
     if result.is_err() {
         let _ = std::fs::remove_file(&partial);
     }

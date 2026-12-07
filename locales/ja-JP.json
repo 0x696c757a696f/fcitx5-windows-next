@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "万象拼音"
   ,"rime.recipe.wanxiang_hint": "全拼と各種双拼に対応し、補助コードも使える"
   ,"rime.recipe.wanxiang_grammar": "万象文法モデル"
-  ,"rime.recipe.wanxiang_grammar_hint": "白霜・霧凇・万象の文変換をより正確に（約 400 MB）"
+  ,"rime.recipe.wanxiang_grammar_hint": "万象の標準モデル（約 400 MB）。Qwen がなければ白霜・霧凇も使用"
   ,"rime.plum.download": "ダウンロード"
   ,"rime.plum.update": "更新"
   ,"rime.status.file_installed": "{name} をインストールしました。Rime を再デプロイしています。"
@@ -384,4 +384,6 @@
   ,"rime.recipe.eosphoros_hint": "键道 6、約 117 万語（完全版）"
   ,"rime.recipe.snow": "冰雪拼音"
   ,"rime.recipe.snow_hint": "冰雪四拼などを収録。声調付きの自動確定拼音"
+  ,"rime.recipe.qwen_grammar": "Qwen 文法モデル"
+  ,"rime.recipe.qwen_grammar_hint": "小さく（11 MB）正確。白霜・霧凇が優先して使用"
 }
