@@ -238,7 +238,7 @@
     },
     {
       "name": "rust-crate-memchr",
-      "version": "2.8.3",
+      "version": "2.8.4",
       "source": "https://github.com/BurntSushi/memchr",
       "license": "Unlicense OR MIT"
     },
@@ -652,7 +652,7 @@
     },
     {
       "name": "rust-crate-serde_json",
-      "version": "1.0.154",
+      "version": "1.0.157",
       "source": "https://github.com/serde-rs/json",
       "license": "MIT OR Apache-2.0"
     },
@@ -1235,7 +1235,7 @@
     },
     {
       "name": "rust-crate-async-fs",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "source": "https://github.com/smol-rs/async-fs",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1253,7 +1253,7 @@
     },
     {
       "name": "rust-crate-async-process",
-      "version": "2.5.0",
+      "version": "2.6.0",
       "source": "https://github.com/smol-rs/async-process",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1265,7 +1265,7 @@
     },
     {
       "name": "rust-crate-async-signal",
-      "version": "0.2.14",
+      "version": "0.2.15",
       "source": "https://github.com/smol-rs/async-signal",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1390,8 +1390,8 @@
       "license": "MIT"
     },
     {
-      "name": "rust-crate-getrandom-0.4.3",
-      "version": "0.4.3",
+      "name": "rust-crate-getrandom-0.4.4",
+      "version": "0.4.4",
       "source": "https://github.com/rust-random/getrandom",
       "license": "MIT OR Apache-2.0",
       "crate": "getrandom"
@@ -1458,7 +1458,7 @@
     },
     {
       "name": "rust-crate-r-efi",
-      "version": "6.0.0",
+      "version": "7.2.0",
       "source": "https://github.com/r-efi/r-efi",
       "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later"
     },
@@ -1494,7 +1494,7 @@
     },
     {
       "name": "rust-crate-signal-hook-registry",
-      "version": "1.4.8",
+      "version": "1.4.9",
       "source": "https://github.com/vorner/signal-hook",
       "license": "MIT OR Apache-2.0"
     },
