@@ -153,6 +153,77 @@ pub(super) fn run_window_op_on_main(op: WindowOp) {
     apply_window_op(&win, op, mtm);
 }
 
+/// 落地 `event::request_window_op` 排的操作（排在关窗、开窗之后）。目标不存在时跳过。
+///
+/// **调用方须已释放各类借用**，理由同 [`run_window_op_on_main`]。
+pub(super) fn run_targeted_ops() {
+    let ops = crate::event::take_targeted_ops();
+    if ops.is_empty() {
+        return;
+    }
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    for (target, op) in ops {
+        let win = match &target {
+            crate::event::WindowTarget::Main => MAIN_WINDOW.with(|w| w.borrow().clone()),
+            crate::event::WindowTarget::Single(key) => find_single_window(key),
+        };
+        if let Some(win) = win {
+            apply_window_op(&win, op, mtm);
+        }
+    }
+}
+
+/// AppKit 矩形（原点在主屏左下、y 向上，点）换成接口口径（原点在主屏左上、y 向下）。
+/// 与 `WindowConfig::position` 落地时 `setFrameTopLeftPoint` 的翻转互逆。
+fn flip_to_top_left(r: NSRect, primary_height: f64) -> crate::geometry::Rect {
+    crate::geometry::Rect::new(
+        r.origin.x.round() as i32,
+        (primary_height - r.origin.y - r.size.height).round() as i32,
+        r.size.width.round() as i32,
+        r.size.height.round() as i32,
+    )
+}
+
+/// 主屏（`screens` 第一项，菜单栏所在那块）的高度；翻转 y 轴的基准。
+fn primary_screen_height(mtm: MainThreadMarker) -> Option<f64> {
+    NSScreen::screens(mtm)
+        .firstObject()
+        .map(|s| s.frame().size.height)
+}
+
+/// 见 [`crate::event::monitors`]。主屏 = `screens` 的第一项（不是 `mainScreen`，那是键盘
+/// 焦点所在屏）。
+pub(crate) fn monitors() -> Vec<crate::event::Monitor> {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    let Some(ph) = primary_screen_height(mtm) else {
+        return Vec::new();
+    };
+    NSScreen::screens(mtm)
+        .iter()
+        .enumerate()
+        .map(|(i, s)| crate::event::Monitor {
+            bounds: flip_to_top_left(s.frame(), ph),
+            work_area: flip_to_top_left(s.visibleFrame(), ph),
+            scale: s.backingScaleFactor() as f32,
+            primary: i == 0,
+        })
+        .collect()
+}
+
+/// 见 [`crate::event::window_rect`]：`NSWindow.frame`（含标题栏）翻到左上原点。
+pub(crate) fn window_rect(target: &crate::event::WindowTarget) -> Option<crate::geometry::Rect> {
+    let mtm = MainThreadMarker::new()?;
+    let win = match target {
+        crate::event::WindowTarget::Main => MAIN_WINDOW.with(|w| w.borrow().clone())?,
+        crate::event::WindowTarget::Single(key) => find_single_window(key)?,
+    };
+    Some(flip_to_top_left(win.frame(), primary_screen_height(mtm)?))
+}
+
 /// [`crate::event::main_window_state`] 的 macOS 落地：读主窗 NSWindow 的属性
 /// （isZoomed / isMiniaturized / isVisible / styleMask），任何时机成立。
 ///
@@ -208,6 +279,17 @@ pub(super) fn apply_window_op(win: &NSWindow, op: WindowOp, mtm: MainThreadMarke
         // 三个入口（托盘点击 / 控件请求 / 全局热键）共用 `show_and_activate`，不再各写一份。
         WindowOp::Show => show_and_activate(win, mtm),
         WindowOp::Hide => win.orderOut(None),
+        WindowOp::SetAlwaysOnTop(on) => win.setLevel(window_level(on)),
+    }
+}
+
+/// 置顶对应的窗口层级：`NSFloatingWindowLevel` 浮在普通应用窗口之上，与 win32
+/// `HWND_TOPMOST`、X11 `_NET_WM_STATE_ABOVE` 同一意图。
+fn window_level(always_on_top: bool) -> objc2_app_kit::NSWindowLevel {
+    if always_on_top {
+        objc2_app_kit::NSFloatingWindowLevel
+    } else {
+        objc2_app_kit::NSNormalWindowLevel
     }
 }
 
@@ -2029,6 +2111,7 @@ impl ContentView {
         // 这一步会 `makeKeyAndOrderFront`，进而同步回调本窗的 `windowDidResignKey:`
         // ——那里要借 `ViewState`，两个 `&mut` 并存就是 panic（铁律 6 的 AppKit 版）。
         self.open_child_windows(new_windows);
+        run_targeted_ops();
         self.apply_cursor();
         if close {
             if let Some(win) = self.window() {
@@ -2635,6 +2718,10 @@ fn create_window(
         window.setCollectionBehavior(
             window.collectionBehavior() | NSWindowCollectionBehavior::IgnoresCycle,
         );
+    }
+    // 置顶（`WindowConfig::always_on_top`）。
+    if cfg.always_on_top {
+        window.setLevel(window_level(true));
     }
 
     // 动画帧驱动改为自调度的一次性定时器（见 ContentView::schedule_next_frame）：跟随显示器

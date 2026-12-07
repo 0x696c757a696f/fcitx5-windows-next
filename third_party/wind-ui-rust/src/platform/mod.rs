@@ -109,6 +109,8 @@ pub(crate) use win32::query_main_window_state;
 #[cfg(windows)]
 pub(crate) use win32::run;
 #[cfg(windows)]
+pub(crate) use win32::screen::{monitors, window_rect};
+#[cfg(windows)]
 pub(crate) use win32::single_window_open;
 #[cfg(windows)]
 pub(crate) use win32::system_prefers_dark;
@@ -144,6 +146,9 @@ pub(crate) fn query_main_window_state() -> Option<crate::event::WindowState> {
 /// 那条路永远只去关一个不存在的窗口——界面再也唤不出来；恒假最坏是重复开窗请求，而那条
 /// 路上还有 `Window::single` 兜着（已开着就激活既有的那个）。
 #[cfg(target_os = "macos")]
+pub(crate) use macos::window::{monitors, window_rect};
+
+#[cfg(target_os = "macos")]
 pub(crate) fn single_window_open(_key: &str) -> bool {
     false
 }
@@ -156,6 +161,8 @@ pub use linux::clipboard::LinuxClipboard as Clipboard;
 pub use linux::open_url;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::run;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::screen::{monitors, window_rect};
 #[cfg(target_os = "linux")]
 pub(crate) use linux::single_window_open;
 #[cfg(target_os = "linux")]
@@ -817,6 +824,8 @@ pub struct WindowConfig {
     pub position: Option<(i32, i32)>,
     /// 不在任务栏占按钮，各平台落地见 `App::skip_taskbar`。
     pub skip_taskbar: bool,
+    /// 窗口置顶，各平台落地见 `App::always_on_top`。
+    pub always_on_top: bool,
     /// 显示时是否激活窗口，默认 true。Windows 支持，其他平台暂忽略。
     pub activate_on_show: bool,
     /// 无边框窗口自画外框的取色策略，见 [`WindowOutline`]。
@@ -1019,6 +1028,7 @@ impl Default for WindowConfig {
             icon: None,
             position: None,
             skip_taskbar: false,
+            always_on_top: false,
             activate_on_show: true,
             window_outline: WindowOutline::Auto,
             window_corner: WindowCorner::Round,

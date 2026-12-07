@@ -56,6 +56,7 @@ x11rb::atom_manager! {
     pub(super) Atoms: AtomsCookie {
         WM_PROTOCOLS,
         WM_DELETE_WINDOW,
+        WM_TAKE_FOCUS,
         WM_CHANGE_STATE,
         WM_STATE,
         _NET_WM_NAME,
@@ -70,6 +71,7 @@ x11rb::atom_manager! {
         _NET_WM_STATE_MODAL,
         _NET_WM_STATE_SKIP_TASKBAR,
         _NET_WM_STATE_SKIP_PAGER,
+        _NET_WM_STATE_ABOVE,
         _NET_WM_WINDOW_TYPE,
         _NET_WM_WINDOW_TYPE_NORMAL,
         _NET_WM_WINDOW_TYPE_DIALOG,
@@ -100,6 +102,8 @@ struct Win {
     frameless: bool,
     resizable: bool,
     single: Option<String>,
+    /// `window_open` 的登记凭据，随本结构体 drop 注销（见 `SingleRegistration`）。
+    _single_reg: Option<super::SingleRegistration>,
     owner: Option<Window>,
     modal: bool,
     /// 用 ARGB 视觉建的（深度 32，可做透明圆角）。
@@ -107,6 +111,9 @@ struct Win {
     /// 不在任务栏占按钮（`WindowConfig::skip_taskbar`）。映射前写进 `_NET_WM_STATE`，
     /// 每次从隐藏（撤回）态重新映射前要补写，见 [`X11::write_initial_state`]。
     skip_taskbar: bool,
+    /// 置顶（`WindowConfig::always_on_top` / `WindowOp::SetAlwaysOnTop`）。与 `skip_taskbar`
+    /// 一样写进 `_NET_WM_STATE`，撤回再映射前要补写。
+    always_on_top: bool,
     /// 物理像素尺寸。
     w: i32,
     h: i32,
@@ -207,6 +214,24 @@ struct X11 {
     /// 纯修饰键之外是否按过别的键——判「单击 Alt」用不到这里（宿主自己判），
     /// 这里只防止 X 的自动重复把 Alt 按住报成一串按下。
     alt_down: bool,
+    /// 此刻持有键盘焦点的本应用窗口（FocusIn / FocusOut 维护）。点击兜底聚焦据此判断
+    /// 要不要发 `SetInputFocus`，已有焦点时不重复发。
+    focused: Option<Window>,
+}
+
+/// ICCCM `WM_HINTS`：只置 `InputHint`，`input = True`——声明本窗口接受键盘输入。
+///
+/// 不写这个属性时各 WM 自行假定，有的（Muffin / Cinnamon）不把点击当作聚焦，
+/// 导致「点已聚焦窗口的任务栏按钮 = 最小化」失灵。配合 `WM_TAKE_FOCUS` 即 ICCCM
+/// 的 Locally Active 模型（GTK / Qt 同款）。
+const fn wm_hints_input() -> [u32; 9] {
+    const INPUT_HINT: u32 = 1;
+    [INPUT_HINT, 1, 0, 0, 0, 0, 0, 0, 0]
+}
+
+/// 点击时是否要自己补一次 `SetInputFocus`：窗口还没拿到焦点才发。
+fn click_needs_focus(focused: Option<Window>, clicked: Window) -> bool {
+    focused != Some(clicked)
 }
 
 /// 能否连上 X 服务器（连上即断开）。`display` 为 `None` 时按 `DISPLAY` 环境变量。
@@ -236,6 +261,9 @@ pub(super) fn run_windowed(
         eprintln!("[windui] X 服务器初始化失败（不支持的像素格式或原子请求失败）");
         return false;
     };
+    // 显示器 / 窗口外框查询（`event::monitors` / `window_rect`）走这条连接；凭据随本函数
+    // 返回而注销。
+    let _screen = super::screen::install(x.conn.clone(), x.root, x.scale);
     if let Some(t) = cfg.tray.take() {
         x.tray = Some(TrayHost::install(t, &Bus::Session));
     }
@@ -252,6 +280,7 @@ pub(super) fn run_windowed(
     } else {
         let main = x.create_window(&cfg, handler, None);
         x.main = main;
+        super::screen::set_main(main);
         main
     };
     // 桌面启动器给的启动 id（见 `startup`）：映射前挂到主窗口上，映射后广播 remove——两者都是
@@ -383,6 +412,7 @@ impl X11 {
             windows: Vec::new(),
             last_anim_frame: Instant::now(),
             alt_down: false,
+            focused: None,
         };
         x.reload_keymap();
         Some(x)
@@ -481,7 +511,14 @@ impl X11 {
             id,
             a.WM_PROTOCOLS,
             AtomEnum::ATOM,
-            &[a.WM_DELETE_WINDOW],
+            &[a.WM_DELETE_WINDOW, a.WM_TAKE_FOCUS],
+        );
+        let _ = self.conn.change_property32(
+            PropMode::REPLACE,
+            id,
+            AtomEnum::WM_HINTS,
+            AtomEnum::WM_HINTS,
+            &wm_hints_input(),
         );
         // 声明接受 XDND 拖放（文件拖入，见 `dnd.rs`）。
         let _ = self.conn.change_property32(
@@ -565,7 +602,12 @@ impl X11 {
                 &[o],
             );
         }
-        self.write_initial_state(id, cfg.modal && owner.is_some(), cfg.skip_taskbar);
+        self.write_initial_state(
+            id,
+            cfg.modal && owner.is_some(),
+            cfg.skip_taskbar,
+            cfg.always_on_top,
+        );
         if let Some(src) = &cfg.icon {
             self.set_icon(id, src);
         }
@@ -579,10 +621,12 @@ impl X11 {
             frameless: cfg.frameless,
             resizable: cfg.resizable,
             single: cfg.single.clone(),
+            _single_reg: super::SingleRegistration::new(cfg.single.as_deref(), id),
             owner,
             modal: cfg.modal && owner.is_some(),
             argb,
             skip_taskbar: cfg.skip_taskbar,
+            always_on_top: cfg.always_on_top,
             w: pw,
             h: ph,
             pixmap: None,
@@ -681,8 +725,8 @@ impl X11 {
             // 我们的隐藏是 unmap（撤回），而 EWMH 让 WM 在撤回时删掉 `_NET_WM_STATE`——
             // 不补回的话，隐藏再唤起的窗口就回到任务栏上了（模态标记同理）。
             if was_hidden {
-                let (modal, skip) = (w.modal, w.skip_taskbar);
-                self.reassert_state(id, modal, skip);
+                let (modal, skip, above) = (w.modal, w.skip_taskbar, w.always_on_top);
+                self.reassert_state(id, modal, skip, above);
             }
         }
         let _ = self.conn.map_window(id);
@@ -700,18 +744,14 @@ impl X11 {
     /// 我们没发，WM 便仍在管理它，`_NET_WM_STATE` 里还留着最大化等它维护的状态。这时
     /// 直接改写属性会把那些状态整个抹掉，只能按 EWMH 发「add」客户端消息。故先看
     /// `WM_STATE`：不存在或为 Withdrawn(0) 才算撤回，可以像建窗时那样直接写。
-    fn reassert_state(&self, id: Window, modal: bool, skip_taskbar: bool) {
+    fn reassert_state(&self, id: Window, modal: bool, skip_taskbar: bool, above: bool) {
         let a = self.atoms;
-        let managed = self
-            .conn
-            .get_property(false, id, a.WM_STATE, a.WM_STATE, 0, 1)
-            .ok()
-            .and_then(|c| c.reply().ok())
-            .and_then(|r| r.value32().and_then(|mut v| v.next()))
-            .is_some_and(|state| state != 0);
-        if !managed {
-            self.write_initial_state(id, modal, skip_taskbar);
+        if !self.is_managed(id) {
+            self.write_initial_state(id, modal, skip_taskbar, above);
             return;
+        }
+        if above {
+            self.client_message(id, a._NET_WM_STATE, [1, a._NET_WM_STATE_ABOVE, 0, 1, 0]);
         }
         // data: [动作(1=add), 属性1, 属性2, 来源(1=应用), 0]
         if modal {
@@ -732,9 +772,20 @@ impl X11 {
         }
     }
 
+    /// WM 是否还管着这扇窗口：`WM_STATE` 存在且不是 Withdrawn(0)。一次同步往返。
+    fn is_managed(&self, id: Window) -> bool {
+        let a = self.atoms;
+        self.conn
+            .get_property(false, id, a.WM_STATE, a.WM_STATE, 0, 1)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().and_then(|mut v| v.next()))
+            .is_some_and(|state| state != 0)
+    }
+
     /// 映射前写入的初始 `_NET_WM_STATE`（EWMH：映射前直接写属性，映射后要改得发客户端消息）。
-    /// 两项都没有时不写——已映射过的窗口删属性也无意义，撤回时 WM 已经删了。
-    fn write_initial_state(&self, id: Window, modal: bool, skip_taskbar: bool) {
+    /// 一项都没有时删掉属性（新窗口上是空操作）。
+    fn write_initial_state(&self, id: Window, modal: bool, skip_taskbar: bool, above: bool) {
         let a = self.atoms;
         let mut state = Vec::new();
         if modal {
@@ -742,6 +793,9 @@ impl X11 {
         }
         if skip_taskbar {
             state.extend([a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER]);
+        }
+        if above {
+            state.push(a._NET_WM_STATE_ABOVE);
         }
         if !state.is_empty() {
             let _ = self.conn.change_property32(
@@ -751,6 +805,9 @@ impl X11 {
                 AtomEnum::ATOM,
                 &state,
             );
+        } else {
+            // 运行期取消置顶时撤回着的窗口可能还带着旧属性，删掉。
+            let _ = self.conn.delete_property(id, a._NET_WM_STATE);
         }
     }
 
@@ -851,6 +908,25 @@ impl X11 {
             WindowOp::Hide => {
                 self.windows[i].hidden = true;
                 let _ = self.conn.unmap_window(id);
+            }
+            WindowOp::SetAlwaysOnTop(on) => {
+                let w = &mut self.windows[i];
+                w.always_on_top = on;
+                let (modal, skip, mapped) = (w.modal, w.skip_taskbar, w.mapped);
+                // WM 管着的窗口（映射着或最小化）：发 EWMH add(1) / remove(0)。
+                let a = self.atoms;
+                let action = u32::from(on);
+                self.client_message(
+                    id,
+                    a._NET_WM_STATE,
+                    [action, a._NET_WM_STATE_ABOVE, 0, 1, 0],
+                );
+                // 撤回着的窗口 WM 不接消息：直接改写属性，下次映射时生效。映射着的窗口
+                // 一律只走消息——整体改写会抹掉 WM 维护的最大化 / 全屏位（有的 WM 不写
+                // `WM_STATE`，单看它会误判）。
+                if !mapped && !self.is_managed(id) {
+                    self.write_initial_state(id, modal, skip, on);
+                }
             }
         }
     }
@@ -1218,11 +1294,13 @@ impl X11 {
                 self.on_dnd_data(e.requestor, e.property)
             }
             Event::ClientMessage(e) => {
-                if e.type_ == self.atoms.WM_PROTOCOLS
-                    && e.format == 32
-                    && e.data.as_data32()[0] == self.atoms.WM_DELETE_WINDOW
-                {
-                    self.request_close(e.window);
+                if e.type_ == self.atoms.WM_PROTOCOLS && e.format == 32 {
+                    let [proto, time, ..] = e.data.as_data32();
+                    if proto == self.atoms.WM_DELETE_WINDOW {
+                        self.request_close(e.window);
+                    } else if proto == self.atoms.WM_TAKE_FOCUS {
+                        self.take_focus(e.window, time);
+                    }
                 }
             }
             Event::ButtonPress(e) => {
@@ -1285,6 +1363,7 @@ impl X11 {
             }
             Event::FocusIn(e) => {
                 if e.mode != xproto::NotifyMode::GRAB && e.mode != xproto::NotifyMode::UNGRAB {
+                    self.focused = Some(e.event);
                     if let Some(ime) = &mut self.ime {
                         ime.focus(e.event, true);
                     }
@@ -1293,6 +1372,9 @@ impl X11 {
             }
             Event::FocusOut(e) => {
                 if e.mode != xproto::NotifyMode::GRAB && e.mode != xproto::NotifyMode::UNGRAB {
+                    if self.focused == Some(e.event) {
+                        self.focused = None;
+                    }
                     // 合成到一半切走：放弃合成，免得合成串悬挂在文本框里（对照 macOS
                     // `abort_composition`）。
                     self.abort_composition(e.event);
@@ -1491,6 +1573,39 @@ impl X11 {
 
     /// 托盘 / 热键回调排队的关窗、开窗请求（`HotkeyCtx::open_window` 等）。
     fn run_callback_window_requests(&mut self, owner: Window) {
+        self.run_callback_closes();
+        let open: Vec<String> = self
+            .windows
+            .iter()
+            .filter_map(|w| w.single.clone())
+            .collect();
+        for item in crate::app::take_callback_windows(&|k| open.iter().any(|o| o == k)) {
+            self.realize_callback_window(item, owner);
+        }
+        self.run_targeted_ops();
+    }
+
+    /// 落地 `event::request_window_op` 排的操作（排在关窗、开窗之后）。目标不存在时跳过。
+    fn run_targeted_ops(&mut self) {
+        for (target, op) in crate::event::take_targeted_ops() {
+            let id = match &target {
+                crate::event::WindowTarget::Main => Some(self.main),
+                crate::event::WindowTarget::Single(key) => self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(key.as_str()))
+                    .map(|w| w.id),
+            };
+            if let Some(id) = id.filter(|id| self.idx(*id).is_some()) {
+                self.apply_window_op(id, op);
+            }
+        }
+    }
+
+    /// 按单例键关窗的请求（`EventCtx::close_window` / `HotkeyCtx::close_window` 共用队列），
+    /// 走完整关闭决策链。窗口事件路径（`after_event`）与应用级回调路径都要消费它，
+    /// 否则点击回调里排的关闭会一直挂到下一次托盘 / 热键事件才落地。
+    fn run_callback_closes(&mut self) {
         for key in crate::event::take_callback_closes() {
             if let Some(w) = self
                 .windows
@@ -1500,14 +1615,6 @@ impl X11 {
                 let id = w.id;
                 self.request_close(id);
             }
-        }
-        let open: Vec<String> = self
-            .windows
-            .iter()
-            .filter_map(|w| w.single.clone())
-            .collect();
-        for item in crate::app::take_callback_windows(&|k| open.iter().any(|o| o == k)) {
-            self.realize_callback_window(item, owner);
         }
     }
 
@@ -1578,6 +1685,7 @@ impl X11 {
     fn quit_all(&mut self) {
         let _ = crate::event::take_callback_windows();
         let _ = crate::event::take_callback_closes();
+        let _ = crate::event::take_targeted_ops();
         let ids: Vec<Window> = self.windows.iter().map(|w| w.id).collect();
         for id in ids {
             self.close_window(id);
@@ -1749,6 +1857,11 @@ impl X11 {
     fn on_button(&mut self, e: xproto::ButtonPressEvent, press: bool) {
         let id = e.event;
         let Some(i) = self.idx(id) else { return };
+        // 点击兜底聚焦（左 / 中 / 右键按下）：有的 WM 不替客户端设焦点，点了窗口键盘输入
+        // 仍落在别处。滚轮（4..=7）不算点击。被模态挡住时下面会把模态子窗带到前面。
+        if press && (1..=3).contains(&e.detail) && click_needs_focus(self.focused, id) {
+            self.take_focus(id, e.time);
+        }
         if let Some(m) = self.blocked_by_modal(id) {
             if press {
                 self.show(m);
@@ -1957,6 +2070,19 @@ impl X11 {
         self.after_event(id);
     }
 
+    /// 把键盘焦点交给本应用的窗口：WM 的 `WM_TAKE_FOCUS` 与点击兜底共用。被模态子窗挡住
+    /// 时交给模态子窗。`time` 是触发它的事件时间戳，X 服务器据此丢弃过期的焦点请求，
+    /// 不会抢回用户已切走的焦点。
+    fn take_focus(&mut self, id: Window, time: u32) {
+        if self.idx(id).is_none() {
+            return;
+        }
+        let target = self.blocked_by_modal(id).unwrap_or(id);
+        let _ = self
+            .conn
+            .set_input_focus(xproto::InputFocus::PARENT, target, time);
+    }
+
     fn activated(&mut self, id: Window, active: bool) {
         let Some(i) = self.idx(id) else { return };
         let w = &mut self.windows[i];
@@ -2091,6 +2217,8 @@ impl X11 {
                 self.windows[i].needs_paint = true;
             }
         }
+        // 先关后开，与 win32 `apply_window_op` 同序：回调里「关 A 开 B」不会让 B 挂到 A 上。
+        self.run_callback_closes();
         for item in new_windows {
             match item {
                 NewWindow::Focus(key) => {
@@ -2104,12 +2232,16 @@ impl X11 {
                     }
                 }
                 NewWindow::Create(cfg, handler) => {
-                    let owner = (cfg.owned || cfg.modal).then_some(id);
+                    // 本窗可能刚被上面的关闭请求关掉：此时新窗不挂主人。
+                    let owner = (cfg.owned || cfg.modal)
+                        .then_some(id)
+                        .filter(|o| self.idx(*o).is_some());
                     let nid = self.create_window(&cfg, handler, owner);
                     self.show(nid);
                 }
             }
         }
+        self.run_targeted_ops();
         if close {
             self.close_window(id);
         }
@@ -2303,6 +2435,15 @@ fn create_blank_cursor(conn: &RustConnection, root: Window) -> Option<xproto::Cu
 
 /// DPI 缩放：`WINDUI_SCALE` 环境变量优先，其次 X 资源库里的 `Xft.dpi`（桌面环境的
 /// 缩放设置最终都落到这里），再次 `GDK_SCALE`，都没有按 1.0。
+/// 不经后端（还没 `run` 时）按同一规则估缩放，供 `screen` 的临时连接用。
+pub(super) fn probe_scale(conn: &RustConnection, root: Window) -> f32 {
+    Atoms::new(conn)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .map(|a| detect_scale(conn, root, &a))
+        .unwrap_or(1.0)
+}
+
 fn detect_scale(conn: &RustConnection, root: Window, atoms: &Atoms) -> f32 {
     if let Some(s) = std::env::var("WINDUI_SCALE")
         .ok()
@@ -2355,6 +2496,21 @@ fn wm_class() -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WM_HINTS 布局是 ICCCM 定死的 9 个 CARD32：flags 在 0 号位、input 在 1 号位。
+    #[test]
+    fn wm_hints_declare_input_true() {
+        let h = wm_hints_input();
+        assert_eq!(h[0] & 1, 1, "须置 InputHint 标志");
+        assert_eq!(h[1], 1, "input = True");
+    }
+
+    #[test]
+    fn click_takes_focus_only_when_window_lacks_it() {
+        assert!(click_needs_focus(None, 7));
+        assert!(click_needs_focus(Some(3), 7));
+        assert!(!click_needs_focus(Some(7), 7));
+    }
 
     /// 字形表靠下标对位，插一档就整体错位且编译不报错：逐形状锁住 X11 cursorfont.h 的字形号。
     #[test]
