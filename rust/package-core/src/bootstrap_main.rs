@@ -285,6 +285,18 @@ fn materialize_portable_runtime(root: &Path) {
         &format!("--materialize-runtime-generation {}", quote(root)),
         300_000,
     );
+    // A copy extracted over an older one may still run the older generation. Stop it so
+    // the new launcher takes over, then remove the generations nothing runs from anymore.
+    let _ = win32::launch_and_wait(
+        &root.join("bin").join("fcitx5-control.exe"),
+        "--retire-generations",
+        30_000,
+    );
+    let _ = win32::launch_and_wait(
+        &root.join("bin").join("fcitx5-updater.exe"),
+        &format!("--cleanup-install {}", quote(root)),
+        120_000,
+    );
 }
 
 fn quote(path: &Path) -> String {

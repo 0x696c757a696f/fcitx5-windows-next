@@ -262,7 +262,9 @@ function Get-ProductConfigIds {
 }
 
 function Stop-ConflictingWorkspaceStage {
-  $expectedLauncher = [IO.Path]::GetFullPath($launcher)
+  # The top-level launcher hands over to the runtime generation copy.
+  $expectedLaunchers = @([IO.Path]::GetFullPath($launcher),
+    [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $engine) 'fcitx5-launcher.exe')))
   $rootPrefix = $repoRoot.TrimEnd([IO.Path]::DirectorySeparatorChar) +
     [IO.Path]::DirectorySeparatorChar
   $conflicting = @(Get-Process -Name 'fcitx5-launcher' -ErrorAction SilentlyContinue |
@@ -270,7 +272,7 @@ function Stop-ConflictingWorkspaceStage {
       try {
         $path = [IO.Path]::GetFullPath($_.Path)
         $path.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -and
-          $path -ne $expectedLauncher
+          $expectedLaunchers -notcontains $path
       } catch { $false }
     })
   foreach ($process in $conflicting) {

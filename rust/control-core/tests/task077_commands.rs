@@ -123,6 +123,7 @@ fn task077_control_commands_are_routed_and_strictly_parsed() {
         vec!["--set-input-method", "keyboard-us"],
         vec!["--restart-engine"],
         vec!["--shutdown"],
+        vec!["--retire-generations"],
         vec!["--packages-refresh", "https://packages.example.invalid/v1"],
         vec!["--packages-install", "fcitx5-rime"],
         vec!["--packages-update", "fcitx5-rime"],
@@ -146,6 +147,7 @@ fn task077_control_commands_are_routed_and_strictly_parsed() {
         vec!["--set-input-method", "--shutdown"],
         vec!["--restart-engine", "extra"],
         vec!["--shutdown", "extra"],
+        vec!["--retire-generations", "extra"],
         vec![
             "--packages-refresh",
             "https://packages.example.invalid/v1",

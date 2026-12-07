@@ -28,7 +28,7 @@ use fcitx5_protocol_core::{
 use fcitx5_windows_common_core::{
     broadcast_visual_config_changed, current_runtime_generation_for_current_process,
     default_fcitx5_data_root_for_current_process, next_launcher_request_id,
-    CurrentUserRuntimeIdentity, VerifiedPipeClient,
+    CurrentUserRuntimeIdentity, NamedEvent, SingleInstance, VerifiedPipeClient,
 };
 
 enum Command {
@@ -57,6 +57,7 @@ enum Command {
     SetInputMethod(String),
     RestartEngine,
     Shutdown,
+    RetireGenerations,
     PackagesRefresh(Option<String>),
     PackagesInstall(String),
     PackagesUpdate(String),
@@ -255,6 +256,10 @@ fn parse() -> Result<(PathBuf, Command), ()> {
                 command = Some(Command::Shutdown);
                 index += 1;
             }
+            Some("--retire-generations") if command.is_none() => {
+                command = Some(Command::RetireGenerations);
+                index += 1;
+            }
             Some("--packages-refresh") if command.is_none() => {
                 let base = arguments
                     .get(index + 1)
@@ -409,6 +414,101 @@ fn launcher_transact(command: LauncherCommand) -> Result<LauncherResponse, Failu
         return Err(Failure::launcher("launcher rejected the command"));
     }
     Ok(response)
+}
+
+/// How long `--retire-generations` waits for the launchers it stopped. A launcher gives its
+/// engine two seconds to save user data and one more after killing it.
+const RETIRE_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// Whether a launcher of `generation` runs in this session. Probing creates the singleton
+/// mutex when none exists, and the probe closes it again at once.
+fn launcher_running(
+    identity: &CurrentUserRuntimeIdentity,
+    security: &fcitx5_windows_common_core::CurrentUserSecurityAttributes,
+    generation: &str,
+) -> bool {
+    identity
+        .local_object_name(generation, "launcher")
+        .and_then(|name| SingleInstance::acquire(&name, security).ok())
+        .is_some_and(|instance| !instance.is_primary())
+}
+
+/// Generation directory names under `runtime`, other than `current`.
+fn other_generations(runtime: &std::path::Path, current: &str) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(runtime) else {
+        return Vec::new();
+    };
+    let mut generations = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().to_str().map(ToOwned::to_owned))
+        .filter(|name| {
+            name != current
+                && !name.is_empty()
+                && name.len() <= 32
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+        })
+        .collect::<Vec<_>>();
+    generations.sort();
+    generations
+}
+
+/// Stops the launchers of every runtime generation except the current one, after an update
+/// has published a new generation. Each launcher stops its engine the normal way, so user
+/// data is saved, and hosts that still have the old TSF DLL loaded reconnect to the current
+/// generation on their next key. Waits until they are gone so the old generation can be
+/// removed afterwards.
+fn retire_generations() -> Result<(), Failure> {
+    let identity = CurrentUserRuntimeIdentity::current()
+        .ok_or_else(|| Failure::launcher("launcher unavailable"))?;
+    let security = identity
+        .security_attributes()
+        .ok_or_else(|| Failure::launcher("launcher unavailable"))?;
+    let current = current_runtime_generation_for_current_process();
+    let root = control_install_root().map_err(Failure::launcher)?;
+    let mut stopping = Vec::new();
+    for generation in other_generations(&root.join("runtime"), &current) {
+        if !launcher_running(&identity, &security, &generation) {
+            continue;
+        }
+        let Some(name) = identity.local_object_name(&generation, "launcher-stop") else {
+            continue;
+        };
+        if let Ok(stop) = NamedEvent::create(&name, &security) {
+            if stop.signal().is_ok() {
+                stopping.push((generation, stop));
+            }
+        }
+    }
+    let deadline = std::time::Instant::now() + RETIRE_TIMEOUT;
+    while stopping
+        .iter()
+        .any(|(generation, _)| launcher_running(&identity, &security, generation))
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let still_running = stopping
+        .iter()
+        .filter(|(generation, _)| launcher_running(&identity, &security, generation))
+        .map(|(generation, _)| format!("\"{generation}\""))
+        .collect::<Vec<_>>();
+    let retired = stopping
+        .iter()
+        .map(|(generation, _)| format!("\"{generation}\""))
+        .collect::<Vec<_>>();
+    println!(
+        "{{\"current\":\"{current}\",\"retired\":[{}],\"still_running\":[{}]}}",
+        retired.join(","),
+        still_running.join(",")
+    );
+    if still_running.is_empty() {
+        Ok(())
+    } else {
+        Err(Failure::launcher("an old launcher did not stop"))
+    }
 }
 
 /// Stops the engine and starts it again. The launcher records the stop before it answers, so
@@ -681,6 +781,7 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
         }
         Command::RestartEngine => restart_engine()?,
         Command::Shutdown => launcher_command(LauncherCommand::Shutdown)?,
+        Command::RetireGenerations => retire_generations()?,
         Command::PackagesRefresh(base_url) => refresh_packages(&data_root, base_url)?,
         Command::PackagesInstall(id) | Command::PackagesUpdate(id) => {
             install_or_update_package(&data_root, &id)?
