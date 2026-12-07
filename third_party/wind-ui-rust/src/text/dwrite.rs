@@ -190,6 +190,103 @@ pub(crate) fn apply_private_use(puf: &PrivateUseFont, layout: &IDWriteTextLayout
     }
 }
 
+/// 彩色 emoji 字体族（Windows 自带）。
+const EMOJI_FAMILY: &str = "Segoe UI Emoji";
+
+/// 扫描 UTF-16 序列，返回**显式要求 emoji 呈现**的序列段 `[(起始下标, 码元长度)]`。
+///
+/// 基字符本身是普通字符时，DirectWrite 会让主字体接下它：键帽 `1️⃣`
+/// （`1` U+FE0F U+20E3）里的 `1` 留在主字体，U+20E3 再回退到别的字体，画出来是
+/// 「数字 + 空心方框」；`❤️` 这类基字符在主字体里有单色字形的，也画成单色。
+/// 把整个序列切到 emoji 字体，就能按一个彩色字形成形。
+///
+/// 命中的序列：
+/// - 任意字符后随 U+FE0F（emoji 变体选择符），其后可再带 U+20E3；
+/// - `0-9`、`#`、`*` 后直接跟 U+20E3（不带 U+FE0F 的键帽）；
+/// - 以上序列后随的 U+200D（ZWJ）连接部分，以及肤色修饰符，一并归入，
+///   免得在字体边界上把组合 emoji 拆开。
+///
+/// 下标/长度以 **UTF-16 码元** 计，可直接用作 `DWRITE_TEXT_RANGE`；相邻段合并。
+fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
+    // 按码位切分：(起始码元下标, 码位)。孤立代理按单码元原样保留。
+    let mut points: Vec<(usize, u32)> = Vec::with_capacity(wide.len());
+    let mut i = 0usize;
+    while i < wide.len() {
+        let u = wide[i];
+        if (0xD800..=0xDBFF).contains(&u)
+            && wide
+                .get(i + 1)
+                .is_some_and(|t| (0xDC00..=0xDFFF).contains(t))
+        {
+            let cp = 0x10000 + (((u as u32) - 0xD800) << 10) + (wide[i + 1] as u32 - 0xDC00);
+            points.push((i, cp));
+            i += 2;
+        } else {
+            points.push((i, u as u32));
+            i += 1;
+        }
+    }
+    let unit_at = |k: usize| points.get(k).map_or(wide.len(), |p| p.0);
+    let cp_at = |k: usize| points.get(k).map(|p| p.1);
+    let is_keycap_base = |cp: u32| matches!(cp, 0x30..=0x39 | 0x23 | 0x2A);
+    let is_skin_tone = |cp: u32| (0x1F3FB..=0x1F3FF).contains(&cp);
+
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut k = 0usize;
+    while k < points.len() {
+        let base = points[k].1;
+        let next = cp_at(k + 1);
+        let starts = next == Some(0xFE0F) || (is_keycap_base(base) && next == Some(0x20E3));
+        if !starts || base == 0xFE0F || base == 0x200D {
+            k += 1;
+            continue;
+        }
+        let mut j = k + 1;
+        if cp_at(j) == Some(0xFE0F) {
+            j += 1;
+        }
+        if cp_at(j) == Some(0x20E3) {
+            j += 1;
+        }
+        while cp_at(j).is_some_and(is_skin_tone) {
+            j += 1;
+        }
+        while cp_at(j) == Some(0x200D) && cp_at(j + 1).is_some() {
+            j += 2;
+            while cp_at(j).is_some_and(|cp| cp == 0xFE0F || is_skin_tone(cp)) {
+                j += 1;
+            }
+        }
+        let (start, end) = (unit_at(k), unit_at(j));
+        match runs.last_mut() {
+            Some(last) if last.0 + last.1 == start => last.1 = end - last.0,
+            _ => runs.push((start, end - start)),
+        }
+        k = j;
+    }
+    runs
+}
+
+/// 把 `layout` 中显式要求 emoji 呈现的序列切到 emoji 字体，见 [`emoji_sequence_runs`]。
+///
+/// 只改家族名、不改字体集：emoji 字体是系统字体。它缺的字形仍走 DirectWrite 的系统回退。
+pub(crate) fn apply_emoji_presentation(layout: &IDWriteTextLayout, text_w: &[u16]) {
+    let runs = emoji_sequence_runs(text_w);
+    if runs.is_empty() {
+        return;
+    }
+    let family = wide_nul(EMOJI_FAMILY);
+    for (start, len) in runs {
+        let range = DWRITE_TEXT_RANGE {
+            startPosition: start as u32,
+            length: len as u32,
+        };
+        unsafe {
+            let _ = layout.SetFontFamilyName(PCWSTR(family.as_ptr()), range);
+        }
+    }
+}
+
 /// 当前已注册的私用区回退字体（见 [`register_private_use_font`]）的一份快照。
 ///
 /// 软引擎与 D2D 后端都在**创建时**取一次、此后持有不变——两边同一时刻取、同一语义，
@@ -676,6 +773,7 @@ impl DWriteEngine {
         // 私用区改字体必须在这里做——measure 与 draw 共用本函数，两处若不同源，
         // 布局会按主字体的方框宽度排、绘制却出图标字形，宽度对不上。
         self.apply_private_use(&layout, &text_w);
+        apply_emoji_presentation(&layout, &text_w);
         Some(layout)
     }
 
@@ -1407,6 +1505,48 @@ mod pua_runs_tests {
     fn empty_and_plain_text_yield_no_runs() {
         assert!(runs("").is_empty());
         assert!(runs("hello 世界").is_empty());
+    }
+}
+
+/// emoji 呈现序列分段的测试。`emoji_sequence_runs` 是纯函数，不需要图形环境。
+#[cfg(test)]
+mod emoji_sequence_runs_tests {
+    use super::emoji_sequence_runs;
+
+    fn runs(s: &str) -> Vec<(usize, usize)> {
+        emoji_sequence_runs(&s.encode_utf16().collect::<Vec<u16>>())
+    }
+
+    /// 键帽整段归 emoji 字体，带不带 U+FE0F 都算。
+    #[test]
+    fn keycaps_are_one_run() {
+        assert_eq!(runs("1\u{FE0F}\u{20E3}"), vec![(0, 3)]);
+        assert_eq!(runs("#\u{20E3}"), vec![(0, 2)]);
+        assert_eq!(runs("a1\u{FE0F}\u{20E3}b"), vec![(1, 3)]);
+    }
+
+    /// 相邻的键帽合并为一段。
+    #[test]
+    fn adjacent_keycaps_merge() {
+        assert_eq!(runs("1\u{FE0F}\u{20E3}2\u{FE0F}\u{20E3}"), vec![(0, 6)]);
+    }
+
+    /// 基字符后随 U+FE0F 的 emoji 呈现，连同 ZWJ 连接部分。
+    #[test]
+    fn variation_selector_and_zwj_sequences() {
+        assert_eq!(runs("\u{2764}\u{FE0F}"), vec![(0, 2)]);
+        // ❤️‍🔥：U+2764 U+FE0F U+200D U+1F525（代理对）。
+        assert_eq!(runs("\u{2764}\u{FE0F}\u{200D}\u{1F525}"), vec![(0, 5)]);
+    }
+
+    /// 没有变体选择符或键帽的普通文字、单码位 emoji 不切字体。
+    #[test]
+    fn plain_text_and_single_emoji_yield_no_runs() {
+        assert!(runs("").is_empty());
+        assert!(runs("12# 你好").is_empty());
+        assert!(runs("\u{1F600}").is_empty());
+        assert!(runs("\u{20E3}").is_empty());
+        assert!(runs("\u{FE0F}").is_empty());
     }
 }
 

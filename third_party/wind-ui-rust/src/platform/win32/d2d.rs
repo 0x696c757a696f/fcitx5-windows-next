@@ -60,8 +60,8 @@ use super::{AppHandler, WinRenderBackend};
 use crate::geometry::{Color, Size};
 use crate::render::{Canvas, Gradient, Paint, RenderTarget};
 use crate::text::dwrite::{
-    apply_private_use, font_choice, registered_private_use_font, PrivateUseFont, ResolvedFamily,
-    DEFAULT_FAMILY,
+    apply_emoji_presentation, apply_private_use, font_choice, registered_private_use_font,
+    PrivateUseFont, ResolvedFamily, DEFAULT_FAMILY,
 };
 
 /// GPU 呈现后端。持有 D3D11/DXGI/D2D 的 COM 对象与 swapchain。
@@ -722,6 +722,7 @@ impl D2DCanvas<'_> {
         if let Some(puf) = self.private_use {
             apply_private_use(puf, &layout, &text_w);
         }
+        apply_emoji_presentation(&layout, &text_w);
         // 防无界增长（文本输入/计数器等动态文字）：超阈值整体清空重建。
         if self.layout_cache.len() > 512 {
             self.layout_cache.clear();
