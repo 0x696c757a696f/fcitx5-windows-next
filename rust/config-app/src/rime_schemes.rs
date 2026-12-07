@@ -43,6 +43,10 @@ pub(crate) struct Recipe {
     /// The repository folder whose contents go into the Rime folder, when
     /// it is not the one `archive_root` would find.
     pub folder: Option<&'static str>,
+    /// Install the latest release's ZIP whose name starts with this, rather
+    /// than the repository itself (for schemes whose dictionaries are only
+    /// published in releases).
+    pub release_asset: Option<&'static str>,
     /// A data file the scheme can use that its repository does not hold.
     pub extra: Option<RecipeFile>,
 }
@@ -60,12 +64,13 @@ pub(crate) struct RecipeFile {
 /// Repositories the download list offers: complete community schemes, each
 /// with its own dictionaries. Nothing here ships with the program; a scheme
 /// is downloaded only when the user installs it.
-pub(crate) const RECIPES: [Recipe; 9] = [
+pub(crate) const RECIPES: [Recipe; 16] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
         summary_key: "rime.recipe.ice_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -75,6 +80,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         // wanxiang.schema.yaml names this model (`grammar/language`); Rime
         // uses it once the file is in the user folder.
         folder: None,
+        release_asset: None,
         extra: Some(RecipeFile {
             url: "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram",
             file_name: "wanxiang-lts-zh-hans.gram",
@@ -87,6 +93,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.frost",
         summary_key: "rime.recipe.frost_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -96,6 +103,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.moran",
         summary_key: "rime.recipe.moran_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -104,6 +112,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.onion",
         summary_key: "rime.recipe.onion_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -112,6 +121,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.keytao",
         summary_key: "rime.recipe.keytao_hint",
         folder: Some("rime"),
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -119,6 +129,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.wubi06",
         summary_key: "rime.recipe.wubi06_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -126,6 +137,7 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.wubi",
         summary_key: "rime.recipe.wubi_hint",
         folder: None,
+        release_asset: None,
         extra: None,
     },
     Recipe {
@@ -133,6 +145,65 @@ pub(crate) const RECIPES: [Recipe; 9] = [
         name_key: "rime.recipe.wubi86_jidian",
         summary_key: "rime.recipe.wubi86_jidian_hint",
         folder: None,
+        release_asset: None,
+        extra: None,
+    },
+    Recipe {
+        repository: "0x696c757a696f/eosphoros-keytao",
+        name_key: "rime.recipe.eosphoros",
+        summary_key: "rime.recipe.eosphoros_hint",
+        folder: None,
+        release_asset: Some("eosphoros-rime-full."),
+        extra: None,
+    },
+    Recipe {
+        repository: "hugh7007/xmjd6-rere",
+        name_key: "rime.recipe.xmjd6",
+        summary_key: "rime.recipe.xmjd6_hint",
+        folder: None,
+        // The desktop Rime package; the other ZIPs are for other programs.
+        release_asset: Some("xmjd6."),
+        extra: None,
+    },
+    // 宇浩: each edition is one release ZIP; the repository has no dictionaries.
+    Recipe {
+        repository: "forfudan/yuhao-ime-release",
+        name_key: "rime.recipe.yuhao_xingchen",
+        summary_key: "rime.recipe.yuhao_xingchen_hint",
+        folder: None,
+        release_asset: Some("xingchen_v"),
+        extra: None,
+    },
+    Recipe {
+        repository: "forfudan/yuhao-ime-release",
+        name_key: "rime.recipe.yuhao_guanghua",
+        summary_key: "rime.recipe.yuhao_guanghua_hint",
+        folder: None,
+        release_asset: Some("guanghua_v"),
+        extra: None,
+    },
+    Recipe {
+        repository: "forfudan/yuhao-ime-release",
+        name_key: "rime.recipe.yuhao_qingyun",
+        summary_key: "rime.recipe.yuhao_qingyun_hint",
+        folder: None,
+        release_asset: Some("qingyun_v"),
+        extra: None,
+    },
+    Recipe {
+        repository: "forfudan/yuhao-ime-release",
+        name_key: "rime.recipe.yuhao_riyue",
+        summary_key: "rime.recipe.yuhao_riyue_hint",
+        folder: None,
+        release_asset: Some("riyue_v"),
+        extra: None,
+    },
+    Recipe {
+        repository: "forfudan/yuhao-ime-release",
+        name_key: "rime.recipe.yuhao_lingming",
+        summary_key: "rime.recipe.yuhao_lingming_hint",
+        folder: None,
+        release_asset: Some("lingming_v"),
         extra: None,
     },
 ];
@@ -519,6 +590,25 @@ pub(crate) fn scheme_file_target(user_dir: &Path, relative: &str) -> Option<Path
     Some(target)
 }
 
+/// The latest-release API address of a GitHub repository (`owner/repo`).
+pub(crate) fn latest_release_url(repository: &str) -> String {
+    format!("https://api.github.com/repos/{repository}/releases/latest")
+}
+
+/// From a GitHub release (its API JSON), the download address of the ZIP
+/// whose name starts with `prefix`.
+pub(crate) fn release_asset_url(release_json: &str, prefix: &str) -> Option<String> {
+    let release: serde_json::Value = serde_json::from_str(release_json).ok()?;
+    release["assets"].as_array()?.iter().find_map(|asset| {
+        let name = asset["name"].as_str()?;
+        let url = asset["browser_download_url"].as_str()?;
+        (name.starts_with(prefix)
+            && name.to_ascii_lowercase().ends_with(".zip")
+            && url.starts_with("https://github.com/"))
+        .then(|| url.to_owned())
+    })
+}
+
 /// The folder inside an archive whose files go into the user folder: the
 /// shallowest folder holding `.schema.yaml` files (the one with the most of
 /// them when several are equally shallow), so a repository that keeps its
@@ -835,6 +925,20 @@ mod tests {
         assert!(target("default.custom.yaml").is_some());
         fs::write(user.0.join("default.custom.yaml"), "patch:\n").unwrap();
         assert_eq!(target("default.custom.yaml"), None);
+    }
+
+    #[test]
+    fn picks_the_release_zip_by_name() {
+        let release = r#"{"tag_name":"v3.13.0","assets":[
+            {"name":"guanghua_v3.13.0.zip","browser_download_url":"https://github.com/forfudan/yuhao-ime-release/releases/download/v3.13.0/guanghua_v3.13.0.zip"},
+            {"name":"xingchen_v3.13.0.zip","browser_download_url":"https://github.com/forfudan/yuhao-ime-release/releases/download/v3.13.0/xingchen_v3.13.0.zip"}
+        ]}"#;
+        assert_eq!(
+            release_asset_url(release, "xingchen_v").as_deref(),
+            Some("https://github.com/forfudan/yuhao-ime-release/releases/download/v3.13.0/xingchen_v3.13.0.zip")
+        );
+        assert_eq!(release_asset_url(release, "riyue_v"), None);
+        assert_eq!(release_asset_url("not json", "xingchen_v"), None);
     }
 
     #[test]

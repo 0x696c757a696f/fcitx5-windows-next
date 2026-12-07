@@ -35,7 +35,8 @@ const MAXIMUM_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
 const MAXIMUM_SCHEME_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
 /// Hosts a Rime scheme repository archive may be requested from; GitHub then
 /// redirects to its archive host.
-const SCHEME_ARCHIVE_HOSTS: [&str; 2] = ["github.com", "codeload.github.com"];
+/// `api.github.com` answers which files a repository's latest release has.
+const SCHEME_ARCHIVE_HOSTS: [&str; 3] = ["github.com", "codeload.github.com", "api.github.com"];
 const MAXIMUM_REDIRECTS: u8 = 5;
 const MAXIMUM_REDIRECT_LOCATION_BYTES: Dword = 4098;
 

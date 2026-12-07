@@ -22,9 +22,9 @@ use windui::prelude::{
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
 use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
-    archive_root, enabled_schemes, import_path, installed_schemes, repository_archive_url,
-    save_enabled_schemes, scheme_file_target, scheme_ids_in, RecipeFile, Scheme,
-    MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
+    archive_root, enabled_schemes, import_path, installed_schemes, latest_release_url,
+    release_asset_url, repository_archive_url, save_enabled_schemes, scheme_file_target,
+    scheme_ids_in, RecipeFile, Scheme, MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
 use super::{
@@ -345,14 +345,28 @@ impl RimePage {
         });
     }
 
-    fn download(self, repository: &str, folder: Option<&'static str>, locale: &LocaleCatalog) {
+    fn download(
+        self,
+        repository: &str,
+        folder: Option<&'static str>,
+        release_asset: Option<&'static str>,
+        locale: &LocaleCatalog,
+    ) {
         let Some(paths) = self.paths.get() else {
             return;
         };
-        let Some(url) = repository_archive_url(repository) else {
-            self.status.set(locale.text("rime.error.repository"));
-            return;
+        let url = match release_asset {
+            // Found once the release list is downloaded.
+            Some(_) => String::new(),
+            None => match repository_archive_url(repository) {
+                Some(url) => url,
+                None => {
+                    self.status.set(locale.text("rime.error.repository"));
+                    return;
+                }
+            },
         };
+        let repository_name = repository.trim().to_owned();
         self.busy.set(true);
         self.status.set(locale.format(
             "rime.status.downloading",
@@ -362,7 +376,9 @@ impl RimePage {
         self.spawn(move |_| {
             let before = scheme_ids_in(&paths.user);
             RimeMessage::Installed(
-                download_from_github(&url, "zip")
+                release_url(&repository_name, release_asset)
+                    .map(|found| found.unwrap_or(url))
+                    .and_then(|url| download_from_github(&url, "zip"))
                     .and_then(|archive| {
                         let result = extract_scheme_archive(&paths.user, &archive.0, folder);
                         drop(archive);
@@ -609,7 +625,12 @@ impl RimePage {
                             .outline()
                             .enabled_when(idle)
                             .on_click(move |_| {
-                                self.download(recipe.repository, recipe.folder, &recipe_locale)
+                                self.download(
+                                    recipe.repository,
+                                    recipe.folder,
+                                    recipe.release_asset,
+                                    &recipe_locale,
+                                )
                             }),
                     ),
             );
@@ -653,7 +674,7 @@ impl RimePage {
                                 })
                                 .on_click(move |_| {
                                     let repository = self.repository.get();
-                                    self.download(&repository, None, &custom_locale);
+                                    self.download(&repository, None, None, &custom_locale);
                                 }),
                         ),
                 ),
@@ -838,6 +859,19 @@ fn extract_scheme_archive(
         MAXIMUM_ARCHIVE_TOTAL_BYTES,
     )
     .map_err(|error| error.to_string())
+}
+
+/// For a release-asset recipe, the download address of its ZIP in the
+/// repository's latest release; `None` for a repository download.
+fn release_url(repository: &str, prefix: Option<&str>) -> Result<Option<String>, String> {
+    let Some(prefix) = prefix else {
+        return Ok(None);
+    };
+    let listing = download_from_github(&latest_release_url(repository), "json")?;
+    let json = std::fs::read_to_string(&listing.0).map_err(|error| error.to_string())?;
+    release_asset_url(&json, prefix)
+        .map(Some)
+        .ok_or_else(|| format!("{prefix}*.zip"))
 }
 
 /// A downloaded archive, removed when dropped.
