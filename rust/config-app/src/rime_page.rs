@@ -22,10 +22,10 @@ use windui::prelude::{
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
 use super::fcitx_config::{engine_get, engine_set, Tree};
 use super::rime_schemes::{
-    apply_grammar_patches, archive_root, enabled_schemes, import_path, installed_schemes,
-    latest_release_url, release_asset_url, repository_archive_url, save_enabled_schemes,
-    scheme_file_target, scheme_ids_in, RecipeFile, Scheme, GRAMMAR_MODELS,
-    MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
+    archive_root, enabled_grammar, enabled_schemes, import_path, installed_schemes,
+    latest_release_url, reapply_grammar, release_asset_url, repository_archive_url,
+    save_enabled_schemes, scheme_file_target, scheme_ids_in, set_grammar, RecipeFile, Scheme,
+    GRAMMAR_MODELS, MAXIMUM_ARCHIVE_TOTAL_BYTES, MAXIMUM_FILE_BYTES, RECIPES,
 };
 use super::settings_locale::LocaleCatalog;
 use super::{
@@ -61,6 +61,9 @@ enum RimeMessage {
     Paths(Result<RimePaths, String>),
     /// An import or download finished: the locale-formatted outcome.
     Installed(Result<String, String>),
+    /// A change that needs a redeploy only when `.1` says so (a model
+    /// downloaded but not in use does not).
+    Changed(Result<String, String>, bool),
     Deployed(Result<(), String>),
 }
 
@@ -78,6 +81,8 @@ pub(crate) struct RimePage {
     repository: WindUiSignal<String>,
     /// Which recipe data files (such as a grammar model) are in the user folder.
     present_files: WindUiSignal<BTreeSet<&'static str>>,
+    /// The grammar model turned on, by file name.
+    grammar_in_use: WindUiSignal<Option<&'static str>>,
     sender: WindUiSignal<Option<WindUiSender<RimeMessage>>>,
 }
 
@@ -93,6 +98,7 @@ impl RimePage {
             busy: windui_signal(false),
             repository: windui_signal(String::new()),
             present_files: windui_signal(BTreeSet::new()),
+            grammar_in_use: windui_signal(None),
             sender: windui_signal(None),
         };
         let receive_locale = locale.clone();
@@ -163,13 +169,19 @@ impl RimePage {
                 ));
             }
             RimeMessage::Installed(result) => {
+                self.receive(ctx, RimeMessage::Changed(result, true), locale);
+            }
+            RimeMessage::Changed(result, redeploy) => {
                 self.busy.set(false);
                 self.rescan();
                 match result {
                     Ok(message) => {
                         self.status.set(message.clone());
                         ctx.toast_ok(message);
-                        self.deploy();
+                        if redeploy {
+                            self.status.set(locale.text("rime.status.deploying"));
+                            self.deploy();
+                        }
                     }
                     Err(message) => {
                         self.status.set(message.clone());
@@ -235,6 +247,8 @@ impl RimePage {
                 .map(|file| file.file_name)
                 .collect(),
         );
+        self.grammar_in_use
+            .set(enabled_grammar(&paths.user).map(|model| model.file_name));
     }
 
     /// The switcher list the switches ask for: the written order, then the
@@ -382,8 +396,8 @@ impl RimePage {
                     .and_then(|archive| {
                         let result = extract_scheme_archive(&paths.user, &archive.0, folder);
                         drop(archive);
-                        // A newly installed 雾凇 uses an already downloaded model.
-                        apply_grammar_patches(&paths.user, &paths.shared);
+                        // A newly installed 白霜, 雾凇 or 万象 uses the model in use.
+                        reapply_grammar(&paths.user, &paths.shared);
                         result
                     })
                     .map(|copied| {
@@ -413,13 +427,14 @@ impl RimePage {
         ));
         let locale = locale.clone();
         self.spawn(move |_| {
-            RimeMessage::Installed(
+            // Replacing the model in use needs a redeploy; a new model waits
+            // until the user turns it on.
+            let in_use =
+                enabled_grammar(&paths.user).is_some_and(|model| model.file_name == file.file_name);
+            RimeMessage::Changed(
                 download_from_github(file.url, if file.gzip { "gz" } else { "part" })
                     .and_then(|download| {
                         install_file(&download.0, &paths.user, file.file_name, file.gzip)
-                    })
-                    .map(|()| {
-                        apply_grammar_patches(&paths.user, &paths.shared);
                     })
                     .map(|()| {
                         locale.format(
@@ -428,7 +443,54 @@ impl RimePage {
                         )
                     })
                     .map_err(|error| locale.format("rime.error.download", &[("error", &error)])),
+                in_use,
             )
+        });
+    }
+
+    /// Turns a grammar model on (or all of them off) for 白霜, 雾凇 and 万象,
+    /// then redeploys so Rime loads it.
+    fn use_grammar(self, model: Option<RecipeFile>, locale: &LocaleCatalog) {
+        let Some(paths) = self.paths.get() else {
+            return;
+        };
+        self.busy.set(true);
+        let locale = locale.clone();
+        self.spawn(move |_| {
+            let result = set_grammar(&paths.user, &paths.shared, model.as_ref())
+                .map(|_| match model {
+                    Some(model) => locale.format(
+                        "rime.status.grammar_on",
+                        &[("name", &locale.text(model.name_key))],
+                    ),
+                    None => locale.text("rime.status.grammar_off"),
+                })
+                .map_err(|error| {
+                    locale.format("rime.error.grammar", &[("error", &error.to_string())])
+                });
+            RimeMessage::Changed(result, true)
+        });
+    }
+
+    /// Deletes a downloaded model that is not in use.
+    fn delete_file(self, file: RecipeFile, locale: &LocaleCatalog) {
+        let Some(paths) = self.paths.get() else {
+            return;
+        };
+        self.busy.set(true);
+        let locale = locale.clone();
+        self.spawn(move |_| {
+            let result = std::fs::remove_file(paths.user.join(file.file_name))
+                .map(|()| {
+                    locale.format(
+                        "rime.status.file_deleted",
+                        &[("name", &locale.text(file.name_key))],
+                    )
+                })
+                .map_err(|error| {
+                    locale.format("rime.error.grammar", &[("error", &error.to_string())])
+                });
+            RimeMessage::Changed(result, false)
         });
     }
 
@@ -597,7 +659,12 @@ impl RimePage {
         );
 
         // The grammar models first: the shipped 白霜 uses them too.
-        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
+        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS).child(
+            WindUiElement::label(locale.text("rime.grammar.hint"))
+                .font_size(TEXT_XS)
+                .fg_role(WindUiRole::TextMuted)
+                .width_match(),
+        );
         for model in GRAMMAR_MODELS {
             recipes = recipes.child(self.recipe_file_row(model, locale));
         }
@@ -713,8 +780,13 @@ impl RimePage {
             self.present_files
                 .with(|files| files.contains(file.file_name))
         };
+        let in_use = move || self.grammar_in_use.get() == Some(file.file_name);
         let download_locale = locale.clone();
         let update_locale = locale.clone();
+        let use_locale = locale.clone();
+        let stop_locale = locale.clone();
+        let delete_locale = locale.clone();
+        let button = |key: &str| WindUiElement::button(locale.text(key)).small().outline();
         WindUiElement::row()
             .width_match()
             .cross(WindUiAlign::Center)
@@ -742,20 +814,49 @@ impl RimePage {
                     ),
             )
             .child(
-                WindUiElement::button(locale.text("rime.plum.download"))
-                    .small()
-                    .outline()
+                WindUiElement::badge_intent(
+                    locale.text("rime.grammar.in_use"),
+                    WindUiIntent::Success,
+                )
+                .visible_when(move || in_use() && present()),
+            )
+            .child(
+                WindUiElement::badge_intent(
+                    locale.text("rime.grammar.missing"),
+                    WindUiIntent::Warning,
+                )
+                .visible_when(move || in_use() && !present()),
+            )
+            .child(
+                button("rime.plum.download")
                     .enabled_when(idle)
                     .visible_when(move || !present())
                     .on_click(move |_| self.download_file(file, &download_locale)),
             )
             .child(
-                WindUiElement::button(locale.text("rime.plum.update"))
+                WindUiElement::button(locale.text("rime.grammar.use"))
                     .small()
-                    .outline()
+                    .enabled_when(idle)
+                    .visible_when(move || present() && !in_use())
+                    .on_click(move |_| self.use_grammar(Some(file), &use_locale)),
+            )
+            .child(
+                button("rime.grammar.stop")
+                    .enabled_when(idle)
+                    .visible_when(in_use)
+                    .on_click(move |_| self.use_grammar(None, &stop_locale)),
+            )
+            .child(
+                button("rime.plum.update")
                     .enabled_when(idle)
                     .visible_when(present)
                     .on_click(move |_| self.download_file(file, &update_locale)),
+            )
+            .child(
+                button("rime.grammar.delete")
+                    .enabled_when(idle)
+                    .visible_when(move || present() && !in_use())
+                    .on_click(move |_| self.delete_file(file, &delete_locale)),
             )
     }
 

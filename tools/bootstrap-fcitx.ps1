@@ -436,30 +436,6 @@ Get-ChildItem -LiteralPath $rimeDataSource -Recurse -File -Force |
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
     Copy-Item -LiteralPath $_.FullName -Destination $target -Force
   }
-# 白霜 names the tiny zh-moqi model only so non_collocation_penalty applies.
-# Point it at 万象's grammar model instead, with the settings 白霜's README
-# gives for it: Settings downloads that model into the user folder, and until
-# then Rime works as before (the penalty still applies without a model).
-$grammarSettings = @(
-  '  language: wanxiang-lts-zh-hans',
-  '  collocation_max_length: 5',
-  '  collocation_min_length: 2',
-  '  collocation_penalty: -14'
-) -join "`n"
-$grammarSchemas = 0
-Get-ChildItem -LiteralPath $rimeDataDestination -Filter '*.schema.yaml' -File | ForEach-Object {
-  $text = [IO.File]::ReadAllText($_.FullName)
-  $patched = [regex]::Replace($text, '(?m)^  language: zh-moqi\b[^\r\n]*', $grammarSettings)
-  if ($patched -ne $text) {
-    [IO.File]::WriteAllText($_.FullName, $patched, [Text.UTF8Encoding]::new($false))
-    $grammarSchemas++
-  }
-}
-if ($grammarSchemas -eq 0) {
-  throw 'No shipped 白霜 schema names the zh-moqi grammar model any more.'
-}
-Remove-Item -LiteralPath (Join-Path $rimeDataDestination 'zh-moqi.gram') -Force `
-  -ErrorAction SilentlyContinue
 Copy-Item -LiteralPath (Join-Path $rimeDataSource 'LICENSE') `
   -Destination (Join-Path $rimeDataDestination 'LICENSE.rime-frost.txt') -Force
 Get-ChildItem -LiteralPath $openccSource -Force |

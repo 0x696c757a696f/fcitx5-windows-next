@@ -61,8 +61,7 @@ pub(crate) struct RecipeFile {
     pub gzip: bool,
 }
 
-/// A grammar model distilled from Qwen3-14B (11 MB), preferred by every
-/// scheme this page patches.
+/// A grammar model distilled from Qwen3-14B (11 MB).
 pub(crate) const QWEN_GRAMMAR: RecipeFile = RecipeFile {
     url: "https://github.com/mizorewww/rime-qwen-freq/releases/latest/download/qwen14b-zh-hans.gram.gz",
     file_name: "qwen14b-zh-hans.gram",
@@ -80,7 +79,8 @@ pub(crate) const WANXIANG_GRAMMAR: RecipeFile = RecipeFile {
     gzip: false,
 };
 
-/// The grammar models offered, in the order 白霜, 雾凇 and 万象 prefer them.
+/// The grammar models offered for download. Settings enables one of them
+/// for 白霜, 雾凇 and 万象 at the user's choice (`set_grammar`).
 pub(crate) const GRAMMAR_MODELS: [RecipeFile; 2] = [QWEN_GRAMMAR, WANXIANG_GRAMMAR];
 
 /// The `grammar/language` of a model file.
@@ -137,35 +137,58 @@ const FROST_GRAMMAR_SETTINGS: [&str; 4] = [
 /// and only change the model.
 const WANXIANG_SCHEMAS: [&str; 3] = ["wanxiang", "wanxiang_t9", "wanxiang_t9i"];
 
-/// `custom` (a `<schema>.custom.yaml`, or `None` when there is none) set
-/// to use the grammar model `language` with `settings`. A model this page
-/// set before is swapped for `language`. `None` when nothing changes: the
-/// user set a grammar themselves, or `patch` is not a block to add to.
+/// The file in the user folder that records which grammar model Settings
+/// enabled (its `grammar/language`).
+const GRAMMAR_CHOICE_FILE: &str = ".fcitx5-grammar";
+
+/// The grammar model enabled in Settings, if any.
+pub(crate) fn enabled_grammar(user_dir: &Path) -> Option<&'static RecipeFile> {
+    let language = read_text(&user_dir.join(GRAMMAR_CHOICE_FILE))?;
+    GRAMMAR_MODELS
+        .iter()
+        .find(|model| grammar_language(model) == language.trim())
+}
+
+/// Whether `line` is one this page writes into a `.custom.yaml`.
+fn is_grammar_line(line: &str) -> bool {
+    let Some(setting) = line.strip_prefix("  ") else {
+        return false;
+    };
+    GRAMMAR_MODELS
+        .iter()
+        .any(|model| setting == format!("grammar/language: {}", grammar_language(model)))
+        || ICE_GRAMMAR_SETTINGS.contains(&setting)
+        || FROST_GRAMMAR_SETTINGS.contains(&setting)
+}
+
+/// `custom` (a `<schema>.custom.yaml`, or `None` when there is none) set to
+/// use the grammar model `language` with `settings`, or with the lines this
+/// page wrote removed when `language` is `None`. `None` when nothing
+/// changes, also when the user set a grammar of their own or `patch` is not
+/// a block to add to.
 pub(crate) fn grammar_patch(
     custom: Option<&str>,
-    language: &str,
+    language: Option<&str>,
     settings: &[&str],
 ) -> Option<String> {
-    let language_line = format!("grammar/language: {language}");
-    let lines: String = std::iter::once(language_line.as_str())
-        .chain(settings.iter().copied())
+    let original = custom.unwrap_or_default();
+    let stripped: String = original
+        .split_inclusive('\n')
+        .filter(|line| !is_grammar_line(line.trim_end_matches(['\r', '\n'])))
+        .collect();
+    let Some(language) = language else {
+        return (stripped != original).then_some(stripped);
+    };
+    if stripped.contains("grammar") {
+        return None;
+    }
+    let lines: String = std::iter::once(format!("grammar/language: {language}"))
+        .chain(settings.iter().map(|line| (*line).to_owned()))
         .map(|line| format!("  {line}\n"))
         .collect();
-    let Some(custom) = custom else {
-        return Some(format!("patch:\n{lines}"));
-    };
-    if custom.contains("grammar") {
-        // Only a model line this page wrote is replaced.
-        let known = GRAMMAR_MODELS
-            .iter()
-            .map(|model| format!("  grammar/language: {}", grammar_language(model)))
-            .find(|line| custom.lines().any(|existing| existing == line))?;
-        let replaced = custom.replace(&known, &format!("  {language_line}"));
-        return (replaced != custom).then_some(replaced);
-    }
-    let mut out = String::with_capacity(custom.len() + lines.len());
+    let mut out = String::with_capacity(stripped.len() + lines.len());
     let mut added = false;
-    for line in custom.split_inclusive('\n') {
+    for line in stripped.split_inclusive('\n') {
         out.push_str(line);
         if !added && line.trim_end() == "patch:" {
             if !line.ends_with('\n') {
@@ -175,32 +198,37 @@ pub(crate) fn grammar_patch(
             added = true;
         }
     }
-    if added {
-        return Some(out);
+    if !added {
+        if stripped.lines().any(|line| line.starts_with("patch")) {
+            return None;
+        }
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str("patch:\n");
+        out.push_str(&lines);
     }
-    if custom.lines().any(|line| line.starts_with("patch")) {
-        return None;
-    }
-    if !out.is_empty() && !out.ends_with('\n') {
-        out.push('\n');
-    }
-    out.push_str("patch:\n");
-    out.push_str(&lines);
-    Some(out)
+    (out != original).then_some(out)
 }
 
-/// Points every installed 白霜, 雾凇 and 万象 scheme at the best grammar model in
-/// the user folder, through their `.custom.yaml`, as 雾凇's own grammar
-/// recipe does. Returns how many schemes were patched.
-pub(crate) fn apply_grammar_patches(user_dir: &Path, shared_dir: &Path) -> usize {
-    let Some(model) = GRAMMAR_MODELS
-        .iter()
-        .find(|model| user_dir.join(model.file_name).is_file())
-    else {
-        return 0;
-    };
-    let language = grammar_language(model);
-    let mut patched = 0;
+/// Enables `model` (or none) for every installed 白霜, 雾凇 and 万象
+/// scheme, through their `.custom.yaml`, as 雾凇's own grammar recipe does,
+/// and remembers the choice. Returns how many schemes changed.
+pub(crate) fn set_grammar(
+    user_dir: &Path,
+    shared_dir: &Path,
+    model: Option<&RecipeFile>,
+) -> io::Result<usize> {
+    let language = model.map(grammar_language);
+    let choice = user_dir.join(GRAMMAR_CHOICE_FILE);
+    match language {
+        Some(language) => write_atomically(&choice, language)?,
+        None => match fs::remove_file(&choice) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        },
+    }
+    let mut changed = 0;
     let families: [(&[&str], &str, &[&str]); 3] = [
         (&ICE_SCHEMAS, "dictionary: rime_ice", &ICE_GRAMMAR_SETTINGS),
         (
@@ -208,6 +236,7 @@ pub(crate) fn apply_grammar_patches(user_dir: &Path, shared_dir: &Path) -> usize
             "dictionary: rime_frost",
             &FROST_GRAMMAR_SETTINGS,
         ),
+        // 万象 keeps its own settings and only changes the model.
         (&WANXIANG_SCHEMAS, "dictionary: wanxiang", &[]),
     ];
     for (ids, dictionary, settings) in families {
@@ -222,13 +251,19 @@ pub(crate) fn apply_grammar_patches(user_dir: &Path, shared_dir: &Path) -> usize
             let path = user_dir.join(format!("{id}.custom.yaml"));
             let existing = read_text(&path);
             if let Some(text) = grammar_patch(existing.as_deref(), language, settings) {
-                if write_atomically(&path, &text).is_ok() {
-                    patched += 1;
-                }
+                write_atomically(&path, &text)?;
+                changed += 1;
             }
         }
     }
-    patched
+    Ok(changed)
+}
+
+/// Applies the enabled grammar model again, for schemes installed since.
+pub(crate) fn reapply_grammar(user_dir: &Path, shared_dir: &Path) {
+    if let Some(model) = enabled_grammar(user_dir) {
+        let _ = set_grammar(user_dir, shared_dir, Some(model));
+    }
 }
 
 /// Repositories the download list offers: complete community schemes, each
@@ -1083,19 +1118,16 @@ mod tests {
     }
 
     #[test]
-    fn adds_the_grammar_patch() {
+    fn adds_and_removes_the_grammar_patch() {
         let settings = ["grammar/rear_penalty: -18"];
-        let fresh = grammar_patch(None, "qwen14b-zh-hans", &settings).expect("new file");
+        let qwen = Some("qwen14b-zh-hans");
+        let fresh = grammar_patch(None, qwen, &settings).expect("new file");
         assert_eq!(
             fresh,
             "patch:\n  grammar/language: qwen14b-zh-hans\n  grammar/rear_penalty: -18\n"
         );
-        let merged = grammar_patch(
-            Some("# mine\npatch:\n  menu/page_size: 9\n"),
-            "qwen14b-zh-hans",
-            &settings,
-        )
-        .unwrap();
+        let mine = "# mine\npatch:\n  menu/page_size: 9\n";
+        let merged = grammar_patch(Some(mine), qwen, &settings).unwrap();
         assert_eq!(
             merged,
             format!(
@@ -1103,35 +1135,90 @@ mod tests {
                 &fresh["patch:\n".len()..]
             )
         );
-        // A model this page set is swapped; the user's own grammar is kept.
-        let wanxiang = grammar_patch(None, "wanxiang-lts-zh-hans", &settings).unwrap();
+        // Turning it off leaves the user's own lines.
         assert_eq!(
-            grammar_patch(Some(&wanxiang), "qwen14b-zh-hans", &settings).as_deref(),
+            grammar_patch(Some(&merged), None, &settings).as_deref(),
+            Some(mine)
+        );
+        assert_eq!(grammar_patch(Some(mine), None, &settings), None);
+        // Another model replaces the one this page set.
+        let wanxiang = grammar_patch(None, Some("wanxiang-lts-zh-hans"), &settings).unwrap();
+        assert_eq!(
+            grammar_patch(Some(&wanxiang), qwen, &settings).as_deref(),
             Some(fresh.as_str())
         );
+        assert_eq!(grammar_patch(Some(&fresh), qwen, &settings), None);
+        // The user's own grammar and inline patches are left alone.
         assert_eq!(
-            grammar_patch(Some(&fresh), "qwen14b-zh-hans", &settings),
+            grammar_patch(Some("patch:\n  grammar/language: mine\n"), qwen, &settings),
             None
         );
         assert_eq!(
-            grammar_patch(
-                Some("patch:\n  grammar/language: mine\n"),
-                "qwen14b-zh-hans",
-                &settings
-            ),
+            grammar_patch(Some("patch: {menu/page_size: 9}\n"), qwen, &settings),
             None
         );
         assert_eq!(
-            grammar_patch(
-                Some("patch: {menu/page_size: 9}\n"),
-                "qwen14b-zh-hans",
-                &settings
-            ),
-            None
-        );
-        assert_eq!(
-            grammar_patch(Some("# only a comment"), "qwen14b-zh-hans", &settings).unwrap(),
+            grammar_patch(Some("# only a comment"), qwen, &settings).unwrap(),
             format!("# only a comment\n{fresh}")
+        );
+    }
+
+    #[test]
+    fn switches_the_grammar_model_for_installed_schemes() {
+        let user = TempDir::new("grammar-user");
+        let shared = TempDir::new("grammar-shared");
+        // 白霜 shipped, 雾凇 downloaded, and a double_pinyin that is not 雾凇's.
+        fs::write(
+            shared.0.join("rime_frost.schema.yaml"),
+            "translator:\n  dictionary: rime_frost\n",
+        )
+        .unwrap();
+        fs::write(
+            user.0.join("rime_ice.schema.yaml"),
+            "translator:\n  dictionary: rime_ice\n",
+        )
+        .unwrap();
+        fs::write(
+            user.0.join("double_pinyin.schema.yaml"),
+            "translator:\n  dictionary: other\n",
+        )
+        .unwrap();
+        fs::write(
+            user.0.join("rime_ice.custom.yaml"),
+            "patch:\n  menu/page_size: 9\n",
+        )
+        .unwrap();
+        fs::write(user.0.join(QWEN_GRAMMAR.file_name), "model").unwrap();
+
+        assert_eq!(
+            set_grammar(&user.0, &shared.0, Some(&QWEN_GRAMMAR)).unwrap(),
+            2
+        );
+        assert_eq!(
+            enabled_grammar(&user.0).map(|m| m.file_name),
+            Some(QWEN_GRAMMAR.file_name)
+        );
+        let ice = fs::read_to_string(user.0.join("rime_ice.custom.yaml")).unwrap();
+        assert!(ice.contains("  grammar/language: qwen14b-zh-hans\n"));
+        assert!(ice.contains("  menu/page_size: 9\n"));
+        let frost = fs::read_to_string(user.0.join("rime_frost.custom.yaml")).unwrap();
+        assert!(frost.contains("  grammar/collocation_max_length: 5\n"));
+        assert!(!user.0.join("double_pinyin.custom.yaml").exists());
+
+        set_grammar(&user.0, &shared.0, Some(&WANXIANG_GRAMMAR)).unwrap();
+        let ice = fs::read_to_string(user.0.join("rime_ice.custom.yaml")).unwrap();
+        assert!(ice.contains("  grammar/language: wanxiang-lts-zh-hans\n"));
+        assert!(!ice.contains("qwen"));
+
+        set_grammar(&user.0, &shared.0, None).unwrap();
+        assert_eq!(enabled_grammar(&user.0).map(|m| m.file_name), None);
+        assert_eq!(
+            fs::read_to_string(user.0.join("rime_ice.custom.yaml")).unwrap(),
+            "patch:\n  menu/page_size: 9\n"
+        );
+        assert_eq!(
+            fs::read_to_string(user.0.join("rime_frost.custom.yaml")).unwrap(),
+            "patch:\n"
         );
     }
 
