@@ -821,6 +821,62 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
             utf8(&select.commit)
         ));
     }
+    run_rime_leave_composition(client)
+}
+
+/// In Rime, Enter and a Shift tap must both end the composition and commit
+/// the typed letters, as they do with Fcitx's own pinyin.
+fn run_rime_leave_composition(client: &mut EngineClient) -> Result<(), String> {
+    let context = 0x1414_2136_u64;
+    let type_ni = |client: &mut EngineClient, step: &str| -> Result<(), String> {
+        let mut last = None;
+        for key in [b'N' as u32, b'I' as u32] {
+            last = client.process_key(context, key, 0, 0);
+        }
+        let last = last.ok_or(format!("Rime {step} typing transport failed"))?;
+        if !last.handled || last.preedit.is_empty() {
+            return Err(format!(
+                "Rime {step} typing did not compose: handled={} preedit={}",
+                last.handled,
+                utf8(&last.preedit)
+            ));
+        }
+        Ok(())
+    };
+    type_ni(client, "Enter")?;
+    let enter = client
+        .process_key(context, VK_RETURN, 0, 0)
+        .ok_or("Rime Enter transport failed")?;
+    if !enter.handled || enter.commit != b"ni" || !enter.preedit.is_empty() {
+        return Err(format!(
+            "Rime Enter did not commit the typed letters: handled={} commit={} preedit={}",
+            enter.handled,
+            utf8(&enter.commit),
+            utf8(&enter.preedit)
+        ));
+    }
+    type_ni(client, "Shift")?;
+    let shift = client
+        .process_key(context, VK_SHIFT, KEY_FLAG_SHIFT, 0)
+        .ok_or("Rime Shift transport failed")?;
+    let release = client
+        .process_key(context, VK_SHIFT, KEY_FLAG_SHIFT | KEY_FLAG_RELEASE, 0)
+        .ok_or("Rime Shift release transport failed")?;
+    let committed = [shift.commit.as_slice(), release.commit.as_slice()].concat();
+    if committed != b"ni" || !release.preedit.is_empty() {
+        return Err(format!(
+            "Rime Shift did not commit the typed letters: press handled={} commit={} preedit={}; release handled={} commit={} preedit={}",
+            shift.handled,
+            utf8(&shift.commit),
+            utf8(&shift.preedit),
+            release.handled,
+            utf8(&release.commit),
+            utf8(&release.preedit)
+        ));
+    }
+    // Back to Chinese for whatever runs next.
+    let _ = client.process_key(context, VK_SHIFT, KEY_FLAG_SHIFT, 0);
+    let _ = client.process_key(context, VK_SHIFT, KEY_FLAG_SHIFT | KEY_FLAG_RELEASE, 0);
     Ok(())
 }
 
