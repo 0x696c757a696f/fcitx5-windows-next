@@ -38,6 +38,8 @@ pub enum WindowOp {
     /// 隐藏窗口（进程继续存活）。配合托盘或全局热键使用；
     /// 无托盘图标也无热键时隐藏窗口，用户将无法再唤起它。
     Hide,
+    /// 设置 / 取消窗口置顶，各平台落地见 [`App::always_on_top`](crate::app::App::always_on_top)。
+    SetAlwaysOnTop(bool),
 }
 
 /// 窗口的当前状态与能力快照。
@@ -203,8 +205,8 @@ pub(crate) fn set_window_state(st: WindowState) {
 ///
 /// # 平台
 ///
-/// **仅 Windows。** macOS 的窗口登记表尚未接上常驻模式，那里恒返回 `false`
-/// ——与 `run_resident` 在该平台的现状一致（它在那里直接返回，不建任何窗口）。
+/// **Windows / Linux（X11 与 Wayland 后端）。** macOS 的窗口登记表尚未接上常驻模式，
+/// 那里恒返回 `false`——与 `run_resident` 在该平台的现状一致（它在那里直接返回，不建任何窗口）。
 pub fn window_open(key: &str) -> bool {
     crate::platform::single_window_open(key)
 }
@@ -479,6 +481,9 @@ thread_local! {
 /// 排入一个来自全局热键回调的关窗请求（按单例键）。
 pub(crate) fn push_callback_close(key: String) {
     PENDING_CALLBACK_CLOSES.with(|q| q.borrow_mut().push(key));
+    // 踢一帧：队列在帧收尾处消费，而窗口级 `on_interval` 只在「改了东西」时出帧——不写
+    // 信号的回调里排的关窗会搁到下一次用户输入。
+    crate::anim::request_repaint();
 }
 
 /// 取走全部排队的关窗请求。平台层在开窗之前落地它们。
@@ -493,6 +498,98 @@ pub(crate) fn push_callback_close(key: String) {
 /// （"按了一下，窗口没了"）与起因隔得太远，不说一声查不出来。
 pub(crate) fn take_callback_closes() -> Vec<String> {
     PENDING_CALLBACK_CLOSES.with(|q| std::mem::take(&mut *q.borrow_mut()))
+}
+
+/// 关掉带指定单例键（`Window::single`）的窗口，不存在时无操作。走完整关闭决策链。
+///
+/// 与 `EventCtx::close_window` / `TrayCtx::close_window` / `HotkeyCtx::close_window` 同一件事，
+/// 给**手里没有上下文对象**的地方用（`on_update`、信号回调里的辅助函数等）。须在界面线程上
+/// 调用；请求在本轮回调收尾时落地。macOS 暂未实现，调用被忽略。
+pub fn close_window(key: impl Into<String>) {
+    push_callback_close(key.into());
+}
+
+/// [`request_window_op`] 的作用对象。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WindowTarget {
+    /// 主窗（`App::new` 那一扇）。零窗口常驻模式下没有主窗，请求被忽略。
+    Main,
+    /// 带这个单例键（`Window::single`）的窗口。不存在时请求被忽略。
+    Single(String),
+}
+
+thread_local! {
+    /// 按目标排队的窗口操作，见 [`request_window_op`]。
+    static PENDING_TARGETED_OPS: std::cell::RefCell<Vec<(WindowTarget, WindowOp)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// 对**指定**窗口请求窗口操作：显示并激活、隐藏、最小化、置顶等。
+///
+/// `EventCtx::show_window` 这类方法只作用于回调所在的窗口；迷你条上的按钮要唤出主窗、
+/// 设置窗里要把主窗置顶、托盘回调要隐藏某个单例窗，用这一个入口。界面线程上的任何回调里
+/// 都可调用（控件、托盘、热键、定时器、应用通道、`on_update`），不需要上下文对象。
+///
+/// 只登记意图：请求在本轮回调收尾时按调用顺序落地，排在同一轮的关窗、开窗请求之后
+/// （于是「开一个窗口再把它置顶」在同一个回调里成立）。目标不存在时静默忽略。
+///
+/// 平台：Windows、macOS、Linux（X11 / Wayland；Wayland 上置顶等协议不支持的操作照常忽略）。
+///
+/// ```no_run
+/// use windui::event::{request_window_op, WindowOp, WindowTarget};
+/// // 迷你条上的「展开」按钮：唤出主窗。
+/// request_window_op(WindowTarget::Main, WindowOp::Show);
+/// ```
+pub fn request_window_op(target: WindowTarget, op: WindowOp) {
+    PENDING_TARGETED_OPS.with(|q| q.borrow_mut().push((target, op)));
+    // 踢一帧，理由同 `push_callback_close`。
+    crate::anim::request_repaint();
+}
+
+/// 一块显示器（[`monitors`]）。
+///
+/// 坐标口径与 [`App::position`](crate::app::App::position) 相同——**平台原生屏幕坐标**，
+/// y 向下：Windows 与 X11 是物理像素（Windows 原点在主屏左上、可为负；X11 原点在虚拟桌面
+/// 左上），macOS 是点（原点在主屏左上，框架已把 AppKit 的左下原点翻过来）。读出来的值能
+/// 原样传回 `position`。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Monitor {
+    /// 整块屏幕的矩形。
+    pub bounds: crate::geometry::Rect,
+    /// 去掉任务栏 / 菜单栏 / Dock 后可放窗口的区域。拿不到时等于 `bounds`。X11 上是桌面
+    /// 工作区（`_NET_WORKAREA`）与本屏求交的近似：EWMH 没有逐屏工作区。
+    pub work_area: crate::geometry::Rect,
+    /// 这块屏的缩放（1.0 = 96 DPI）。X11 没有逐屏 DPI，各屏同为全局缩放。
+    pub scale: f32,
+    /// 是否主屏。
+    pub primary: bool,
+}
+
+/// 枚举当前的全部显示器，按平台给出的顺序（主屏不一定在第一位，看 `primary`）。
+///
+/// 多屏摆放要按它逐块判断，**别拿所有屏的包围盒当屏幕**：两块屏高度不一或错开摆放时，
+/// 包围盒里有大片不属于任何屏的空白，窗口放进去就落在屏幕外。
+///
+/// 每次调用都向系统现查（显示器随时可能插拔），界面线程上调用。Wayland 协议不向应用
+/// 暴露屏幕坐标，返回空列表；拿不到信息时同样返回空列表。
+pub fn monitors() -> Vec<Monitor> {
+    crate::platform::monitors()
+}
+
+/// 窗口外框在屏幕上的矩形（含系统标题栏与边框），坐标口径同 [`Monitor`]。
+///
+/// 目标不存在（主窗已关、单例键无窗口、常驻模式没有主窗）时返回 `None`；Wayland 协议不
+/// 暴露窗口位置，恒为 `None`。界面线程上调用，向系统现查，任何时机都成立。
+///
+/// Windows 上是 `GetWindowRect`：Windows 10 起含左右下三边不可见的缩放边（约 7 像素），
+/// 与 `position` 设置时的口径一致，故能原样传回。
+pub fn window_rect(target: WindowTarget) -> Option<crate::geometry::Rect> {
+    crate::platform::window_rect(&target)
+}
+
+/// 取走全部按目标排队的窗口操作（平台层在关窗、开窗之后落地）。
+pub(crate) fn take_targeted_ops() -> Vec<(WindowTarget, WindowOp)> {
+    PENDING_TARGETED_OPS.with(|q| std::mem::take(&mut *q.borrow_mut()))
 }
 
 /// 偷看当前排队的开窗请求各自的单例键（**不取走**，无键者留 `None`）。
@@ -1581,6 +1678,8 @@ pub struct WindowRequest {
     pub position: Option<(i32, i32)>,
     /// 不在任务栏占按钮（`Window::skip_taskbar`），各平台落地见 `WindowConfig::skip_taskbar`。
     pub skip_taskbar: bool,
+    /// 窗口置顶（`Window::always_on_top`），各平台落地见 `App::always_on_top`。
+    pub always_on_top: bool,
     /// 显示时是否激活窗口，默认 true。Windows 支持，其他平台暂忽略。
     pub activate_on_show: bool,
     /// 无边框外框取色策略（`Window::window_outline`），见 `WindowOutline`。
@@ -1655,6 +1754,37 @@ pub struct ToastRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 按目标的窗口操作按调用顺序排队、取走即清空（理由同关窗队列）。
+    #[test]
+    fn targeted_ops_queue_in_order_and_drain_once() {
+        let _ = take_targeted_ops();
+        request_window_op(WindowTarget::Main, WindowOp::Show);
+        request_window_op(
+            WindowTarget::Single("mini".into()),
+            WindowOp::SetAlwaysOnTop(true),
+        );
+        assert_eq!(
+            take_targeted_ops(),
+            vec![
+                (WindowTarget::Main, WindowOp::Show),
+                (
+                    WindowTarget::Single("mini".into()),
+                    WindowOp::SetAlwaysOnTop(true)
+                ),
+            ]
+        );
+        assert!(take_targeted_ops().is_empty());
+    }
+
+    /// 无上下文的关窗入口与 `ctx.close_window` 同一条队列。
+    #[test]
+    fn free_close_window_shares_the_close_queue() {
+        let _ = take_callback_closes();
+        close_window("panel");
+        assert_eq!(take_callback_closes(), vec!["panel".to_string()]);
+    }
+
     /// 关窗请求按调用顺序排队、取走即清空。
     ///
     /// 「取走即清空」不是顺带的性质：队列是线程局部的，若取不干净，下一次热键会把上一次

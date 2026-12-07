@@ -408,6 +408,8 @@ struct Win {
     resizable: bool,
     frameless: bool,
     single: Option<String>,
+    /// `window_open` 的登记凭据，随本结构体 drop 注销（见 `SingleRegistration`）。
+    _single_reg: Option<super::SingleRegistration>,
     owner: Option<u32>,
     modal: bool,
     // ── 缩放 ──
@@ -613,6 +615,7 @@ impl Wl {
             resizable: cfg.resizable,
             frameless: cfg.frameless,
             single: cfg.single.clone(),
+            _single_reg: super::SingleRegistration::new(cfg.single.as_deref(), key),
             owner,
             modal: cfg.modal && owner.is_some(),
             scale: guess,
@@ -862,6 +865,36 @@ impl Wl {
         }
     }
 
+    /// 按单例键关窗的请求（`EventCtx::close_window` 排队），走完整关闭决策链。
+    /// 返回是否处理了至少一条（调用方据此补输入法焦点对账）。
+    fn run_callback_closes(&mut self) -> bool {
+        let keys = crate::event::take_callback_closes();
+        for k in &keys {
+            if let Some(w) = self.windows.iter().find(|w| w.single.as_deref() == Some(k)) {
+                let wk = w.key;
+                self.request_close(wk);
+            }
+        }
+        !keys.is_empty()
+    }
+
+    /// 落地 `event::request_window_op` 排的操作（排在关窗、开窗之后）。目标不存在时跳过。
+    fn run_targeted_ops(&mut self) {
+        for (target, op) in crate::event::take_targeted_ops() {
+            let key = match &target {
+                crate::event::WindowTarget::Main => Some(self.main),
+                crate::event::WindowTarget::Single(k) => self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(k.as_str()))
+                    .map(|w| w.key),
+            };
+            if let Some(key) = key.filter(|k| self.idx(*k).is_some()) {
+                self.apply_window_op(key, op);
+            }
+        }
+    }
+
     fn request_close(&mut self, key: u32) {
         let Some(i) = self.idx(key) else { return };
         // 模态子窗开着：owner 的关闭不生效（理由同 X11 后端）。
@@ -897,6 +930,10 @@ impl Wl {
             WindowOp::Show => return self.show(key),
             WindowOp::Hide => return self.hide(key),
             WindowOp::Restore if w.role.is_none() => return self.show(key),
+            WindowOp::SetAlwaysOnTop(_) => {
+                log::debug!("Wayland 没有窗口置顶协议，忽略");
+                return;
+            }
             _ => {}
         }
         // 以下都要作用在已显示的窗口上；隐藏着的窗口没有角色，请求无从发出，照常忽略。
@@ -917,7 +954,7 @@ impl Wl {
             // 全屏中只退出全屏（回到进入前的状态，含此前的最大化），与 win32 / macOS 一致。
             WindowOp::Restore if w.state.fullscreen => top.unset_fullscreen(),
             WindowOp::Restore => top.unset_maximized(),
-            WindowOp::Show | WindowOp::Hide => {}
+            WindowOp::Show | WindowOp::Hide | WindowOp::SetAlwaysOnTop(_) => {}
         }
     }
 
@@ -1461,6 +1498,8 @@ impl Wl {
                 self.windows[i].needs_paint = true;
             }
         }
+        // 本窗事件回调里 `ctx.close_window(key)` 排的关闭。先关后开，与 win32 / X11 同序。
+        let closed_by_key = self.run_callback_closes();
         let opened = !new_windows.is_empty();
         for item in new_windows {
             match item {
@@ -1475,7 +1514,10 @@ impl Wl {
                     }
                 }
                 NewWindow::Create(cfg, handler) => {
-                    let owner = (cfg.owned || cfg.modal).then_some(key);
+                    // 本窗可能刚被上面的关闭请求关掉：此时新窗不挂主人。
+                    let owner = (cfg.owned || cfg.modal)
+                        .then_some(key)
+                        .filter(|o| self.idx(*o).is_some());
                     let modal = cfg.modal;
                     let nk = self.create_window(&cfg, handler, owner);
                     self.show(nk);
@@ -1486,8 +1528,9 @@ impl Wl {
                 }
             }
         }
+        self.run_targeted_ops();
         // 开了或关了窗：模态子窗的开关会改变文本焦点窗口能否输入，事后补一次对账。
-        let windows_changed = close || opened;
+        let windows_changed = close || opened || closed_by_key;
         if close {
             self.close_window(key);
         }
