@@ -17,7 +17,7 @@
         "script": "tools/bootstrap-fcitx.ps1",
         "dependencies": [
           {"name": "librime", "commit": "1b3417d2b6a11b5e50e0e1fa9dc396056aa11dce", "license": "BSD-3-Clause"},
-          {"name": "librime-data", "version": "0.0.0.20251229-1", "license": "BSD-3-Clause"}
+          {"name": "rime-frost", "commit": "cd4398584ac15f97320d53f114a991e5b0e4ac12", "license": "GPL-3.0-only"}
         ]
       },
       "payload": [

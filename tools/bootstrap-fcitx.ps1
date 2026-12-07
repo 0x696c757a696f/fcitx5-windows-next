@@ -46,13 +46,17 @@ $sourcePins = @(
   @{ Name = 'librime-lua'; Url = 'https://github.com/hchunhui/librime-lua.git'; Commit = '40a921789af817afbd8691a2f2a08b63812f1cc0' },
   @{ Name = 'librime-octagram'; Url = 'https://github.com/lotem/librime-octagram.git'; Commit = '57d18b9f58e5284bd891d559f6bdd16cf60341e9' },
   @{ Name = 'librime-proto'; Url = 'https://github.com/lotem/librime-proto.git'; Commit = '657a923cd4c333e681dc943e6894e6f6d42d25b4' },
-  @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' }
+  @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' },
+  # The Rime data shipped with the program: 白霜拼音, whose default.yaml makes
+  # it Rime's default scheme. Other schemes are downloaded from Settings.
+  @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = 'cd4398584ac15f97320d53f114a991e5b0e4ac12' }
 )
 
 $patchPins = @(
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-core-portability.patch' },
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-user-data-root.patch' },
   @{ Source = 'fcitx5'; File = 'fcitx5-windows-share-input-state.patch' },
+  @{ Source = 'fcitx5'; File = 'fcitx5-windows-i18n.patch' },
   @{ Source = 'libime'; File = 'libime-windows-model-dirs.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-msys2-clang-libcxx.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-windows-defaults.patch' },
@@ -345,6 +349,8 @@ Apply-PinnedPatch $fcitx `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-user-data-root.patch')
 Apply-PinnedPatch $fcitx `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-share-input-state.patch')
+Apply-PinnedPatch $fcitx `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-windows-i18n.patch')
 Apply-PinnedPatch $libime `
   (Join-Path $repoRoot 'third_party/patches/libime-windows-model-dirs.patch')
 Apply-PinnedPatch $chinese `
@@ -398,20 +404,53 @@ foreach ($dll in $runtimeDlls) {
   Copy-Item -LiteralPath (Join-Path $toolchain "clang64/bin/$dll") `
     -Destination (Join-Path $stage 'bin') -Force
 }
-$rimeDataSource = Join-Path $toolchain 'clang64/share/rime-data'
+$rimeDataSource = Join-Path $sources 'rime-frost'
 $rimeDataDestination = Join-Path $stage 'share/rime-data'
 $openccSource = Join-Path $toolchain 'clang64/share/opencc'
 $openccDestination = Join-Path $stage 'share/opencc'
 New-Item -ItemType Directory -Force -Path $rimeDataDestination, $openccDestination | Out-Null
-Get-ChildItem -LiteralPath $rimeDataSource -Force |
-  Copy-Item -Destination $rimeDataDestination -Recurse -Force
+# Only fcitx5-rime's own fcitx5.yaml stays; the rest of the shared Rime data
+# is rime-frost, so no scheme of MSYS2's rime-data packages ships.
+Get-ChildItem -LiteralPath $rimeDataDestination -Force |
+  Where-Object { $_.Name -ne 'fcitx5.yaml' } |
+  Remove-Item -Recurse -Force
+# What Rime reads: scheme files at the top and in the dictionary, Lua and
+# OpenCC folders. Documentation, build scripts, the extra word lists under
+# others/ and the unused Tencent list are left out.
+$rimeDataExtensions = @('.yaml', '.txt', '.gram', '.lua', '.json', '.ocd', '.ocd2')
+$rimeDataSkipped = @('.git', '.github', 'others', 'scripts', 'docs')
+$rimeDataSourceRoot = [IO.Path]::GetFullPath($rimeDataSource).TrimEnd('\') + '\'
+Get-ChildItem -LiteralPath $rimeDataSource -Recurse -File -Force |
+  Where-Object {
+    $relative = $_.FullName.Substring($rimeDataSourceRoot.Length)
+    $top = $relative.Split('\')[0]
+    $rimeDataExtensions -contains $_.Extension.ToLowerInvariant() -and
+      $rimeDataSkipped -notcontains $top -and
+      # The Tencent word list is off in rime_frost.dict.yaml.
+      $relative -ne 'cn_dicts\tencent.dict.yaml' -and
+      -not $_.Name.StartsWith('.')
+  } |
+  ForEach-Object {
+    $relative = $_.FullName.Substring($rimeDataSourceRoot.Length)
+    $target = Join-Path $rimeDataDestination $relative
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+    Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+  }
+Copy-Item -LiteralPath (Join-Path $rimeDataSource 'LICENSE') `
+  -Destination (Join-Path $rimeDataDestination 'LICENSE.rime-frost.txt') -Force
 Get-ChildItem -LiteralPath $openccSource -Force |
   Copy-Item -Destination $openccDestination -Recurse -Force
-foreach ($requiredRimeFile in @('default.yaml', 'luna_pinyin.schema.yaml',
-    'luna_pinyin.dict.yaml', 'essay.txt', 'fcitx5.yaml')) {
+foreach ($requiredRimeFile in @('default.yaml', 'rime_frost.schema.yaml',
+    'rime_frost.dict.yaml', 'cn_dicts/base.dict.yaml', 'lua/date_translator.lua',
+    'essay.txt', 'fcitx5.yaml')) {
   if (-not (Test-Path -LiteralPath (Join-Path $rimeDataDestination $requiredRimeFile) `
       -PathType Leaf)) {
     throw "Incomplete staged Rime data: missing $requiredRimeFile"
   }
+}
+$defaultSchema = Select-String -LiteralPath (Join-Path $rimeDataDestination 'default.yaml') `
+  -Pattern '^\s*-\s*schema:\s*(\S+)' | Select-Object -First 1
+if (-not $defaultSchema -or $defaultSchema.Matches[0].Groups[1].Value -ne 'rime_frost') {
+  throw 'The shipped Rime default.yaml does not start with rime_frost.'
 }
 Assert-Pins

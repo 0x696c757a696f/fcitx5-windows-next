@@ -7276,6 +7276,72 @@ fn current_runtime_architecture() -> &'static str {
     "x86"
 }
 
+/// Extracts the regular files of a ZIP archive that are not package
+/// payloads, such as a Rime scheme repository. `destination_for` maps each
+/// entry name to where it goes, or skips it with `None`; it owns path safety.
+/// Directories, links and encrypted entries are skipped. Returns how many
+/// files were written.
+///
+/// # Errors
+///
+/// Returns an error when the archive cannot be read, an entry exceeds
+/// `maximum_entry_bytes`, the files together exceed `maximum_total_bytes`, or
+/// a file cannot be written.
+#[cfg(windows)]
+pub fn extract_zip_files(
+    archive_path: &Path,
+    mut destination_for: impl FnMut(&str) -> Option<PathBuf>,
+    maximum_entry_bytes: u64,
+    maximum_total_bytes: u64,
+) -> Result<usize, ArchiveError> {
+    let archive = miniz_archive_adapter::ZipArchive::open(archive_path)?;
+    let mut total = 0_u64;
+    let mut written = 0;
+    for index in 0..archive.len() {
+        let entry = archive.stat(index)?;
+        if entry.directory || entry.unix_symlink || entry.encrypted || !entry.supported {
+            continue;
+        }
+        let Some(target) = destination_for(&entry.name) else {
+            continue;
+        };
+        total = total.saturating_add(entry.uncompressed_size);
+        if total > maximum_total_bytes {
+            return Err(archive_error(
+                "archive_too_large",
+                "archive files exceed the size budget",
+            ));
+        }
+        let bytes = archive.extract(index, maximum_entry_bytes)?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|_| archive_error("io_error", "unable to create a directory"))?;
+        }
+        fs::write(&target, bytes)
+            .map_err(|_| archive_error("io_error", "unable to write an extracted file"))?;
+        written += 1;
+    }
+    Ok(written)
+}
+
+/// See the Windows version; archives are only read on Windows.
+///
+/// # Errors
+///
+/// Always.
+#[cfg(not(windows))]
+pub fn extract_zip_files(
+    _archive_path: &Path,
+    _destination_for: impl FnMut(&str) -> Option<PathBuf>,
+    _maximum_entry_bytes: u64,
+    _maximum_total_bytes: u64,
+) -> Result<usize, ArchiveError> {
+    Err(archive_error(
+        "unsupported_platform",
+        "ZIP archives are read on Windows only",
+    ))
+}
+
 fn archive_error(code: &'static str, message: impl Into<String>) -> ArchiveError {
     ArchiveError {
         code,

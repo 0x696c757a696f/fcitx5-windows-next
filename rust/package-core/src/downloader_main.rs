@@ -30,6 +30,13 @@ const WINHTTP_QUERY_FLAG_NUMBER: Dword = 0x2000_0000;
 const MOVEFILE_WRITE_THROUGH: Dword = 0x0000_0008;
 const MAXIMUM_MANIFEST_BYTES: u64 = 1024 * 1024;
 const MAXIMUM_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
+/// Rime data from GitHub: repository archives and release files such as
+/// grammar models, which run to a few hundred megabytes.
+const MAXIMUM_SCHEME_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
+/// Hosts a Rime scheme repository archive may be requested from; GitHub then
+/// redirects to its archive host.
+/// `api.github.com` answers which files a repository's latest release has.
+const SCHEME_ARCHIVE_HOSTS: [&str; 3] = ["github.com", "codeload.github.com", "api.github.com"];
 const MAXIMUM_REDIRECTS: u8 = 5;
 const MAXIMUM_REDIRECT_LOCATION_BYTES: Dword = 4098;
 
@@ -428,22 +435,53 @@ fn publish_file(partial: &Path, destination: &Path) -> Result<(), DownloadError>
     }
 }
 
-fn download(
-    url: &OsStr,
-    expected_hash: Option<&str>,
-    destination: &Path,
-) -> Result<(), DownloadError> {
+/// What a download is checked against.
+#[derive(Clone, Copy)]
+enum Expected<'a> {
+    /// A package payload with the SHA-256 its signed metadata names.
+    Hash(&'a str),
+    /// Signed metadata, verified by the caller; small.
+    SignedMetadata,
+    /// A Rime scheme repository archive or release file from GitHub, which
+    /// Rime's own installer (plum) downloads the same way without a signature.
+    SchemeArchive,
+}
+
+/// Whether `url` names a GitHub repository archive.
+fn is_scheme_archive_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?']).next().unwrap_or_default();
+    SCHEME_ARCHIVE_HOSTS.contains(&host) && rest.len() > host.len() + 1
+}
+
+fn download(url: &OsStr, expected: Expected<'_>, destination: &Path) -> Result<(), DownloadError> {
     if is_elevated() {
         return Err(DownloadError::new(
             "privilege_boundary",
             "downloader refuses to run elevated",
         ));
     }
-    let expected = match expected_hash {
-        Some(value) => Some(HexDigest32::parse(value).map_err(|_| {
+    let maximum = match expected {
+        Expected::Hash(_) => MAXIMUM_DOWNLOAD_BYTES,
+        Expected::SchemeArchive => MAXIMUM_SCHEME_DOWNLOAD_BYTES,
+        Expected::SignedMetadata => MAXIMUM_MANIFEST_BYTES,
+    };
+    let expected = match expected {
+        Expected::Hash(value) => Some(HexDigest32::parse(value).map_err(|_| {
             DownloadError::new("invalid_download", "destination or hash is invalid")
         })?),
-        None => None,
+        Expected::SchemeArchive => {
+            if !url.to_str().is_some_and(is_scheme_archive_url) {
+                return Err(DownloadError::new(
+                    "invalid_download",
+                    "scheme archives are downloaded from GitHub only",
+                ));
+            }
+            None
+        }
+        Expected::SignedMetadata => None,
     };
     if !destination.is_absolute() || destination.exists() {
         return Err(DownloadError::new(
@@ -563,11 +601,6 @@ fn download(
         let mut output = fs::File::create(&partial)
             .map_err(|_| DownloadError::new("io_error", "download write failed"))?;
         let mut bytes = Vec::new();
-        let maximum = if expected.is_some() {
-            MAXIMUM_DOWNLOAD_BYTES
-        } else {
-            MAXIMUM_MANIFEST_BYTES
-        };
         let mut buffer = vec![0_u8; 64 * 1024];
         loop {
             let mut read = 0;
@@ -628,7 +661,7 @@ fn version() -> &'static str {
 
 fn usage() -> i32 {
     eprintln!(
-        "Usage:\n  fcitx5-downloader --download HTTPS_URL SHA256 ABSOLUTE_DESTINATION\n  fcitx5-downloader --download-signed-metadata HTTPS_URL ABSOLUTE_DESTINATION"
+        "Usage:\n  fcitx5-downloader --download HTTPS_URL SHA256 ABSOLUTE_DESTINATION\n  fcitx5-downloader --download-signed-metadata HTTPS_URL ABSOLUTE_DESTINATION\n  fcitx5-downloader --download-scheme-archive GITHUB_HTTPS_URL ABSOLUTE_DESTINATION"
     );
     1
 }
@@ -650,11 +683,13 @@ fn run(args: &[OsString]) -> i32 {
     let result = if args.len() == 5 && args[1] == "--download" {
         download(
             &args[2],
-            Some(&args[3].to_string_lossy()),
+            Expected::Hash(&args[3].to_string_lossy()),
             Path::new(&args[4]),
         )
     } else if args.len() == 4 && args[1] == "--download-signed-metadata" {
-        download(&args[2], None, Path::new(&args[3]))
+        download(&args[2], Expected::SignedMetadata, Path::new(&args[3]))
+    } else if args.len() == 4 && args[1] == "--download-scheme-archive" {
+        download(&args[2], Expected::SchemeArchive, Path::new(&args[3]))
     } else {
         return usage();
     };
@@ -676,6 +711,25 @@ fn main() {
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;
+
+    #[test]
+    fn scheme_archives_come_from_github_only() {
+        assert!(is_scheme_archive_url(
+            "https://github.com/rime/rime-wubi/archive/HEAD.zip"
+        ));
+        assert!(is_scheme_archive_url(
+            "https://codeload.github.com/rime/rime-wubi/zip/refs/heads/master"
+        ));
+        for url in [
+            "https://github.com",
+            "https://github.com/",
+            "http://github.com/rime/rime-wubi/archive/HEAD.zip",
+            "https://github.com.evil.example/rime/archive/HEAD.zip",
+            "https://example.com/github.com/archive.zip",
+        ] {
+            assert!(!is_scheme_archive_url(url), "{url}");
+        }
+    }
 
     #[test]
     fn self_test_accepts_only_https_without_credentials() {

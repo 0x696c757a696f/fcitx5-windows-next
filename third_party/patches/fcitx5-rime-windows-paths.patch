@@ -1,5 +1,5 @@
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index cdaaa3d..6c8aa3f 100644
+index c762aa1..06951ba 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -13,6 +13,7 @@
@@ -10,7 +10,7 @@ index cdaaa3d..6c8aa3f 100644
  #include <fcitx-config/iniparser.h>
  #include <fcitx-config/rawconfig.h>
  #include <fcitx-utils/event.h>
-@@ -57,6 +58,11 @@ namespace {
+@@ -62,6 +63,11 @@ namespace {
  // Allow notification for 60secs.
  constexpr uint64_t NotificationTimeout = 60000000;
  
@@ -22,18 +22,27 @@ index cdaaa3d..6c8aa3f 100644
  std::unordered_map<std::string, std::unordered_map<std::string, bool>>
  parseAppOptions(rime_api_t *api, RimeConfig *config) {
      std::unordered_map<std::string, std::unordered_map<std::string, bool>>
-@@ -181,8 +187,8 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -184,14 +190,16 @@ RimeEngine::RimeEngine(Instance *instance)
+     : instance_(instance), api_(EnsureRimeApi()),
+       factory_([this](InputContext &ic) { return new RimeState(this, ic); }),
        sessionPool_(this, getSharedStatePolicy()) {
-     if constexpr (isAndroid() || isApple()) {
+-    if constexpr (isAndroid() || isApple()) {
++    if constexpr (isAndroid() || isApple() || isWindows()) {
++        // A Windows install can live anywhere, so RIME_DATA_DIR (the build
++        // machine's directory) does not exist where users run it.
          const auto &sp = StandardPaths::global();
 -        std::string defaultYaml =
--            sp.locate(StandardPathsType::Data, "rime-data/default.yaml");
-+        std::string defaultYaml = pathToUtf8(
-+            sp.locate(StandardPathsType::Data, "rime-data/default.yaml"));
++        const auto defaultYaml =
+             sp.locate(StandardPathsType::Data, "rime-data/default.yaml");
          if (defaultYaml.empty()) {
              throw std::runtime_error("Fail to locate shared data directory");
          }
-@@ -246,9 +252,9 @@ RimeEngine::~RimeEngine() {
+-        sharedDataDir_ = fcitx::fs::dirName(defaultYaml);
++        sharedDataDir_ = pathToUtf8(defaultYaml.parent_path());
+     } else {
+         sharedDataDir_ = RIME_DATA_DIR;
+     }
+@@ -287,9 +295,9 @@ RimeEngine::~RimeEngine() {
  void RimeEngine::rimeStart(bool fullcheck) {
      RIME_DEBUG() << "Rime Start (fullcheck: " << fullcheck << ")";
  

@@ -18,7 +18,10 @@ use windui::prelude::{
     Truncate as WindUiTruncate,
 };
 
-use super::design::{SPACE_MD, SPACE_SM, SPACE_XL, TEXT_2XL, TEXT_SM, TEXT_XS, WEIGHT_SEMIBOLD};
+use super::design::{
+    RADIUS_XL, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS,
+    WEIGHT_SEMIBOLD,
+};
 use super::fcitx_config::{
     engine_get, engine_set, parse_addons, parse_config, parse_input_methods, AddonEntry,
     ConfigOption, InputMethodEntry, OptionKind, Tree, ADDONS_URI, INPUT_METHODS_URI,
@@ -675,23 +678,69 @@ impl FcitxConfigPages {
             );
         let row_locale = locale.clone();
         let list = WindUiElement::list_signal(
-            self.rows,
-            |row| row.key.clone(),
-            move |row| self.row(row, &row_locale),
+            self.rows.map(|rows| sections(rows)),
+            |section| section.key.clone(),
+            move |section| self.section(section, &row_locale),
         )
-        .width_match()
-        .weight(1.0);
+        .width_match();
         WindUiElement::col()
             .fill()
             .padding(SPACE_XL)
             .spacing(SPACE_MD)
             .child(header)
             .child(status)
-            .child(list)
+            .child(
+                WindUiElement::scroll().width_match().weight(1.0).child(
+                    WindUiElement::col()
+                        .width_match()
+                        .padding_edges(WindUiInsets::new(0, 0, SPACE_SM, SPACE_XL))
+                        .child(list),
+                ),
+            )
     }
 
-    fn row(self, row: Row, locale: &LocaleCatalog) -> WindUiElement {
-        let indent = (row.depth * 16) as i32;
+    /// One group of options: its title, then its rows in a card.
+    fn section(self, section: Section, locale: &LocaleCatalog) -> WindUiElement {
+        let mut card = WindUiElement::col().width_match();
+        for (index, row) in section.rows.into_iter().enumerate() {
+            if index > 0 {
+                card = card.child(WindUiElement::divider());
+            }
+            card = card.child(self.row(row, section.base_depth, locale));
+        }
+        let mut column = WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_SM)
+            .padding_edges(WindUiInsets::new(0, SPACE_MD, 0, SPACE_XS));
+        if let Some((title, hint)) = section.title {
+            column = column.child(
+                WindUiElement::label(title)
+                    .font_size(TEXT_BASE)
+                    .font_weight(WEIGHT_SEMIBOLD)
+                    .fg_role(WindUiRole::Text),
+            );
+            if !hint.is_empty() {
+                column = column.child(
+                    WindUiElement::label(hint)
+                        .font_size(TEXT_XS)
+                        .fg_role(WindUiRole::TextMuted)
+                        .width_match(),
+                );
+            }
+        }
+        column.child(
+            WindUiElement::col()
+                .width_match()
+                .bg_role(WindUiRole::Surface)
+                .corner(RADIUS_XL)
+                .border_role(WindUiRole::Border, 1)
+                .padding_xy(SPACE_SM, SPACE_XS)
+                .child(card),
+        )
+    }
+
+    fn row(self, row: Row, base_depth: usize, locale: &LocaleCatalog) -> WindUiElement {
+        let indent = (row.depth.saturating_sub(base_depth) * 16) as i32;
         let control = match &row.kind {
             RowKind::Heading => {
                 return WindUiElement::row()
@@ -767,6 +816,52 @@ impl FcitxConfigPages {
     }
 }
 
+/// Options shown together in one card.
+#[derive(Clone, Debug, PartialEq)]
+struct Section {
+    key: String,
+    /// The group's title and hint; none for top-level options.
+    title: Option<(String, String)>,
+    /// Depth of the section's own rows, which are drawn without indent.
+    base_depth: usize,
+    rows: Vec<Row>,
+}
+
+/// Splits the rows into cards: each top-level group gets its own titled card
+/// (nested groups stay inside it as subheadings), and runs of top-level
+/// options share an untitled one.
+fn sections(rows: &[Row]) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    for row in rows {
+        let top_heading = row.depth == 0 && row.kind == RowKind::Heading;
+        let continues = sections
+            .last()
+            .is_some_and(|section| (section.title.is_some()) == (row.depth > 0));
+        if top_heading {
+            sections.push(Section {
+                key: row.key.clone(),
+                title: Some((row.label.clone(), row.tooltip.clone())),
+                base_depth: 1,
+                rows: Vec::new(),
+            });
+        } else if continues {
+            if let Some(section) = sections.last_mut() {
+                section.rows.push(row.clone());
+            }
+        } else {
+            sections.push(Section {
+                key: row.key.clone(),
+                title: None,
+                base_depth: 0,
+                rows: vec![row.clone()],
+            });
+        }
+    }
+    // A group without options of its own says nothing.
+    sections.retain(|section| !section.rows.is_empty());
+    sections
+}
+
 fn rows_version(rows: &[Row]) -> u64 {
     rows.iter()
         .filter_map(|row| match row.kind {
@@ -774,4 +869,59 @@ fn rows_version(rows: &[Row]) -> u64 {
             _ => None,
         })
         .fold(0u64, u64::wrapping_add)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(key: &str, depth: usize, kind: RowKind) -> Row {
+        Row {
+            key: key.to_owned(),
+            path: vec![key.to_owned()],
+            depth,
+            label: key.to_owned(),
+            tooltip: String::new(),
+            kind,
+            default: Tree::default(),
+            loaded_version: 0,
+        }
+    }
+
+    #[test]
+    fn groups_become_titled_cards() {
+        let rows = [
+            row("a", 0, RowKind::Unsupported),
+            row("b", 0, RowKind::Unsupported),
+            row("Fuzzy", 0, RowKind::Heading),
+            row("ue", 1, RowKind::Unsupported),
+            row("Nested", 1, RowKind::Heading),
+            row("deep", 2, RowKind::Unsupported),
+            row("Empty", 0, RowKind::Heading),
+            row("c", 0, RowKind::Unsupported),
+        ];
+        let sections = sections(&rows);
+        let shape: Vec<_> = sections
+            .iter()
+            .map(|section| {
+                (
+                    section.title.as_ref().map(|(title, _)| title.as_str()),
+                    section
+                        .rows
+                        .iter()
+                        .map(|row| row.key.as_str())
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                (None, vec!["a", "b"]),
+                (Some("Fuzzy"), vec!["ue", "Nested", "deep"]),
+                (None, vec!["c"]),
+            ]
+        );
+        assert_eq!(sections[1].base_depth, 1);
+    }
 }
