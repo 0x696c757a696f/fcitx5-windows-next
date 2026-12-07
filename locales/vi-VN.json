@@ -352,7 +352,7 @@
   ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
   ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
   ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB); also used by White Frost and Rime Ice without the Qwen model"
+  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB), used when the Qwen model is not downloaded"
   ,"rime.plum.download": "Tải xuống"
   ,"rime.plum.update": "Cập nhật"
   ,"rime.status.file_installed": "{name} is installed. Rime is redeploying."
@@ -385,5 +385,5 @@
   ,"rime.recipe.snow": "Snow Pinyin"
   ,"rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin"
   ,"rime.recipe.qwen_grammar": "Qwen grammar model"
-  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate; White Frost and Rime Ice use it first"
+  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate; White Frost, Rime Ice and Wanxiang use it first"
 }
