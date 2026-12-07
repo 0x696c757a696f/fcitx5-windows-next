@@ -756,7 +756,8 @@ impl Host {
             let region = (
                 outputs.window_width as i32,
                 outputs.window_height as i32,
-                self.visual_config.corner_radius_dip.round() as i32,
+                device_corner_radius(self.visual_config.corner_radius_dip, self.font_dpi_scale)
+                    .round() as i32,
             );
             if self.corner_region != Some(region) {
                 fcitx5_candidate_window_set_corner_region(window, region.0, region.1, region.2);
@@ -1048,7 +1049,7 @@ impl Host {
             preedit_text_b: c.preedit_text[2],
             selection_inflate_x: self.selection_inflate_x,
             selection_inflate_y: self.selection_inflate_y,
-            corner_radius: vc.corner_radius_dip,
+            corner_radius: device_corner_radius(vc.corner_radius_dip, scale),
         };
         let built: &[Fcitx5CandidateVisualBuildOutput] = self.arena.built_outputs();
         let candidates: Vec<CandidateRenderData> = self
@@ -1127,6 +1128,14 @@ impl Host {
         }
         let _ = self.paint_once_to_dc(dc, &client);
     }
+}
+
+/// Corner radius in device pixels. The frame, paddings and window region are
+/// all device pixels, so an unscaled DIP radius shrinks against them on a
+/// high-DPI display: the panel corners look square and the nested selection
+/// radius (window radius minus the scaled inset) drops to zero.
+fn device_corner_radius(radius_dip: f32, scale: f32) -> f32 {
+    (radius_dip * scale).max(0.0)
 }
 
 fn system_high_contrast() -> bool {
@@ -3058,6 +3067,20 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn corner_radius_scales_with_the_paddings() {
+        // Default geometry: radius 12, window padding 4 + item padding 4,
+        // selection inflated by half the item padding. At every DPI the
+        // selection keeps the same nested radius in DIP as at 100%.
+        for scale in [1.0_f32, 1.25, 1.5, 2.0, 2.5, 3.0] {
+            let radius = device_corner_radius(12.0, scale);
+            let inset = (4.0 + 4.0 - 4.0 * 0.5) * scale;
+            assert_eq!(radius, 12.0 * scale);
+            assert!(radius - inset >= 6.0 * scale - 1e-3, "scale {scale}");
+        }
+        assert_eq!(device_corner_radius(-1.0, 2.0), 0.0);
+    }
 
     #[test]
     fn selected_fallbacks_never_collide_with_selected_background() {

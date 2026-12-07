@@ -9,6 +9,7 @@
 use core::ffi::c_void;
 
 const CS_DROPSHADOW: u32 = 0x0002_0000;
+const GCL_STYLE: i32 = -26;
 const GWL_USERDATA: i32 = -21;
 const SW_SHOWNOACTIVATE: i32 = 4;
 const HTCLIENT: isize = 1;
@@ -155,6 +156,14 @@ unsafe extern "system" {
     fn DestroyWindow(window: Hwnd) -> i32;
     fn DispatchMessageW(message: *const Msg) -> isize;
     fn GetMessageW(message: *mut Msg, window: Hwnd, min: u32, max: u32) -> i32;
+    #[cfg(target_pointer_width = "64")]
+    fn GetClassLongPtrW(window: Hwnd, index: i32) -> usize;
+    #[cfg(target_pointer_width = "32")]
+    fn GetClassLongW(window: Hwnd, index: i32) -> u32;
+    #[cfg(target_pointer_width = "64")]
+    fn SetClassLongPtrW(window: Hwnd, index: i32, value: isize) -> usize;
+    #[cfg(target_pointer_width = "32")]
+    fn SetClassLongW(window: Hwnd, index: i32, value: i32) -> u32;
     #[cfg(target_pointer_width = "64")]
     fn GetWindowLongPtrW(window: Hwnd, index: i32) -> isize;
     #[cfg(target_pointer_width = "32")]
@@ -365,8 +374,11 @@ pub unsafe extern "C" fn fcitx5_candidate_window_create(
     let mut registered_name = Vec::with_capacity(class_name.len() + 1);
     registered_name.extend_from_slice(class_name);
     registered_name.push(0);
+    // No class drop shadow by default: it is a plain rectangle that ignores
+    // the rounded window region. set_corner_region turns it back on for
+    // square corners only.
     let class = WndClassW {
-        style: CS_DROPSHADOW,
+        style: 0,
         window_proc: Some(candidate_window_procedure),
         class_extra: 0,
         window_extra: 0,
@@ -462,6 +474,8 @@ pub unsafe fn fcitx5_candidate_window_set_corner_region(
     if window.is_null() || width <= 0 || height <= 0 {
         return;
     }
+    // SAFETY: the caller supplies a live HWND created by this module.
+    unsafe { set_class_drop_shadow(window, radius <= 0) };
     if radius <= 0 {
         // SAFETY: the caller supplies a live HWND; a null region removes clipping.
         unsafe { SetWindowRgn(window, core::ptr::null_mut(), 0) };
@@ -480,6 +494,45 @@ pub unsafe fn fcitx5_candidate_window_set_corner_region(
     if unsafe { SetWindowRgn(window, region, 0) } == 0 {
         // SAFETY: the region was created above and not handed to the system.
         unsafe { DeleteObject(region) };
+    }
+}
+
+/// Turns the class drop shadow on or off. The system shadow is always the
+/// window rectangle, so with a rounded region it shows as square corners
+/// around the rounded panel. The change applies the next time the window is
+/// shown, and the candidate window is hidden and shown for every session.
+///
+/// # Safety
+///
+/// `window` must be a live HWND created by [`fcitx5_candidate_window_create`].
+unsafe fn set_class_drop_shadow(window: Hwnd, enabled: bool) {
+    #[cfg(target_pointer_width = "64")]
+    {
+        // SAFETY: the caller supplies a live HWND; GCL_STYLE is a valid index.
+        let style = unsafe { GetClassLongPtrW(window, GCL_STYLE) };
+        let wanted = if enabled {
+            style | CS_DROPSHADOW as usize
+        } else {
+            style & !(CS_DROPSHADOW as usize)
+        };
+        if wanted != style {
+            // SAFETY: as above; only the CS_DROPSHADOW bit changes.
+            unsafe { SetClassLongPtrW(window, GCL_STYLE, wanted as isize) };
+        }
+    }
+    #[cfg(target_pointer_width = "32")]
+    {
+        // SAFETY: the caller supplies a live HWND; GCL_STYLE is a valid index.
+        let style = unsafe { GetClassLongW(window, GCL_STYLE) };
+        let wanted = if enabled {
+            style | CS_DROPSHADOW
+        } else {
+            style & !CS_DROPSHADOW
+        };
+        if wanted != style {
+            // SAFETY: as above; only the CS_DROPSHADOW bit changes.
+            unsafe { SetClassLongW(window, GCL_STYLE, wanted as i32) };
+        }
     }
 }
 
