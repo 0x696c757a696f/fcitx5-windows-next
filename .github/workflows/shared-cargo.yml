@@ -1,0 +1,136 @@
+name: Shared Cargo
+
+# Local builds use huacnlee/cargo (tools/prepare-rust.ps1); CI uses the stock
+# Cargo everywhere else. This workflow runs the x64 PR gate with the fork and
+# checks that a second worktree reuses the first one's build units.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/shared-cargo.yml
+      - CMakeLists.txt
+      - cmake/SharedCargo.cmake
+      - native-engine/CMakeLists.txt
+      - rust-toolchain.toml
+      - tools/build.ps1
+      - tools/check-rust-build-health.ps1
+      - tools/prepare-rust.ps1
+      - tools/test-config-rust-shipping-lineage.ps1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  shared-cargo:
+    name: huacnlee/cargo x64
+    runs-on: windows-2022
+    env:
+      FCITX_SHARED_CARGO: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+
+      - name: Restore Rust toolchain cache
+        uses: actions/cache@v6
+        with:
+          # Kept apart from the Core caches: cargo-home/bin holds the fork here.
+          path: |
+            out/toolchains/rust/rustup-home
+            out/toolchains/rust/cargo-home/registry
+            out/toolchains/rust/cargo-home/git
+            out/toolchains/rust/cargo-home/bin
+          key: ${{ runner.os }}-shared-cargo-rust-msvc-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust/**/Cargo.toml', 'tools/prepare-rust.ps1') }}
+          restore-keys: |
+            ${{ runner.os }}-shared-cargo-rust-msvc-
+
+      - name: Install sccache compiler cache
+        uses: Mozilla-Actions/sccache-action@v0.0.11
+        with:
+          version: v0.21.0
+
+      - name: Restore fast Windows toolchain cache
+        uses: actions/cache@v6
+        with:
+          path: out/toolchains/fast
+          key: ${{ runner.os }}-fast-toolchain-llvm-23.1.7-cmake-4.5.1-ninja-1.13.2-sccache-0.21.0-${{ hashFiles('tools/prepare-fast-toolchain.ps1') }}
+          restore-keys: |
+            ${{ runner.os }}-fast-toolchain-llvm-23.1.7-cmake-4.5.1-ninja-1.13.2-sccache-0.21.0-
+            ${{ runner.os }}-fast-toolchain-
+
+      - name: Prepare fast Windows toolchain
+        run: ./tools/prepare-fast-toolchain.ps1 -InstallForCI
+
+      - name: Configure CI compiler cache
+        run: ./tools/configure-ci-cache.ps1
+
+      - name: Build and test x64 with huacnlee/cargo
+        run: ./tools/verify-product.ps1 pr -Architecture x64
+
+      - name: Check where the artifacts went
+        run: |
+          $cargo = Join-Path $PWD 'out/toolchains/rust/cargo-home/bin/cargo.exe'
+          $version = & $cargo -V
+          Write-Host $version
+          if ($version -notmatch 'huacnlee/cargo') {
+            throw "Expected huacnlee/cargo, found: $version"
+          }
+          $dll = Join-Path $PWD 'target/x86_64-pc-windows-msvc/release/fcitx5_tsf.dll'
+          if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) {
+            throw "Missing $dll"
+          }
+          foreach ($stale in @('out/cargo-target', 'out/toolchains/rust/target/x86_64-pc-windows-msvc')) {
+            if (Test-Path -LiteralPath $stale) {
+              throw "Stock Cargo target directory was used: $stale"
+            }
+          }
+          $targets = Join-Path $PWD 'out/toolchains/rust/cargo-home/targets'
+          Get-ChildItem -LiteralPath $targets -Directory | ForEach-Object { Write-Host "build dir: $($_.Name)" }
+
+      - name: Reuse build units from a second worktree
+        run: |
+          $main = $PWD.Path
+          $second = Join-Path (Split-Path -Parent $main) 'shared-cargo-second'
+          git worktree add --detach $second HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git worktree add failed.' }
+          New-Item -ItemType Directory -Force -Path (Join-Path $second 'out') | Out-Null
+          New-Item -ItemType Junction -Path (Join-Path $second 'out/toolchains') `
+            -Target (Join-Path $main 'out/toolchains') | Out-Null
+
+          $rustupHome = Join-Path $main 'out/toolchains/rust/rustup-home'
+          $env:RUSTUP_HOME = $rustupHome
+          $env:CARGO_HOME = Join-Path $main 'out/toolchains/rust/cargo-home'
+          $env:RUSTC = Join-Path $rustupHome 'toolchains/1.100.1-x86_64-pc-windows-msvc/bin/rustc.exe'
+          $env:CARGO_FORK_AUTO_UPDATE = '0'
+          Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
+          $env:PATH = "$(Split-Path -Parent $env:RUSTC);$env:PATH"
+          $cargo = Join-Path $env:CARGO_HOME 'bin/cargo.exe'
+
+          Push-Location $second
+          try {
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $log = & $cargo build --locked -p fcitx5-tsf --lib --target x86_64-pc-windows-msvc `
+              --profile release 2>&1 | ForEach-Object { "$_" }
+            $exit = $LASTEXITCODE
+            $watch.Stop()
+            $log | ForEach-Object { Write-Host $_ }
+            if ($exit -ne 0) { throw "cargo build failed in the second worktree ($exit)." }
+          } finally {
+            Pop-Location
+          }
+
+          $compiled = @($log | Where-Object { $_ -match '^\s*Compiling ' })
+          # Registry crates print no source path; path crates print "(<dir>)".
+          $registry = @($compiled | Where-Object { $_ -notmatch '\(' })
+          Write-Host "Second worktree: $($compiled.Count) crates compiled, $($registry.Count) from crates.io, $([int] $watch.Elapsed.TotalSeconds) s"
+          if ($registry.Count -ne 0) {
+            throw "Second worktree rebuilt crates.io dependencies instead of sharing them: $($registry -join '; ')"
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $second 'target/x86_64-pc-windows-msvc/release/fcitx5_tsf.dll'))) {
+            throw 'The second worktree has no fcitx5_tsf.dll in its ./target.'
+          }

@@ -14,7 +14,8 @@ try {
   & (Join-Path $PSScriptRoot 'prepare-rust.ps1')
   $env:RUSTUP_HOME = Join-Path $rustRoot 'rustup-home'
   $env:CARGO_HOME = Join-Path $rustRoot 'cargo-home'
-  if ([string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
+  # huacnlee/cargo (prepare-rust.ps1) always uses <repo>/target.
+  if ($env:FCITX_SHARED_CARGO_ACTIVE -ne '1' -and [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
     $env:CARGO_TARGET_DIR = Join-Path $rustRoot 'target'
   }
   $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.100.1-x86_64-pc-windows-msvc/bin'

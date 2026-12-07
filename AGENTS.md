@@ -81,8 +81,11 @@ Execution environment for implementation agents (give every subagent these absol
 - Prefer the fast tools under `D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\fast`.
 - Use the pinned repository Cargo at
   `D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\cargo-home\bin\cargo.exe`
-  (or the exact pinned toolchain path selected by the task), and keep `CARGO_TARGET_DIR`
-  inside the agent worktree.
+  (or the exact pinned toolchain path selected by the task). Locally this is huacnlee/cargo
+  (installed by `tools/prepare-rust.ps1`; `FCITX_SHARED_CARGO=0` restores the stock Cargo): it
+  ignores `CARGO_TARGET_DIR`, shares build units across worktrees through the shared
+  `CARGO_HOME`, and always writes artifacts to `<agent worktree>\target`. Do not set
+  `CARGO_TARGET_DIR`; with the stock Cargo keep it inside the agent worktree.
 - Set `RUSTUP_HOME=D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\rustup-home`,
   `CARGO_HOME=D:\Documents\GitHub\fcitx5-windows-next\out\toolchains\rust\cargo-home`, and
   `RUSTUP_TOOLCHAIN=1.100.1-x86_64-pc-windows-msvc`.

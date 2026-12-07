@@ -215,6 +215,8 @@ size_dip = 18.0
 
 仓库的 bootstrap 会管理固定版本的 Rust 和配套工具链，不需要手动安装。
 
+本地构建使用 [huacnlee/cargo](https://huacnlee.github.io/cargo/)，这是一个可直接替换官方 Cargo 的分支，版本固定在 `tools/prepare-rust.ps1`。仓库的所有 git worktree 共用固定 `CARGO_HOME` 下的同一个构建目录，它会自动清理，新 worktree 直接复用其他 worktree 已编译的结果；Rust 产物在 `./target`。新建的 linked worktree 会把 `out/toolchains` 链接到主检出的同名目录。设置 `FCITX_SHARED_CARGO=0` 可改回官方 Cargo；CI 始终使用官方 Cargo。
+
 ```powershell
 ./tools/build.ps1 bootstrap
 ./tools/build.ps1 dev  -Architecture x64

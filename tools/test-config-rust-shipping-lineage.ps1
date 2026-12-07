@@ -55,7 +55,7 @@ function Invoke-CheckedProcess {
 }
 
 $targetRoot = if ([string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
-  Join-Path $repoRoot 'out\toolchains\rust\target'
+  Join-Path $repoRoot 'target'
 } else {
   [IO.Path]::GetFullPath($env:CARGO_TARGET_DIR)
 }
