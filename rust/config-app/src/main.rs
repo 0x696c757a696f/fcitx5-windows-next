@@ -4493,7 +4493,11 @@ mod tests {
             "a package Control does not list has no actions"
         );
         let chinese = plugin_catalog_rows(&snapshot, &LocaleCatalog::new("zh-CN", "en-US"));
-        assert_eq!(chinese[0].title, "中州韵（Rime）");
+        let chinese_rime = chinese
+            .iter()
+            .find(|row| row.id == "fcitx5-rime")
+            .expect("Rime row");
+        assert_eq!(chinese_rime.title, "中州韵（Rime）");
     }
 
     #[test]
