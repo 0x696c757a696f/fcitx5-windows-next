@@ -360,4 +360,6 @@
   ,"rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)"
   ,"rime.recipe.onion": "Onion schemes"
   ,"rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese"
+  ,"rime.recipe.keytao": "KeyTao"
+  ,"rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)"
 }

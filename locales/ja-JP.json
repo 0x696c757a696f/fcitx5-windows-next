@@ -360,4 +360,6 @@
   ,"rime.recipe.moran_hint": "自然碼双拼と補助コード（簡体字版）"
   ,"rime.recipe.onion": "洋葱方案"
   ,"rime.recipe.onion_hint": "注音・拼音・字形入力など繁体字向けの方案集"
+  ,"rime.recipe.keytao": "键道"
+  ,"rime.recipe.keytao_hint": "星空键道：音と字形を組み合わせた高速入力コード"
 }

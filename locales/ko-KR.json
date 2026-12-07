@@ -360,4 +360,6 @@
   ,"rime.recipe.moran_hint": "자연마 쌍병 + 보조 코드 (간체판)"
   ,"rime.recipe.onion": "Onion schemes"
   ,"rime.recipe.onion_hint": "주음, 병음, 자형 입력 등 번체 입력 방안 모음"
+  ,"rime.recipe.keytao": "KeyTao"
+  ,"rime.recipe.keytao_hint": "성공 건도: 소리와 자형을 결합한 고속 입력 코드"
 }

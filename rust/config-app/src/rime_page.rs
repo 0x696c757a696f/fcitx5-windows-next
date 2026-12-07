@@ -322,7 +322,7 @@ impl RimePage {
                     .and_then(|extension| extension.to_str())
                     .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"));
                 let result = if is_zip {
-                    extract_scheme_archive(&paths.user, source)
+                    extract_scheme_archive(&paths.user, source, None)
                 } else {
                     import_path(&paths.user, source).map_err(|error| error.to_string())
                 };
@@ -345,7 +345,7 @@ impl RimePage {
         });
     }
 
-    fn download(self, repository: &str, locale: &LocaleCatalog) {
+    fn download(self, repository: &str, folder: Option<&'static str>, locale: &LocaleCatalog) {
         let Some(paths) = self.paths.get() else {
             return;
         };
@@ -364,7 +364,7 @@ impl RimePage {
             RimeMessage::Installed(
                 download_from_github(&url, "zip")
                     .and_then(|archive| {
-                        let result = extract_scheme_archive(&paths.user, &archive.0);
+                        let result = extract_scheme_archive(&paths.user, &archive.0, folder);
                         drop(archive);
                         result
                     })
@@ -608,7 +608,9 @@ impl RimePage {
                             .small()
                             .outline()
                             .enabled_when(idle)
-                            .on_click(move |_| self.download(recipe.repository, &recipe_locale)),
+                            .on_click(move |_| {
+                                self.download(recipe.repository, recipe.folder, &recipe_locale)
+                            }),
                     ),
             );
             if let Some(file) = recipe.extra {
@@ -651,7 +653,7 @@ impl RimePage {
                                 })
                                 .on_click(move |_| {
                                     let repository = self.repository.get();
-                                    self.download(&repository, &custom_locale);
+                                    self.download(&repository, None, &custom_locale);
                                 }),
                         ),
                 ),
@@ -799,7 +801,11 @@ fn installed_message(locale: &LocaleCatalog, files: usize, schemes: usize) -> St
 /// Unpacks the scheme files of a ZIP archive into the user folder: the
 /// folder holding the schemes becomes the user folder; files outside it
 /// (documentation, build tools) are left out.
-fn extract_scheme_archive(user_dir: &Path, archive: &Path) -> Result<usize, String> {
+fn extract_scheme_archive(
+    user_dir: &Path,
+    archive: &Path,
+    folder: Option<&str>,
+) -> Result<usize, String> {
     let mut names = Vec::new();
     fcitx5_package_core::extract_zip_files(
         archive,
@@ -811,7 +817,17 @@ fn extract_scheme_archive(user_dir: &Path, archive: &Path) -> Result<usize, Stri
         MAXIMUM_ARCHIVE_TOTAL_BYTES,
     )
     .map_err(|error| error.to_string())?;
-    let root = archive_root(&names).unwrap_or_default();
+    let root = match folder {
+        // A named folder of the repository, under GitHub's top folder.
+        Some(folder) => {
+            let top = names
+                .first()
+                .and_then(|name| name.split_once('/'))
+                .map_or("", |(top, _)| top);
+            format!("{top}/{folder}/")
+        }
+        None => archive_root(&names).unwrap_or_default(),
+    };
     fcitx5_package_core::extract_zip_files(
         archive,
         |name| {

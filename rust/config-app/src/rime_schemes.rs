@@ -40,6 +40,9 @@ pub(crate) struct Recipe {
     pub name_key: &'static str,
     /// Locale key of the one-line description.
     pub summary_key: &'static str,
+    /// The repository folder whose contents go into the Rime folder, when
+    /// it is not the one `archive_root` would find.
+    pub folder: Option<&'static str>,
     /// A data file the scheme can use that its repository does not hold.
     pub extra: Option<RecipeFile>,
 }
@@ -56,11 +59,12 @@ pub(crate) struct RecipeFile {
 
 /// Repositories the download list offers: the most used community pinyin
 /// schemes, each a complete configuration with its own dictionaries.
-pub(crate) const RECIPES: [Recipe; 5] = [
+pub(crate) const RECIPES: [Recipe; 6] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
         summary_key: "rime.recipe.ice_hint",
+        folder: None,
         extra: None,
     },
     Recipe {
@@ -69,6 +73,7 @@ pub(crate) const RECIPES: [Recipe; 5] = [
         summary_key: "rime.recipe.wanxiang_hint",
         // wanxiang.schema.yaml names this model (`grammar/language`); Rime
         // uses it once the file is in the user folder.
+        folder: None,
         extra: Some(RecipeFile {
             url: "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram",
             file_name: "wanxiang-lts-zh-hans.gram",
@@ -80,6 +85,7 @@ pub(crate) const RECIPES: [Recipe; 5] = [
         repository: "gaboolic/rime-frost",
         name_key: "rime.recipe.frost",
         summary_key: "rime.recipe.frost_hint",
+        folder: None,
         extra: None,
     },
     Recipe {
@@ -88,6 +94,7 @@ pub(crate) const RECIPES: [Recipe; 5] = [
         repository: "rimeinn/rime-moran@simp",
         name_key: "rime.recipe.moran",
         summary_key: "rime.recipe.moran_hint",
+        folder: None,
         extra: None,
     },
     Recipe {
@@ -95,6 +102,15 @@ pub(crate) const RECIPES: [Recipe; 5] = [
         repository: "oniondelta/Onion_Rime_Files",
         name_key: "rime.recipe.onion",
         summary_key: "rime.recipe.onion_hint",
+        folder: None,
+        extra: None,
+    },
+    Recipe {
+        // Its own installer copies `rime/` into the Rime folder.
+        repository: "xkinput/KeyTao",
+        name_key: "rime.recipe.keytao",
+        summary_key: "rime.recipe.keytao_hint",
+        folder: Some("rime"),
         extra: None,
     },
 ];
@@ -470,7 +486,12 @@ pub(crate) fn scheme_file_target(user_dir: &Path, relative: &str) -> Option<Path
         }
         target.push(part);
     }
-    if folders.is_empty() && USER_STATE_FILES.contains(&lower.as_str()) && target.exists() {
+    // The user's own files: kept once they exist, so updating a scheme
+    // never loses words the user added.
+    let user_file = USER_STATE_FILES.contains(&lower.as_str())
+        || lower.ends_with(".user.dict.yaml")
+        || lower.ends_with(".extended.dict.yaml");
+    if folders.is_empty() && user_file && target.exists() {
         return None;
     }
     Some(target)
