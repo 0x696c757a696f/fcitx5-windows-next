@@ -42,68 +42,23 @@ pub(crate) struct Recipe {
     pub summary_key: &'static str,
 }
 
-/// Repositories the download list offers: Rime's official schemes and the
-/// most used community pinyin schemes.
-pub(crate) const RECIPES: [Recipe; 12] = [
+/// Repositories the download list offers: the most used community pinyin
+/// schemes, each a complete configuration with its own dictionaries.
+pub(crate) const RECIPES: [Recipe; 3] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
         summary_key: "rime.recipe.ice_hint",
     },
     Recipe {
+        repository: "amzxyz/rime_wanxiang",
+        name_key: "rime.recipe.wanxiang",
+        summary_key: "rime.recipe.wanxiang_hint",
+    },
+    Recipe {
         repository: "gaboolic/rime-frost",
         name_key: "rime.recipe.frost",
         summary_key: "rime.recipe.frost_hint",
-    },
-    Recipe {
-        repository: "rime/rime-luna-pinyin",
-        name_key: "rime.recipe.luna_pinyin",
-        summary_key: "rime.recipe.luna_pinyin_hint",
-    },
-    Recipe {
-        repository: "rime/rime-double-pinyin",
-        name_key: "rime.recipe.double_pinyin",
-        summary_key: "rime.recipe.double_pinyin_hint",
-    },
-    Recipe {
-        repository: "rime/rime-terra-pinyin",
-        name_key: "rime.recipe.terra_pinyin",
-        summary_key: "rime.recipe.terra_pinyin_hint",
-    },
-    Recipe {
-        repository: "rime/rime-wubi",
-        name_key: "rime.recipe.wubi",
-        summary_key: "rime.recipe.wubi_hint",
-    },
-    Recipe {
-        repository: "rime/rime-cangjie",
-        name_key: "rime.recipe.cangjie",
-        summary_key: "rime.recipe.cangjie_hint",
-    },
-    Recipe {
-        repository: "rime/rime-quick",
-        name_key: "rime.recipe.quick",
-        summary_key: "rime.recipe.quick_hint",
-    },
-    Recipe {
-        repository: "rime/rime-stroke",
-        name_key: "rime.recipe.stroke",
-        summary_key: "rime.recipe.stroke_hint",
-    },
-    Recipe {
-        repository: "rime/rime-bopomofo",
-        name_key: "rime.recipe.bopomofo",
-        summary_key: "rime.recipe.bopomofo_hint",
-    },
-    Recipe {
-        repository: "rime/rime-jyutping",
-        name_key: "rime.recipe.jyutping",
-        summary_key: "rime.recipe.jyutping_hint",
-    },
-    Recipe {
-        repository: "rime/rime-wugniu",
-        name_key: "rime.recipe.wugniu",
-        summary_key: "rime.recipe.wugniu_hint",
     },
 ];
 
