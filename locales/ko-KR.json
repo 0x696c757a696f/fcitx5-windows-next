@@ -362,4 +362,8 @@
   ,"rime.recipe.onion_hint": "주음, 병음, 자형 입력 등 번체 입력 방안 모음"
   ,"rime.recipe.keytao": "KeyTao"
   ,"rime.recipe.keytao_hint": "성공 건도: 소리와 자형을 결합한 고속 입력 코드"
+  ,"rime.recipe.wubi06": "New Century Wubi"
+  ,"rime.recipe.wubi06_hint": "신세기 오필, 86/98 오필·창힐·광둥어 포함"
+  ,"rime.recipe.wubi": "Rime Wubi"
+  ,"rime.recipe.wubi_hint": "기본 86판, 98·06 코드표와 병음 역조회 포함"
 }

@@ -362,4 +362,8 @@
   ,"rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese"
   ,"rime.recipe.keytao": "KeyTao"
   ,"rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)"
+  ,"rime.recipe.wubi06": "New Century Wubi"
+  ,"rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese"
+  ,"rime.recipe.wubi": "Rime Wubi"
+  ,"rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup"
 }

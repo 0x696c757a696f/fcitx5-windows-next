@@ -362,4 +362,8 @@
   ,"rime.recipe.onion_hint": "注音、拼音、形碼等多套方案（繁體）"
   ,"rime.recipe.keytao": "鍵道"
   ,"rime.recipe.keytao_hint": "星空鍵道，音形結合、適合盲打的高速碼"
+  ,"rime.recipe.wubi06": "新世紀五筆"
+  ,"rime.recipe.wubi06_hint": "新世紀五筆，另含 86/98 五筆、倉頡、粵拼等"
+  ,"rime.recipe.wubi": "Rime 五筆"
+  ,"rime.recipe.wubi_hint": "預設 86 版，附 98、06 碼表，可用拼音反查"
 }

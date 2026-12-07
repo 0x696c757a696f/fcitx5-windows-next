@@ -57,9 +57,10 @@ pub(crate) struct RecipeFile {
     pub summary_key: &'static str,
 }
 
-/// Repositories the download list offers: the most used community pinyin
-/// schemes, each a complete configuration with its own dictionaries.
-pub(crate) const RECIPES: [Recipe; 6] = [
+/// Repositories the download list offers: complete community schemes, each
+/// with its own dictionaries. Nothing here ships with the program; a scheme
+/// is downloaded only when the user installs it.
+pub(crate) const RECIPES: [Recipe; 8] = [
     Recipe {
         repository: "iDvel/rime-ice",
         name_key: "rime.recipe.ice",
@@ -111,6 +112,20 @@ pub(crate) const RECIPES: [Recipe; 6] = [
         name_key: "rime.recipe.keytao",
         summary_key: "rime.recipe.keytao_hint",
         folder: Some("rime"),
+        extra: None,
+    },
+    Recipe {
+        repository: "CNMan/rime-data",
+        name_key: "rime.recipe.wubi06",
+        summary_key: "rime.recipe.wubi06_hint",
+        folder: None,
+        extra: None,
+    },
+    Recipe {
+        repository: "mrshiqiqi/rime-wubi",
+        name_key: "rime.recipe.wubi",
+        summary_key: "rime.recipe.wubi_hint",
+        folder: None,
         extra: None,
     },
 ];

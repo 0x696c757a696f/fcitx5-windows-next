@@ -362,4 +362,8 @@
   ,"rime.recipe.onion_hint": "注音・拼音・字形入力など繁体字向けの方案集"
   ,"rime.recipe.keytao": "键道"
   ,"rime.recipe.keytao_hint": "星空键道：音と字形を組み合わせた高速入力コード"
+  ,"rime.recipe.wubi06": "新世紀五筆"
+  ,"rime.recipe.wubi06_hint": "新世紀五筆。86/98 五筆、倉頡、粤拼なども収録"
+  ,"rime.recipe.wubi": "Rime 五筆"
+  ,"rime.recipe.wubi_hint": "既定は 86 版。98・06 版の表と拼音逆引き付き"
 }
