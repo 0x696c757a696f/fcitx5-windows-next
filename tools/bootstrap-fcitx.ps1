@@ -61,6 +61,7 @@ $patchPins = @(
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-msys2-clang-libcxx.patch' },
   @{ Source = 'fcitx5-chinese-addons'; File = 'fcitx5-chinese-addons-windows-defaults.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-paths.patch' },
+  @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-switch-commit-raw.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-disable-test-frontend.patch' }
@@ -359,6 +360,10 @@ Apply-PinnedPatch $chinese `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-chinese-addons-windows-defaults.patch')
 Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-paths.patch')
+# A Shift tap (the default toggle) leaves Rime the way it leaves Fcitx's own
+# pinyin and Weasel: the typed letters are committed, not the first candidate.
+Apply-PinnedPatch $rime `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-switch-commit-raw.patch')
 Apply-PinnedPatch $lua `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-lua-windows-lua54.patch')
 Apply-PinnedPatch $librime `

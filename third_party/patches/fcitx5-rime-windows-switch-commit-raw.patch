@@ -1,0 +1,12 @@
+diff --git a/src/rimeengine.h b/src/rimeengine.h
+--- a/src/rimeengine.h
++++ b/src/rimeengine.h
+@@ -97,7 +97,7 @@ FCITX_CONFIGURATION(
+         switchInputMethodBehavior{
+             this, "SwitchInputMethodBehavior",
+             _("Action when switching input method"),
+-            SwitchInputMethodBehavior::CommitCommitPreview};
++            SwitchInputMethodBehavior::CommitRawInput};
+     ExternalOption userDataDir{
+         this, "UserDataDir", _("User data dir"),
+         stringutils::concat(

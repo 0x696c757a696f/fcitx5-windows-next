@@ -20,7 +20,8 @@ use windui::prelude::{
 };
 
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
-use super::fcitx_config::{engine_get, engine_set, Tree};
+use super::fcitx_config::{addon_uri, engine_get, engine_set, Tree};
+use super::fcitx_config_page::FcitxConfigPages;
 use super::rime_schemes::{
     archive_root, enabled_grammar, enabled_schemes, import_path, installed_schemes,
     latest_release_url, reapply_grammar, release_asset_url, repository_archive_url,
@@ -32,6 +33,8 @@ use super::{
     save_on_change, windui_settings_card, windui_settings_page_title, windui_settings_section_title,
 };
 
+/// The Fcitx addon that runs Rime.
+pub(crate) const RIME_ADDON: &str = "rime";
 const RIME_PATHS_URI: &str = "fcitx://config/windows/rime";
 const RIME_DEPLOY_URI: &str = "fcitx://config/windows/rime/deploy";
 const RIME_SYNC_URI: &str = "fcitx://config/windows/rime/sync";
@@ -582,7 +585,14 @@ impl RimePage {
         }
     }
 
-    pub(crate) fn page(self, locale: &LocaleCatalog) -> WindUiElement {
+    /// `fcitx_pages` opens Fcitx's own Rime options from this page, so all of
+    /// Rime's settings start here.
+    pub(crate) fn page(
+        self,
+        fcitx_pages: FcitxConfigPages,
+        locale: &LocaleCatalog,
+    ) -> WindUiElement {
+        let options_title = locale.text("nav.rime");
         let ready = move || self.paths.with(Option::is_some);
         let idle = move || ready() && !self.busy.get();
         let folder_text = self.paths.map(|paths| {
@@ -647,6 +657,16 @@ impl RimePage {
                                 .on_click(move |_| {
                                     self.status.set(deploy_locale.text("rime.status.deploying"));
                                     self.deploy();
+                                }),
+                        )
+                        .child(
+                            WindUiElement::button(locale.text("rime.options"))
+                                .small()
+                                .outline()
+                                .neutral()
+                                .visible_when(move || fcitx_pages.addon_configurable(RIME_ADDON))
+                                .on_click(move |_| {
+                                    fcitx_pages.open(addon_uri(RIME_ADDON), options_title.clone())
                                 }),
                         ),
                 )
@@ -728,49 +748,54 @@ impl RimePage {
 
         let files_locale = locale.clone();
         let folder_locale = locale.clone();
-        let import_card = windui_settings_card(
-            WindUiElement::col()
-                .width_match()
-                .spacing(SPACE_SM)
-                .child(windui_settings_section_title(
-                    &locale.text("rime.import.section"),
-                ))
-                .child(
-                    WindUiElement::label(locale.text("rime.import.hint"))
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .width_match(),
-                )
-                .child(
-                    WindUiElement::row()
-                        .spacing(SPACE_SM)
-                        .child(
-                            WindUiElement::button(locale.text("rime.import.files"))
-                                .small()
-                                .enabled_when(idle)
-                                .on_click(move |ctx| self.pick(ctx, false, &files_locale)),
-                        )
-                        .child(
-                            WindUiElement::button(locale.text("rime.import.folder"))
-                                .small()
-                                .outline()
-                                .enabled_when(idle)
-                                .on_click(move |ctx| self.pick(ctx, true, &folder_locale)),
-                        ),
-                ),
-        );
+        let import_section = WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_SM)
+            .child(windui_settings_section_title(
+                &locale.text("rime.import.section"),
+            ))
+            .child(
+                WindUiElement::label(locale.text("rime.import.hint"))
+                    .font_size(TEXT_XS)
+                    .fg_role(WindUiRole::TextMuted)
+                    .width_match(),
+            )
+            .child(
+                WindUiElement::row()
+                    .spacing(SPACE_SM)
+                    .child(
+                        WindUiElement::button(locale.text("rime.import.files"))
+                            .small()
+                            .enabled_when(idle)
+                            .on_click(move |ctx| self.pick(ctx, false, &files_locale)),
+                    )
+                    .child(
+                        WindUiElement::button(locale.text("rime.import.folder"))
+                            .small()
+                            .outline()
+                            .enabled_when(idle)
+                            .on_click(move |ctx| self.pick(ctx, true, &folder_locale)),
+                    ),
+            );
 
-        // The grammar models first: the shipped 白霜 uses them too.
-        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS).child(
-            WindUiElement::label(locale.text("rime.grammar.hint"))
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted)
-                .width_match(),
-        );
+        let mut models = WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_SM)
+            .child(windui_settings_section_title(
+                &locale.text("rime.grammar.section"),
+            ))
+            .child(
+                WindUiElement::label(locale.text("rime.grammar.hint"))
+                    .font_size(TEXT_XS)
+                    .fg_role(WindUiRole::TextMuted)
+                    .width_match(),
+            );
         for model in GRAMMAR_MODELS {
-            recipes = recipes.child(self.recipe_file_row(model, locale));
+            models = models.child(self.recipe_file_row(model, locale));
         }
-        recipes = recipes.child(WindUiElement::divider());
+        let grammar_card = windui_settings_card(models);
+
+        let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
         for recipe in RECIPES {
             let recipe_locale = locale.clone();
             recipes = recipes.child(
@@ -855,7 +880,9 @@ impl RimePage {
                                     self.download(&repository, None, None, &custom_locale);
                                 }),
                         ),
-                ),
+                )
+                .child(WindUiElement::divider())
+                .child(import_section),
         );
 
         WindUiElement::scroll().fill().child(
@@ -870,7 +897,7 @@ impl RimePage {
                 .child(status)
                 .child(schemes_card)
                 .child(plum_card)
-                .child(import_card)
+                .child(grammar_card)
                 .child(folder_card),
         )
     }
