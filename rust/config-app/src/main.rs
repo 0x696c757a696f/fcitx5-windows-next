@@ -4,6 +4,8 @@ mod design;
 mod fcitx_config;
 mod fcitx_config_page;
 mod input_methods;
+mod rime_page;
+mod rime_schemes;
 mod settings_locale;
 use design::{
     FORM_ROW_HEIGHT, NAV_ITEM_HEIGHT, RADIUS_LG, RADIUS_MD, RADIUS_XL, SPACE_2XS, SPACE_LG,
@@ -32,6 +34,7 @@ use fcitx5_package_core::PackageId;
 use fcitx5_process_execution_core::run_process_bounded;
 use fcitx_config::{addon_uri, input_method_uri, AddonEntry, GLOBAL_URI};
 use fcitx_config_page::FcitxConfigPages;
+use rime_page::RimePage;
 use serde::Deserialize;
 use windui::core::EventCtx as WindUiEventCtx;
 use windui::icon::WindowIcon as WindUiWindowIcon;
@@ -1894,7 +1897,7 @@ fn windui_settings_root(
     candidate_status: WindUiSignal<String>,
     input_method_choices: Vec<InputMethodChoice>,
     engine_restart_sender: WindUiSender<Result<(), String>>,
-    fcitx_pages: FcitxConfigPages,
+    (fcitx_pages, rime_page): (FcitxConfigPages, RimePage),
     locale: LocaleCatalog,
 ) -> WindUiElement {
     candidate_status.set(locale.text("settings.candidate.draft_loaded"));
@@ -1946,7 +1949,7 @@ fn windui_settings_root(
         windui_settings_language_controls(candidate_adapter, candidate_status, &locale);
     let plugin_locale = locale.clone();
 
-    const NAV_GLYPHS: [&str; 4] = ["\u{270E}", "\u{25D0}", "\u{25A4}", "\u{2699}"];
+    const NAV_GLYPHS: [&str; 5] = ["\u{270E}", "\u{25D0}", "\u{25A4}", "\u{25C8}", "\u{2699}"];
     let mut nav_col = WindUiElement::col().width_match().spacing(SPACE_XS);
     for (i, (name, glyph)) in locale
         .navigation_labels()
@@ -2065,7 +2068,8 @@ fn windui_settings_root(
             )
             .visible_when(move || shows(2)),
         )
-        .child(windui_fcitx_page(fcitx_pages, &locale).visible_when(move || shows(3)))
+        .child(rime_page.page(&locale).visible_when(move || shows(3)))
+        .child(windui_fcitx_page(fcitx_pages, &locale).visible_when(move || shows(4)))
         .child(
             fcitx_pages
                 .page(&locale)
@@ -3775,8 +3779,14 @@ fn run_windui_settings_window(
         settings_installation_root().unwrap_or_default(),
         locale.clone(),
     );
+    let rime_page = RimePage::new(
+        &mut app,
+        settings_installation_root().unwrap_or_default(),
+        locale.clone(),
+    );
     if !screenshot_from_args {
         fcitx_pages.refresh_lists();
+        rime_page.load();
     }
     app = app.on_interval(SETTINGS_TICK, run_settings_ticks);
     let input_method_choices = installed_input_method_choices(&locale);
@@ -3789,7 +3799,7 @@ fn run_windui_settings_window(
         candidate_status,
         input_method_choices,
         restart_sender,
-        fcitx_pages,
+        (fcitx_pages, rime_page),
         locale,
     ))
     .run();
