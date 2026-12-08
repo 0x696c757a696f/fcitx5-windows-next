@@ -6,6 +6,8 @@ foreach ($id in 'fcitx5-hangul', 'fcitx5-chewing') { & $control --packages-insta
 Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'
 Start-Sleep 6
 "status0: $(& $control --status)"
+"diagnostics: $(& $control --diagnostics-plan 2>&1 | Select-Object -First 5)"
+Get-ChildItem $data -Recurse -File | ForEach-Object { "file $($_.FullName) $($_.Length)" } | Where-Object { $_ -notmatch '\\packages\\versions' } | Select-Object -First 40
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -20,7 +22,7 @@ function Shot([string] $name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size, [System.Drawing.CopyPixelOperation]::SourceCopy -bor [System.Drawing.CopyPixelOperation]::CaptureBlt)
   $bmp.Save("C:\ev\$name.png"); $g.Dispose(); $bmp.Dispose()
 }
 function Window {
@@ -33,10 +35,16 @@ function Window {
   $w
 }
 function Nodes {
-  $w = Window; if (-not $w) { return @() }
+  $list = @()
   $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
-  $list = @(); $child = $walker.GetFirstChild($w)
-  while ($child) { $list += $child; $child = $walker.GetNextSibling($child) }
+  foreach ($proc in Get-Process fcitx5-config -ErrorAction SilentlyContinue) {
+    $wins = $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
+      (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $proc.Id))
+    foreach ($w in $wins) {
+      $child = $walker.GetFirstChild($w)
+      while ($child) { $list += $child; $child = $walker.GetNextSibling($child) }
+    }
+  }
   $list
 }
 function Find([string] $name, [string] $type = '', [int] $index = 0) {
@@ -66,12 +74,9 @@ Start-Process C:\Fcitx5\bin\fcitx5-config.exe
 Start-Sleep 8
 Step '01-open'
 $add = Find 'Add' 'Button'
-if ($add) { ClickAt $add -56 }
-Step '02-chevron-clicked'
-[System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1
-Step '02b-down-key'
-[System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep 1
-Step '02c-space-key'
+if ($add) { ClickAt $add -110 }
+"windows: $((Get-Process fcitx5-config | ForEach-Object { $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $_.Id)) } | ForEach-Object { "'$($_.Current.Name)' $($_.Current.BoundingRectangle)" }) -join '; ')"
+Step '02-dropdown-open'
 $h = Find 'Hangul'
 if (-not $h) { $h = Find '한국어' }
 if ($h) { ClickAt $h; Step '03-hangul-picked'; Invoke-Named 'Add'; Step '04-hangul-added' } else { '!! Hangul not offered' }
