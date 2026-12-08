@@ -10,6 +10,11 @@ Get-Process fcitx5* | ForEach-Object { "proc $($_.Name) $($_.Path)" }
 "pipes: $((Get-ChildItem \\.\pipe\ | Where-Object Name -match 'itx' | ForEach-Object Name) -join ' ; ')"
 $rtc = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-control.exe | Select-Object -First 1).FullName
 "runtime control status: $(& $rtc --status)"
+$dbg = (Resolve-Path target/x86_64-pc-windows-msvc/release/fcitx5-control.exe).Path
+Copy-Item $dbg C:\Fcitx5\bin\fcitx5-control-dbg.exe
+"debug control: $(& C:\Fcitx5\bin\fcitx5-control-dbg.exe --status 2>&1)"
+Copy-Item $dbg (Join-Path (Split-Path $rtc) 'fcitx5-control-dbg.exe')
+"debug runtime control: $(& (Join-Path (Split-Path $rtc) 'fcitx5-control-dbg.exe') --status 2>&1)"
 "status0: $(& $control --status)"
 "diagnostics: $(& $control --diagnostics-plan 2>&1 | Select-Object -First 5)"
 Get-ChildItem $data -Recurse -File | ForEach-Object { "file $($_.FullName) $($_.Length)" } | Where-Object { $_ -notmatch '\\packages\\versions' } | Select-Object -First 40
