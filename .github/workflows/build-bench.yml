@@ -99,7 +99,7 @@ jobs:
           }
           "BENCH incr_total_s=$([math]::Round($sw.Elapsed.TotalSeconds,1)) cargo_finished_sum_s=$([math]::Round($cargo,1))" | Tee-Object -Append bench.txt
 
-          $targetBytes = (Get-ChildItem -Recurse -File out/toolchains/rust/target | Measure-Object Length -Sum).Sum
+          $targetBytes = (Get-ChildItem -Recurse -File target | Measure-Object Length -Sum).Sum
           "BENCH target_dir_MiB=$([math]::Round($targetBytes/1MB,1))" | Tee-Object -Append bench.txt
           $config = '${{ matrix.config }}'
           foreach ($name in 'fcitx5-config.exe','fcitx5-ui.exe','fcitx5-tsf.dll','fcitx5-launcher.exe','fcitx5-control.exe','fcitx5-bootstrap.exe') {
