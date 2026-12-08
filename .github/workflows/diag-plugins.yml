@@ -9,7 +9,20 @@ jobs:
   diag:
     runs-on: windows-2025
     steps:
-      - name: Install every repository plugin into v0.1.4 portable as a standard user
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build fixed control
+        shell: pwsh
+        run: |
+          ./tools/prepare-package-dependencies.ps1
+          $env:FCITX_MINIZ_SOURCE_DIR = "$PWD/out/toolchains/miniz-3.1.2"
+          $env:FCITX_MLDSA_NATIVE_SOURCE_DIR = "$PWD/out/toolchains/mldsa-native-2.0.0/mldsa-native-2.0.0"
+          $env:FCITX_BLAKE3_SOURCE_DIR = "$PWD/out/toolchains/blake3-1.8.7"
+          $env:FCITX_WINDOWS_VERSION = '0.1.4'
+          cargo build --release -p fcitx5-control-core --target x86_64-pc-windows-msvc
+          Get-ChildItem target/x86_64-pc-windows-msvc/release/*.exe | ForEach-Object Name
+      - name: Install every repository plugin as a standard user, then load them
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -18,23 +31,24 @@ jobs:
           gh release download v0.1.4 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.4-portable.zip' -D $env:RUNNER_TEMP
           New-Item -ItemType Directory C:\p | Out-Null
           Expand-Archive "$env:RUNNER_TEMP/fcitx5-windows-0.1.4-portable.zip" -DestinationPath C:\p
+          Copy-Item target/x86_64-pc-windows-msvc/release/fcitx5-control.exe C:\p\Fcitx5\bin\fcitx5-control.exe -Force
           $script = @'
           $ErrorActionPreference = 'Continue'
           $app = 'C:\p\Fcitx5'
           $control = "$app\bin\fcitx5-control.exe"
           & $control --version
           & "$app\bin\fcitx5-updater.exe" --materialize-runtime-generation $app
-          "== refresh"; & $control --packages-refresh 2>&1; "exit=$LASTEXITCODE"
-          "== list"; $list = & $control --packages-list; "exit=$LASTEXITCODE"
+          "== refresh"; & $control --packages-refresh 2>&1 | Out-Null; "exit=$LASTEXITCODE"
+          $list = & $control --packages-list
           $ids = ($list | ConvertFrom-Json).packages | Where-Object { $_.state -ne 'bundled' } | ForEach-Object id
           foreach ($id in $ids) {
-            "== install $id"
             $sw = [Diagnostics.Stopwatch]::StartNew()
             $out = & $control --packages-install $id 2>&1
-            "exit=$LASTEXITCODE time=$($sw.Elapsed.TotalSeconds)s"
-            $out | Select-Object -First 20
+            "install $id exit=$LASTEXITCODE time=$([int]$sw.Elapsed.TotalSeconds)s"
+            if ($LASTEXITCODE -ne 0) { $out | Select-Object -First 5 }
           }
-          "== list after"; & $control --packages-list
+          "== list after"
+          (& $control --packages-list | ConvertFrom-Json).packages | ForEach-Object { "$($_.id) $($_.state) $($_.installed_version)" }
           '@
           Set-Content C:\p\diag.ps1 $script
           $password = 'Diag-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '!a'
@@ -48,3 +62,15 @@ jobs:
           "child exit=$($p.ExitCode)"
           Get-Content C:\p\out.txt
           Get-Content C:\p\err.txt
+          "== packages tree"
+          Get-ChildItem C:\p\Fcitx5\data -Directory -Recurse -Depth 2 | ForEach-Object FullName
+          "== start engine"
+          $app = 'C:\p\Fcitx5'
+          Start-Process "$app\Start Fcitx5.exe"
+          Start-Sleep 15
+          & "$app\bin\fcitx5-control.exe" --status
+          "== input methods"; & "$app\bin\fcitx5-control.exe" --get-input-methods
+          "== addons"; & "$app\bin\fcitx5-control.exe" --addons-list
+          Get-Process fcitx5* | Format-Table Name, Id
+          "== logs"
+          Get-ChildItem C:\p\Fcitx5\data -Recurse -Include *.log | ForEach-Object { "--- $($_.FullName)"; Get-Content $_ -Tail 60 }
