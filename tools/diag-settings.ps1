@@ -4,32 +4,46 @@ gh release download v0.1.5 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.5-se
 $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-0.1.5-setup.exe" -Wait -PassThru `
   -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS','/DIR=C:\Fcitx5'
 "setup exit=$($setup.ExitCode)"
+Get-Process fcitx5* -ErrorAction SilentlyContinue | Stop-Process -Force
 $control = 'C:\Fcitx5\bin\fcitx5-control.exe'
-$data = Join-Path $env:LOCALAPPDATA 'Fcitx5'
-New-Item -ItemType Directory -Force $data | Out-Null
-# Plugins come from a standard user: the downloader refuses an elevated token.
+$user = 'diaguser'
+$profile = "C:\Users\$user"
+$data = "$profile\AppData\Local\Fcitx5"
 $password = 'Diag-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '!a'
 $secure = ConvertTo-SecureString $password -AsPlainText -Force
-New-LocalUser -Name diaguser -Password $secure -PasswordNeverExpires | Out-Null
-icacls $data /grant 'diaguser:(OI)(CI)F' /T /Q | Out-Null
+New-LocalUser -Name $user -Password $secure -PasswordNeverExpires | Out-Null
+Add-LocalGroupMember -Group Users -Member $user -ErrorAction SilentlyContinue
+$cred = [pscredential]::new($user, $secure)
 New-Item -ItemType Directory -Force C:\t | Out-Null
-icacls C:\t /grant 'diaguser:(OI)(CI)F' /T /Q | Out-Null
-Set-Content C:\t\plugins.ps1 @"
-`$env:TEMP = 'C:\t'; `$env:TMP = 'C:\t'
-& '$control' --data-root '$data' --packages-refresh | Out-Null; "refresh=`$LASTEXITCODE"
-foreach (`$id in 'fcitx5-hangul', 'fcitx5-chewing') { & '$control' --data-root '$data' --packages-install `$id | Out-Null; "`$id=`$LASTEXITCODE" }
+icacls C:\t /grant "${user}:(OI)(CI)F" /T /Q | Out-Null
+$envPrefix = @"
+`$env:USERPROFILE = '$profile'; `$env:LOCALAPPDATA = '$profile\AppData\Local'; `$env:APPDATA = '$profile\AppData\Roaming'
+`$env:USERNAME = '$user'; `$env:TEMP = 'C:\t'; `$env:TMP = 'C:\t'
 "@
-$p = Start-Process pwsh -Credential ([pscredential]::new('diaguser', $secure)) -LoadUserProfile -Wait -PassThru `
-  -ArgumentList '-NoProfile','-File','C:\t\plugins.ps1' -RedirectStandardOutput C:\t\o.txt -RedirectStandardError C:\t\e.txt
-Get-Content C:\t\o.txt, C:\t\e.txt
-icacls $data /reset /T /Q | Out-Null
-& $control --packages-list | ConvertFrom-Json | ForEach-Object packages | Where-Object installed_version | ForEach-Object { "$($_.id) $($_.state)" }
-
-Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'
-Start-Sleep 5
-"status: $(& $control --status)"
+function As-User([string] $body, [switch] $NoWait) {
+  $file = "C:\t\as-$([guid]::NewGuid().ToString('N')).ps1"
+  Set-Content $file ($envPrefix + "`n" + $body)
+  $args = @{ FilePath = 'pwsh'; Credential = $cred; LoadUserProfile = $true; PassThru = $true
+             ArgumentList = @('-NoProfile', '-File', $file); WorkingDirectory = 'C:\t' }
+  if ($NoWait) { return Start-Process @args -WindowStyle Hidden }
+  $p = Start-Process @args -Wait -RedirectStandardOutput "$file.out" -RedirectStandardError "$file.err"
+  Get-Content "$file.out", "$file.err" -ErrorAction SilentlyContinue
+}
+As-User @"
+& '$control' --packages-refresh | Out-Null; "refresh=`$LASTEXITCODE"
+foreach (`$id in 'fcitx5-hangul', 'fcitx5-chewing') { & '$control' --packages-install `$id | Out-Null; "`$id=`$LASTEXITCODE" }
+"@
+As-User "Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'; Start-Sleep 4; & '$control' --status" 
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Mouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,IntPtr.Zero); mouse_event(4,0,0,0,IntPtr.Zero); }
+}
+'@
 $UIA = [System.Windows.Automation.AutomationElement]
 function Shot([string] $name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -38,36 +52,55 @@ function Shot([string] $name) {
   $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
   $bmp.Save("C:\ev\$name.png"); $g.Dispose(); $bmp.Dispose()
 }
-function Tree($el) {
-  $out = New-Object System.Collections.Generic.List[string]
+function Window {
+  $w = $null
+  foreach ($proc in Get-Process fcitx5-config -ErrorAction SilentlyContinue) {
+    $w = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
+      (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $proc.Id))
+    if ($w) { break }
+  }
+  $w
+}
+function Nodes {
+  $w = Window; if (-not $w) { return @() }
   $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
-  $child = $walker.GetFirstChild($el)
-  while ($child) { $c = $child.Current; $out.Add("[$($c.ControlType.ProgrammaticName -replace 'ControlType.','')] '$($c.Name)' $($c.BoundingRectangle)"); $child = $walker.GetNextSibling($child) }
-  $out
+  $list = @(); $child = $walker.GetFirstChild($w)
+  while ($child) { $list += $child; $child = $walker.GetNextSibling($child) }
+  $list
 }
-function Window { $script:root.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $script:settings.Id)) }
-function Buttons([string] $name) {
-  $w = Window
-  $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition $UIA::NameProperty, $name))
-  @($all | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
+function Find([string] $name, [string] $type = '', [int] $index = 0) {
+  $m = @(Nodes | Where-Object { $_.Current.Name -eq $name -and (-not $type -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$type") })
+  if ($m.Count -gt $index) { $m[$index] } else { $null }
 }
-function Invoke-Button([string] $name, [int] $index = 0) {
-  $b = Buttons $name
-  if ($b.Count -le $index) { "!! no button '$name' #$index (found $($b.Count))"; return }
-  $b[$index].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-  "invoked '$name' #$index"
-  Start-Sleep 2
+function ClickAt($el, [int] $dx = 0) {
+  $r = $el.Current.BoundingRectangle
+  [Mouse]::Click([int]($r.X + $r.Width / 2) + $dx, [int]($r.Y + $r.Height / 2)); Start-Sleep 1.5
+}
+function Invoke-Named([string] $name, [int] $index = 0) {
+  $b = Find $name 'Button' $index
+  if (-not $b) { "!! no button '$name' #$index"; return }
+  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "invoked '$name' #$index"; Start-Sleep 2
 }
 function Step([string] $name) {
   "===== $name"
-  Tree (Window) | Where-Object { $_ -notmatch "^\[Text\] '(Fcitx5|·|✎|◐|▤|◈|⚙)'" } | Select-Object -First 60
-  "config: $((Get-Content (Join-Path $data 'config.toml') -Raw) -replace "`r?`n", ' | ')"
-  "status: $(& $control --status | ConvertFrom-Json | ForEach-Object { "$($_.current_input_method_id) launcher=$($_.launcher_reachable) engine=$($_.engine_state)" })"
+  Nodes | ForEach-Object { $c = $_.Current; "[$($c.ControlType.ProgrammaticName -replace 'ControlType.','')] '$($c.Name)' $($c.BoundingRectangle)" } |
+    Where-Object { $_ -notmatch "'(Fcitx5|·|✎|◐|▤|◈|⚙|Appearance|Add-ons & Extensions|Advanced|Shortcuts|Startup)'" } |
+    Select-Object -First 45
+  "config: $((Get-Content "$data\config.toml" -Raw -ErrorAction SilentlyContinue) -replace "`r?`n", ' | ')"
+  As-User "& '$control' --status" | ConvertFrom-Json -ErrorAction SilentlyContinue |
+    ForEach-Object { "status: im=$($_.current_input_method_id) launcher=$($_.launcher_reachable) engine=$($_.engine_state)" }
   Shot $name
 }
-$root = $UIA::RootElement
-$settings = Start-Process C:\Fcitx5\bin\fcitx5-config.exe -PassThru
-Start-Sleep 6
+As-User "Start-Process C:\Fcitx5\bin\fcitx5-config.exe" -NoWait | Out-Null
+Start-Sleep 8
 Step '01-open'
-Invoke-Button 'Add'
-Step '02-add-clicked'
+$add = Find 'Add' 'Button'
+if ($add) { ClickAt $add -110 }
+Step '02-dropdown-open'
+$h = Find 'Hangul'
+if (-not $h) { $h = Find '한국어' }
+if ($h) { ClickAt $h; Step '03-hangul-picked'; Invoke-Named 'Add'; Step '04-hangul-added' } else { '!! Hangul not offered' }
+Invoke-Named 'Make default' 0
+Step '05-make-default'
+Invoke-Named 'Move up' 1
+Step '06-move-up'
