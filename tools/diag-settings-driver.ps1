@@ -28,7 +28,7 @@ function Shot([string] $name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size, [System.Drawing.CopyPixelOperation]::SourceCopy -bor [System.Drawing.CopyPixelOperation]::CaptureBlt)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
   $bmp.Save("C:\ev\$name.png"); $g.Dispose(); $bmp.Dispose()
 }
 function Window {
@@ -79,13 +79,26 @@ function Step([string] $name) {
 Start-Process C:\Fcitx5\bin\fcitx5-config.exe
 Start-Sleep 8
 Step '01-open'
-$add = Find 'Add' 'Button'
-if ($add) { ClickAt $add -110 }
-"windows: $((Get-Process fcitx5-config | ForEach-Object { $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition $UIA::ProcessIdProperty, $_.Id)) } | ForEach-Object { "'$($_.Current.Name)' $($_.Current.BoundingRectangle)" }) -join '; ')"
-Step '02-dropdown-open'
-$h = Find 'Hangul'
-if (-not $h) { $h = Find '한국어' }
-if ($h) { ClickAt $h; Step '03-hangul-picked'; Invoke-Named 'Add'; Step '04-hangul-added' } else { '!! Hangul not offered' }
+function RowNames { @(Nodes | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Text' -and $_.Current.Name -cmatch '^[a-z][a-z0-9-]*$' } | ForEach-Object { $_.Current.Name }) }
+"rows before: $(RowNames)"
+$found = $false
+for ($attempt = 0; $attempt -lt 12 -and -not $found; $attempt++) {
+  $add = Find 'Add' 'Button'
+  ClickAt $add -110
+  for ($i = 0; $i -lt $attempt; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 300 }
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
+  $before = RowNames
+  Invoke-Named 'Add' | Out-Null
+  $after = RowNames
+  $new = @($after | Where-Object { $before -notcontains $_ })
+  "attempt $attempt added: $new"
+  if ($new -contains 'hangul') { $found = $true; break }
+  if ($new.Count -eq 1) {
+    $index = [array]::IndexOf($after, $new[0])
+    Invoke-Named 'Remove' $index | Out-Null
+  }
+}
+Step '04-hangul-added'
 Invoke-Named 'Make default' 0
 Step '05-make-default'
 Invoke-Named 'Move up' 1
