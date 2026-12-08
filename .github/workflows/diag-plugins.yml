@@ -65,13 +65,16 @@ jobs:
           Get-Content C:\p\err.txt
           "== packages tree"
           Get-ChildItem C:\p\Fcitx5\data -Directory -Recurse -Depth 2 | ForEach-Object FullName
-          "== start engine"
           $app = 'C:\p\Fcitx5'
-          Start-Process "$app\Start Fcitx5.exe"
-          Start-Sleep 15
-          & "$app\bin\fcitx5-control.exe" --status
-          "== input methods"; & "$app\bin\fcitx5-control.exe" --get-input-methods
-          "== addons"; & "$app\bin\fcitx5-control.exe" --addons-list
-          Get-Process fcitx5* | Format-Table Name, Id
-          "== logs"
-          Get-ChildItem C:\p\Fcitx5\data -Recurse -Include *.log | ForEach-Object { "--- $($_.FullName)"; Get-Content $_ -Tail 60 }
+          $c = "$app\bin\fcitx5-control.exe"
+          Set-Content C:\p\im.toml -Encoding utf8NoBOM -Value "format_version = 1`n[input_methods]`nenabled = [`"pinyin`", `"hangul`", `"chewing`", `"mozc`", `"wbx`"]`ndefault = `"pinyin`"`n"
+          & $c --apply-config C:\p\im.toml; "apply exit=$LASTEXITCODE"
+          Get-Content "$app\data\config.toml"
+          "== (a) as shipped"
+          & $c --get-input-methods 2>$null
+          "== (b) packages + config also under data\Fcitx5"
+          New-Item -ItemType Directory -Force "$app\data\Fcitx5" | Out-Null
+          New-Item -ItemType Junction -Path "$app\data\Fcitx5\packages" -Target "$app\data\packages" | Out-Null
+          Copy-Item "$app\data\config.toml" "$app\data\Fcitx5\config.toml"
+          $probe = & $c --get-input-methods 2>&1
+          $probe | Where-Object { $_ -match 'Loaded addon|Found|Failed|rror|input_methods' }
