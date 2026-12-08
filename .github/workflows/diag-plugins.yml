@@ -20,6 +20,7 @@ jobs:
           $env:FCITX_MLDSA_NATIVE_SOURCE_DIR = "$PWD/out/toolchains/mldsa-native-2.0.0/mldsa-native-2.0.0"
           $env:FCITX_BLAKE3_SOURCE_DIR = "$PWD/out/toolchains/blake3-1.8.7"
           $env:FCITX_WINDOWS_VERSION = '0.1.4'
+          $env:RUSTC_WRAPPER = ''
           cargo build --release -p fcitx5-control-core --target x86_64-pc-windows-msvc
           Get-ChildItem target/x86_64-pc-windows-msvc/release/*.exe | ForEach-Object Name
       - name: Install every repository plugin as a standard user, then load them
