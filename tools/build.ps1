@@ -13,7 +13,14 @@ param(
   [string] $Version = '0.1.0',
 
   [ValidateSet('stable', 'beta', 'nightly')]
-  [string] $Channel = 'stable'
+  [string] $Channel = 'stable',
+
+  # Release-configuration Rust binaries without LTO and with 16 codegen units:
+  # a cold Release build takes about half the time and a rebuild after a
+  # one-file change drops from about 100 s to under 20 s, while the binaries
+  # grow 1-10 %. For local iteration and the PR gate only; shipping builds
+  # (package, release) always keep the fat-LTO profile from Cargo.toml.
+  [switch] $FastRelease
 )
 
 Set-StrictMode -Version Latest
@@ -408,6 +415,20 @@ try {
   & (Join-Path $PSScriptRoot 'prepare-rust.ps1')
   $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.100.1-x86_64-pc-windows-msvc/bin'
   $env:PATH = "$rustToolchainBin;$env:PATH"
+  if ($Command -in @('package', 'release')) {
+    if ($FastRelease) {
+      throw "-FastRelease is not allowed for '$Command': shipping builds use the fat-LTO release profile."
+    }
+    foreach ($name in @('CARGO_PROFILE_RELEASE_LTO', 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS')) {
+      if (-not [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($name))) {
+        throw "$name is set; '$Command' must build with the release profile from Cargo.toml."
+      }
+    }
+  } elseif ($FastRelease) {
+    $env:CARGO_PROFILE_RELEASE_LTO = 'false'
+    $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
+    Write-Host 'Rust release profile: no LTO, 16 codegen units (-FastRelease, not for shipping)'
+  }
   switch ($Command) {
     'bootstrap' {
       $cmake = Get-CMakeCommand
