@@ -806,6 +806,16 @@ class FcitxRuntime::Impl final {
         manager.save();
         switchedForAll = false;
         switchedPrograms.clear();
+        // A window the user had switched by hotkey keeps that input method on
+        // its next key. A new default from Settings must win there too, not
+        // only in windows that were never switched.
+        for (auto& [contextKey, context] : contexts) {
+            const FcitxEngineContextKeyC ledgerKey = toLedgerKey(contextKey);
+            (void)fcitx5_engine_core_set_input_method_overridden(ledger.get(), &ledgerKey, 0);
+            if (instance->inputMethod(context.get()) != selected)
+                instance->setCurrentInputMethod(context.get(), selected, true);
+        }
+        dispatchPendingEvents();
     }
 
     // Fcitx copies a switch to the other input contexts that share input state
