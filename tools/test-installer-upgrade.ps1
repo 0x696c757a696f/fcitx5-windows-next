@@ -172,6 +172,11 @@ try {
     throw 'Files moved aside were not removed after they were closed.'
   }
   # Damaged data is replaced from the data pack; /DATAPACK takes a local copy.
+  # The input method is stopped first, then must start again from the repair.
+  & (Join-Path $installRoot 'bin/fcitx5-control.exe') --shutdown
+  if ($LASTEXITCODE -ne 0) { throw 'The updated input method did not answer the shutdown request.' }
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe').Count -eq 0 } 20000 `
+    'The launcher did not exit after the shutdown request.'
   $damaged = Join-Path $installRoot 'lib/libime/zh_CN.lm.predict'
   [IO.File]::WriteAllText($damaged, 'damaged', $utf8)
   Remove-Item -LiteralPath (Join-Path $installRoot 'share/rime-data/default.yaml') -Force
@@ -184,6 +189,11 @@ try {
   & (Join-Path $installRoot 'bin/fcitx5-updater.exe') --check-data-pack $installRoot `
     (Join-Path $installRoot 'data-pack.txt')
   if ($LASTEXITCODE -ne 0) { throw 'The data pack did not repair the installed data.' }
+  Start-Process -FilePath (Join-Path $installRoot 'bin/fcitx5-launcher.exe') `
+    -ArgumentList '--background' | Out-Null
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe' |
+      Where-Object ExecutablePath -eq $launcherB).Count -eq 1 } 20000 `
+    'The input method did not start after the data pack repair.'
   Write-Host "Installer upgraded $generationA to $generationB while the input method was running."
 } finally {
   if ($config -and -not $config.HasExited) { Stop-Process -Id $config.Id -Force }
