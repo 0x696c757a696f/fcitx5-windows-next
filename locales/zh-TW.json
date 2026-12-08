@@ -264,6 +264,7 @@
   ,"settings.input.list_hint": "已啟用的輸入法，「下一個輸入法」快速鍵依此順序輪換。"
   ,"settings.input.default": "預設"
   ,"settings.input.make_default": "設為預設"
+  ,"settings.input.unavailable": "未安裝"
   ,"settings.input.move_up": "上移"
   ,"settings.input.remove": "移除"
   ,"settings.input.add": "新增"

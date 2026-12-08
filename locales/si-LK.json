@@ -259,6 +259,7 @@
   ,"settings.input.list_hint": "සක්‍රිය ආදාන ක්‍රම. ඊළඟ ආදාන ක්‍රමය කෙටිමඟ මෙම අනුපිළිවෙළින් මාරු කරයි."
   ,"settings.input.default": "පෙරනිමි"
   ,"settings.input.make_default": "පෙරනිමි කරන්න"
+  ,"settings.input.unavailable": "ස්ථාපනය කර නැත"
   ,"settings.input.move_up": "ඉහළට"
   ,"settings.input.remove": "ඉවත් කරන්න"
   ,"settings.input.add": "එක් කරන්න"

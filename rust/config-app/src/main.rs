@@ -1340,6 +1340,23 @@ impl InputMethodDraft {
             self.default = id.to_owned();
         }
     }
+
+    /// Moves the default off an input method that is no longer installed (its
+    /// plugin was removed or turned off) onto the first one that is, as the
+    /// engine itself does. Returns whether the default changed.
+    fn default_to_available(&mut self, choices: &[InputMethodChoice]) -> bool {
+        let available = |id: &str| choices.iter().any(|choice| choice.id == id);
+        if choices.is_empty() || available(&self.default) {
+            return false;
+        }
+        match self.enabled.iter().find(|id| available(id)) {
+            Some(id) => {
+                self.default.clone_from(id);
+                true
+            }
+            None => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1347,6 +1364,10 @@ struct InputMethodRow {
     id: String,
     name: String,
     is_default: bool,
+    /// Its plugin is installed and on. An input method whose plugin was
+    /// removed stays in the list, so turning the plugin back on restores it,
+    /// but the engine cannot use it.
+    available: bool,
     first: bool,
     only: bool,
 }
@@ -1370,6 +1391,7 @@ fn input_method_rows(
             id: id.clone(),
             name: input_method_display_name(id, choices),
             is_default: *id == draft.default,
+            available: choices.is_empty() || choices.iter().any(|choice| choice.id == *id),
             first: index == 0,
             only: draft.enabled.len() == 1,
         })
@@ -1445,7 +1467,7 @@ fn windui_input_method_row(
 ) -> WindUiElement {
     let (options_id, options_title) = (row.id.clone(), row.name.clone());
     let configurable_id = row.id.clone();
-    let is_rime = row.id == RIME_ADDON;
+    let is_rime = row.id == RIME_ADDON && row.available;
     let options = WindUiElement::button(locale.text("settings.input.options"))
         .small()
         .outline()
@@ -1458,7 +1480,12 @@ fn windui_input_method_row(
             }
         });
     let (default_id, up_id, remove_id) = (row.id.clone(), row.id.clone(), row.id.clone());
-    let default_control = if row.is_default {
+    let default_control = if !row.available {
+        WindUiElement::badge_intent(
+            locale.text("settings.input.unavailable"),
+            WindUiIntent::Warning,
+        )
+    } else if row.is_default {
         WindUiElement::badge_intent(locale.text("settings.input.default"), WindUiIntent::Success)
     } else {
         WindUiElement::button(locale.text("settings.input.make_default"))
@@ -1549,10 +1576,13 @@ fn windui_input_method_settings(
                 )
             });
             if choices.with(|current| *current != fresh) {
-                choices.set(fresh);
                 // The rows and the add list derive from the draft; touching it
-                // rebuilds them with the new names and choices.
-                draft.update(|_| {});
+                // rebuilds them with the new names and choices. A default whose
+                // plugin is gone moves to one the engine can use, which saves.
+                draft.update(|draft| {
+                    draft.default_to_available(&fresh);
+                });
+                choices.set(fresh);
             }
         },
     );
@@ -4551,9 +4581,39 @@ mod tests {
         assert!(rows[0].first && !rows[0].is_default && !rows[0].only);
         assert_eq!(rows[1].name, "gone");
         assert!(rows[1].is_default);
+        assert!(rows[0].available && !rows[1].available);
         let addable = addable_input_methods(&draft, &choices);
         assert_eq!(addable.len(), 1);
         assert_eq!(addable[0].id, "rime");
+    }
+
+    #[test]
+    fn default_moves_off_an_input_method_whose_plugin_is_gone() {
+        let choices = vec![InputMethodChoice {
+            id: "pinyin".to_owned(),
+            name: "Pinyin".to_owned(),
+        }];
+        let mut draft = InputMethodDraft {
+            enabled: vec!["hangul".to_owned(), "pinyin".to_owned()],
+            default: "hangul".to_owned(),
+        };
+        assert!(draft.default_to_available(&choices));
+        assert_eq!(draft.default, "pinyin");
+        assert_eq!(draft.enabled, ["hangul", "pinyin"]);
+        assert!(!draft.default_to_available(&choices));
+        // Nothing discovered (no installation found): leave the list alone.
+        draft.default = "hangul".to_owned();
+        assert!(!draft.default_to_available(&[]));
+        assert_eq!(draft.default, "hangul");
+        // No enabled input method is installed: nothing better to pick.
+        let mut lone = InputMethodDraft {
+            enabled: vec!["hangul".to_owned()],
+            default: "hangul".to_owned(),
+        };
+        assert!(!lone.default_to_available(&choices));
+        assert!(input_method_rows(&lone, &[])
+            .iter()
+            .all(|row| row.available));
     }
 
     #[test]

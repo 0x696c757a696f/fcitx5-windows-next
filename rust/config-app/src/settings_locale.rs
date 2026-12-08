@@ -35,6 +35,7 @@ const WINDUI_SETTINGS_KEYS: &[&str] = &[
     "settings.input.list_hint",
     "settings.input.default",
     "settings.input.make_default",
+    "settings.input.unavailable",
     "settings.input.move_up",
     "settings.input.remove",
     "settings.input.add",
