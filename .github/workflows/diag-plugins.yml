@@ -39,9 +39,11 @@ jobs:
           $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe | Select-Object -First 1).FullName
           $script = @"
           `$ErrorActionPreference = 'Continue'
-          `$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-          `$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-          `$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+          `$env:USERPROFILE = 'C:\Users\diaguser'
+          `$env:LOCALAPPDATA = 'C:\Users\diaguser\AppData\Local'
+          `$env:APPDATA = 'C:\Users\diaguser\AppData\Roaming'
+          `$env:USERNAME = 'diaguser'
+          Get-ChildItem C:\Users -Directory | ForEach-Object Name
           `$env:TEMP = "`$env:LOCALAPPDATA\Temp"; `$env:TMP = `$env:TEMP
           `$c = 'C:\Fcitx5\bin\fcitx5-control.exe'
           "data root: `$env:LOCALAPPDATA"
