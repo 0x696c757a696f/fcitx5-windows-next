@@ -73,12 +73,18 @@ jobs:
       - name: Build, analyze, test, and run policy checks
         shell: pwsh
         run: |
+          # The gate builds the Release Rust binaries without LTO (about half
+          # the cold build time). Pushes to main must use the same profile:
+          # pull requests can only read compiler-cache entries that main
+          # wrote. The fat-LTO shipping build runs in preview-package.yml on
+          # every push to main and in release.yml.
+          $fastRelease = $true
           function Invoke-CoreGate {
             if ('${{ matrix.architecture }}' -eq 'arm64') {
               # ARM64 is a cross-compile lane on x64 runners: build and run the
               # static policy checks, but skip CTest because ARM64 executables
               # cannot start on an x64 host. The native Fcitx engine is x64/x86.
-              ./tools/build.ps1 dev -Architecture arm64 -Configuration Release
+              ./tools/build.ps1 dev -Architecture arm64 -Configuration Release -FastRelease:$fastRelease
               ./tools/check-runtime-security.ps1 -Architecture arm64 -Configuration Release
               ./tools/check-secrets.ps1
               ./tools/check-licenses.ps1
@@ -86,7 +92,7 @@ jobs:
               ./tools/check-locales.ps1
               ./tools/check-text-format.ps1
             } else {
-              ./tools/verify-product.ps1 pr -Architecture ${{ matrix.architecture }}
+              ./tools/verify-product.ps1 pr -Architecture ${{ matrix.architecture }} -FastRelease:$fastRelease
             }
           }
           function Restart-Sccache {
