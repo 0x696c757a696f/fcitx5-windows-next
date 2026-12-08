@@ -941,3 +941,95 @@ fn config_request_and_response_round_trip() {
     assert_eq!(frame.message_type, MessageType::ConfigResponse);
     assert_eq!(decode_config_response(&frame).expect("decoded"), response);
 }
+
+#[test]
+fn status_area_request_and_response_round_trip() {
+    let metadata = Metadata {
+        request_id: 31,
+        response_to: 0,
+        engine_epoch: 99,
+        session_id: 3,
+        context_id: 7,
+        composition_id: 0,
+        revision: 0,
+    };
+    let request = StatusAreaRequest {
+        metadata,
+        activate: 12,
+    };
+    let bytes = encode_status_area_request(&request).expect("encoded");
+    let frame = decode_frame(&bytes).expect("frame");
+    assert_eq!(frame.message_type, MessageType::StatusAreaRequest);
+    assert_eq!(
+        decode_status_area_request(&frame).expect("decoded"),
+        request
+    );
+    let mut without_context = request.clone();
+    without_context.metadata.context_id = 0;
+    assert!(encode_status_area_request(&without_context).is_none());
+
+    let response = StatusAreaResponse {
+        metadata: Metadata {
+            request_id: 32,
+            response_to: 31,
+            context_id: 0,
+            ..metadata
+        },
+        status: Status::Ok,
+        payload: "im\trime\tRime\t中州韻\t白\n".as_bytes().to_vec(),
+    };
+    let bytes = encode_status_area_response(&response).expect("encoded");
+    let frame = decode_frame(&bytes).expect("frame");
+    assert_eq!(
+        decode_status_area_response(&frame).expect("decoded"),
+        response
+    );
+    assert_eq!(decode_and_reencode(&bytes).expect("round trip"), bytes);
+
+    let mut oversized = response.clone();
+    oversized.payload = vec![b'a'; MAX_STATUS_AREA_PAYLOAD_UTF8 + 1];
+    assert!(encode_status_area_response(&oversized).is_none());
+    let mut not_utf8 = response;
+    not_utf8.payload = vec![0xff];
+    assert!(encode_status_area_response(&not_utf8).is_none());
+}
+
+#[test]
+fn status_area_payload_parses_what_it_writes() {
+    let area = StatusArea {
+        input_method_id: "rime".to_owned(),
+        input_method_name: "Rime".to_owned(),
+        input_method_native_name: "中州韻".to_owned(),
+        short_label: "白".to_owned(),
+        sub_mode: "白霜\t拼音".to_owned(),
+        latin: true,
+        items: vec![
+            StatusAreaItem {
+                id: 4,
+                text: "西文模式".to_owned(),
+                checked: true,
+                separator: false,
+            },
+            StatusAreaItem {
+                separator: true,
+                ..StatusAreaItem::default()
+            },
+            StatusAreaItem {
+                id: 9,
+                text: "重新部署".to_owned(),
+                checked: false,
+                separator: false,
+            },
+        ],
+    };
+    let parsed = StatusArea::parse(&area.to_payload());
+    assert_eq!(parsed.sub_mode, "白霜 拼音");
+    assert_eq!(parsed.items, area.items);
+    assert!(parsed.latin);
+    assert_eq!(parsed.input_method_native_name, "中州韻");
+
+    // Unknown lines and entries without an id or text are skipped.
+    let parsed =
+        StatusArea::parse("future\tx\nitem\t0\t0\tNo id\nitem\t5\t0\t \nitem\tx\t0\tBad\n");
+    assert!(parsed.items.is_empty());
+}

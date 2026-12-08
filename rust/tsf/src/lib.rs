@@ -25,6 +25,7 @@ use std::time::Duration;
 
 mod app_compat;
 mod input_mode;
+mod mode_hint;
 
 use fcitx5_protocol_core as protocol;
 use fcitx5_windows_common_core as common;
@@ -1057,6 +1058,8 @@ const ENGINE_RETRY_MAX_MILLISECONDS: u64 = 4000;
 const ENGINE_IDLE_RECONNECT_MILLISECONDS: u64 = 45000;
 const INPUT_MODE_QUERY_MILLISECONDS: u32 = 60;
 const INPUT_MODE_RETRY_MILLISECONDS: u64 = 5000;
+// A menu choice such as redeploying Rime gets up to the engine's own budget.
+const STATUS_ACTION_DEADLINE_MILLISECONDS: u32 = 1100;
 const SURROUNDING_LIMIT_UTF16: i32 = 128;
 const PEER_POLICY_EXACT_EXECUTABLE: u32 = 0;
 const PEER_POLICY_DEVELOPMENT_SAME_USER_SESSION: u32 = 1;
@@ -1489,6 +1492,19 @@ struct CachedKeyResult {
     result: Option<EngineKeyResult>,
 }
 
+/// What `update_input_mode` does before it refreshes the indicator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ModeUpdate {
+    /// Only report, as on a focus change.
+    Query,
+    /// Report and show a switch beside the caret.
+    Announce,
+    /// Switch between the keyboard and the default input method.
+    Toggle,
+    /// Run one status area action, such as a Rime schema or Deploy.
+    Activate(u32),
+}
+
 #[derive(Default)]
 struct EngineClient {
     pipe_name: Vec<u16>,
@@ -1507,6 +1523,9 @@ struct EngineClient {
     retry_at: u64,
     last_used: u64,
     mode_retry_at: u64,
+    /// The caret of the last key sent for a context, where the mode hint
+    /// appears after a switch.
+    last_caret: Option<(u64, protocol::CaretRect)>,
     /// This thread's candidate-click event. Its handle value goes to the
     /// engine in hello, so the client keeps it open while connected.
     candidate_notification: Option<Arc<common::LocalEvent>>,
@@ -2040,6 +2059,9 @@ impl EngineClient {
             surrounding_anchor: surrounding.anchor,
             caret: surrounding.caret,
         };
+        if request.caret.valid {
+            self.last_caret = Some((context_id, request.caret));
+        }
         trace_event(&format!(
             "engine_client_request logical_len={} surrounding_valid={} caret_valid={} caret_source={}",
             request.logical_text_utf8.len(),
@@ -2239,8 +2261,51 @@ impl EngineClient {
             name: String::from_utf8(response.current_input_method_name).ok()?,
             native_name: String::from_utf8(response.current_input_method_native_name).ok()?,
             short_label: String::from_utf8(response.current_input_method_short_label).ok()?,
-            unavailable: false,
+            ..InputModeStatus::default()
         })
+    }
+
+    /// Reports the status area of one context: the input method, its
+    /// sub-mode and the actions it offers. A nonzero `activate` first runs
+    /// one of those actions, which may launch the engine like a key press.
+    fn status_area(&mut self, context_id: u64, activate: u32) -> Option<InputModeStatus> {
+        let deadline = if activate == 0 {
+            self.attach_for_input_mode()?
+        } else {
+            self.begin_request(false)?;
+            common::engine_client::deadline_after_milliseconds(STATUS_ACTION_DEADLINE_MILLISECONDS)
+        };
+        let request_id = common::engine_client::next_pipe_client_request_id();
+        let request = protocol::StatusAreaRequest {
+            metadata: protocol::Metadata {
+                request_id,
+                engine_epoch: self.engine_epoch,
+                session_id: self.identity.session_id,
+                context_id,
+                ..protocol::Metadata::default()
+            },
+            activate,
+        };
+        let request = protocol::encode_status_area_request(&request)?;
+        let response_bytes = self.transact(request, deadline)?;
+        let frame = protocol::decode_frame(&response_bytes)?;
+        let response = protocol::decode_status_area_response(&frame)?;
+        if response.status != protocol::Status::Ok
+            || response.metadata.response_to != request_id
+            || response.metadata.session_id != self.identity.session_id
+        {
+            trace_event("engine_client_status_area_rejected");
+            self.disconnect();
+            return None;
+        }
+        let area = protocol::StatusArea::parse(std::str::from_utf8(&response.payload).ok()?);
+        (!area.input_method_id.is_empty()).then(|| InputModeStatus::from_status_area(area))
+    }
+
+    fn caret_for(&self, context_id: u64) -> Option<protocol::CaretRect> {
+        self.last_caret
+            .filter(|(owner, _)| *owner == context_id)
+            .map(|(_, caret)| caret)
     }
 
     /// Whether the last request failed and keys are passing through.
@@ -2595,6 +2660,7 @@ struct TsfRuntimeState {
     thread_manager: Option<ITfThreadMgr>,
     langbar_manager: Option<ITfLangBarItemMgr>,
     input_mode_item: Option<ComObject<Fcitx5InputModeItem>>,
+    mode_hint: Option<mode_hint::ModeHint>,
 }
 
 impl TsfRuntimeState {
@@ -2627,6 +2693,7 @@ impl TsfRuntimeState {
         self.thread_manager = None;
         self.langbar_manager = None;
         self.input_mode_item = None;
+        self.mode_hint = None;
     }
 }
 
@@ -3486,8 +3553,11 @@ impl Fcitx5TsfService {
         Some(Self::context_id(&context))
     }
 
-    fn run_input_mode_action(&self, context_id: u64, action: protocol::InputMethodAction) -> bool {
-        let (status, item) = {
+    /// Updates the taskbar indicator for one context. With `activate` it
+    /// first runs that status area action; with `announce` a change of mode
+    /// also shows beside the caret.
+    fn update_input_mode(&self, context_id: u64, update: ModeUpdate) -> bool {
+        let (status, item, caret) = {
             let mut runtime = self.runtime.borrow_mut();
             let Some(item) = runtime.input_mode_item.clone() else {
                 return false;
@@ -3495,19 +3565,54 @@ impl Fcitx5TsfService {
             let Some(client) = runtime.engine_client.as_mut() else {
                 return false;
             };
-            (client.input_method_action(context_id, action), item)
+            let status = match update {
+                ModeUpdate::Toggle => client
+                    .input_method_action(context_id, protocol::InputMethodAction::Toggle)
+                    .and_then(|basic| client.status_area(context_id, 0).or(Some(basic))),
+                ModeUpdate::Activate(id) => client.status_area(context_id, id),
+                ModeUpdate::Query | ModeUpdate::Announce => {
+                    client.status_area(context_id, 0).or_else(|| {
+                        client.input_method_action(context_id, protocol::InputMethodAction::Query)
+                    })
+                }
+            };
+            (status, item, client.caret_for(context_id))
         };
         // The runtime borrow is released first: OnUpdate calls back into
         // the item for its icon and text.
         let Some(status) = status else {
             return false;
         };
-        item.set_status(status);
+        let previous = item.set_status(status.clone());
+        if update != ModeUpdate::Query
+            && previous.is_some_and(|previous| previous.hint_text() != status.hint_text())
+        {
+            self.show_mode_hint(&status.hint_text(), caret);
+        }
         true
     }
 
+    fn show_mode_hint(&self, text: &str, caret: Option<protocol::CaretRect>) {
+        let Some(caret) = caret.or_else(mode_hint::gui_thread_caret) else {
+            return;
+        };
+        let mut runtime = self.runtime.borrow_mut();
+        if runtime.mode_hint.is_none() {
+            runtime.mode_hint = mode_hint::ModeHint::new();
+        }
+        if let Some(hint) = &runtime.mode_hint {
+            hint.show(text, caret);
+        }
+    }
+
     fn refresh_input_mode(&self, context_id: u64) {
-        self.run_input_mode_action(context_id, protocol::InputMethodAction::Query);
+        self.update_input_mode(context_id, ModeUpdate::Query);
+    }
+
+    /// After a key that may have switched the mode, such as Shift or
+    /// Ctrl+Space.
+    fn announce_input_mode(&self, context_id: u64) {
+        self.update_input_mode(context_id, ModeUpdate::Announce);
     }
 
     /// Shows in the taskbar that keys pass through while the engine is away,
@@ -3523,17 +3628,35 @@ impl Fcitx5TsfService {
         if unavailable && !shown {
             self.runtime.borrow_mut().engine_down_shown = true;
             item.set_status(InputModeStatus::engine_unavailable());
-        } else if !unavailable
-            && shown
-            && self.run_input_mode_action(context_id, protocol::InputMethodAction::Query)
-        {
+        } else if !unavailable && shown && self.update_input_mode(context_id, ModeUpdate::Query) {
             self.runtime.borrow_mut().engine_down_shown = false;
         }
     }
 
     fn toggle_input_mode(&self) {
         if let Some(context_id) = self.focused_context_id() {
-            self.run_input_mode_action(context_id, protocol::InputMethodAction::Toggle);
+            self.update_input_mode(context_id, ModeUpdate::Toggle);
+        }
+    }
+
+    /// The input method's own menu entries for the indicator's popup menu.
+    fn status_menu(&self) -> Vec<protocol::StatusAreaItem> {
+        let Some(context_id) = self.focused_context_id() else {
+            return Vec::new();
+        };
+        let status = {
+            let mut runtime = self.runtime.borrow_mut();
+            runtime
+                .engine_client
+                .as_mut()
+                .and_then(|client| client.status_area(context_id, 0))
+        };
+        status.map(|status| status.menu).unwrap_or_default()
+    }
+
+    fn activate_status_action(&self, id: u32) {
+        if let Some(context_id) = self.focused_context_id() {
+            self.update_input_mode(context_id, ModeUpdate::Activate(id));
         }
     }
 
@@ -4140,7 +4263,7 @@ impl Fcitx5TsfService {
         } else {
             return Ok(false);
         }
-        self.refresh_input_mode(Self::context_id(context));
+        self.announce_input_mode(Self::context_id(context));
         Ok(true)
     }
 }
@@ -4407,7 +4530,7 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                 && result.candidates.is_empty();
             let eaten = self.apply_engine_result(context, result)?;
             if mode_may_have_changed {
-                self.refresh_input_mode(Fcitx5TsfService::context_id(context));
+                self.announce_input_mode(Fcitx5TsfService::context_id(context));
             }
             trace_event(if eaten {
                 "on_key_down_eaten"

@@ -11,6 +11,7 @@
 #include <fcitx-utils/environ.h>
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
+#include <fcitx/action.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/globalconfig.h>
 #include <fcitx/candidatelist.h>
@@ -21,6 +22,9 @@
 #include <fcitx/inputmethodmanager.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
+#include <fcitx/menu.h>
+#include <fcitx/statusarea.h>
+#include <fcitx/userinterfacemanager.h>
 
 #include <Windows.h>
 #include <ShlObj.h>
@@ -1556,6 +1560,110 @@ InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context
     return output;
 }
 
+// The status area payload is lines of tab-separated fields; see
+// fcitx5_protocol_core::StatusArea. Texts must not break a line or a field.
+std::string statusAreaField(std::string_view text) {
+    std::string output(text);
+    std::replace_if(
+        output.begin(), output.end(),
+        [](char character) { return character == '\t' || character == '\n' || character == '\r'; },
+        ' ');
+    return output;
+}
+
+struct StatusAreaEntry {
+    int id{};
+    std::string text;
+    bool checked{};
+    bool separator{};
+};
+
+// The actions the input method shows in its status area, flattened for one
+// popup menu: an action with a menu contributes its entries, between
+// separators. Rime's schema menu has plain actions, so the entry naming the
+// current schema, or the Latin mode while it is on, counts as checked.
+std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::string_view subMode) {
+    std::vector<StatusAreaEntry> entries;
+    auto separator = [&entries] {
+        if (!entries.empty() && !entries.back().separator)
+            entries.push_back(StatusAreaEntry{0, {}, false, true});
+    };
+    for (const auto group : {StatusGroup::InputMethod, StatusGroup::AfterInputMethod}) {
+        for (Action* action : context.statusArea().actions(group)) {
+            if (!action)
+                continue;
+            if (action->isSeparator()) {
+                separator();
+                continue;
+            }
+            Menu* menu = action->menu();
+            if (!menu || menu->actions().empty()) {
+                entries.push_back(StatusAreaEntry{action->id(), action->shortText(&context),
+                                                  action->isChecked(&context), false});
+                continue;
+            }
+            const std::string parentShort = action->shortText(&context);
+            const std::string parentLong = action->longText(&context);
+            separator();
+            for (Action* child : menu->actions()) {
+                if (!child)
+                    continue;
+                if (child->isSeparator()) {
+                    separator();
+                    continue;
+                }
+                std::string text = child->shortText(&context);
+                const bool current =
+                    !text.empty() && (text == parentShort || text == parentLong || text == subMode);
+                const bool checked = child->isChecked(&context) || current;
+                entries.push_back(StatusAreaEntry{child->id(), std::move(text), checked, false});
+            }
+            separator();
+        }
+    }
+    while (!entries.empty() && entries.back().separator)
+        entries.pop_back();
+    return entries;
+}
+
+bool typesLatinLetters(Instance& instance, InputContext& context, const std::string& id) {
+    if (id.rfind("keyboard-", 0) == 0)
+        return true;
+    const auto* entry = instance.inputMethodManager().entry(id);
+    auto* engine = instance.inputMethodEngine(&context);
+    if (!entry || !engine)
+        return false;
+    // fcitx5-rime names this icon while ascii_mode is on.
+    return engine->subModeIcon(*entry, context).rfind("fcitx_rime_latin", 0) == 0;
+}
+
+std::string statusAreaPayload(Instance& instance, InputContext& context) {
+    const InputMethodStatus status = inputMethodStatusFor(instance, &context);
+    std::string subMode;
+    if (const auto* entry = instance.inputMethodManager().entry(status.id)) {
+        if (auto* engine = instance.inputMethodEngine(&context))
+            subMode = engine->subMode(*entry, context);
+    }
+    std::string payload = "im\t" + statusAreaField(status.id) + '\t' +
+                          statusAreaField(status.name) + '\t' + statusAreaField(status.nativeName) +
+                          '\t' + statusAreaField(status.shortLabel) + '\n';
+    payload += "mode\t" + statusAreaField(subMode) + '\t' +
+               (typesLatinLetters(instance, context, status.id) ? "1" : "0") + '\n';
+    for (const auto& entry : statusAreaEntries(context, subMode)) {
+        if (entry.id < 0)
+            continue;
+        payload += "item\t" + std::to_string(entry.separator ? 0 : entry.id) + '\t' +
+                   (entry.separator ? "1" : (entry.checked ? "2" : "0")) + '\t' +
+                   statusAreaField(entry.text) + '\n';
+    }
+    // The protocol caps the payload; a menu this long is cut, never sent broken.
+    constexpr std::size_t kMaxPayload = 16 * 1024;
+    if (payload.size() > kMaxPayload) {
+        payload.resize(payload.rfind('\n', kMaxPayload - 1) + 1);
+    }
+    return payload;
+}
+
 } // namespace
 
 InputMethodStatus FcitxRuntime::currentInputMethod() const {
@@ -1574,6 +1682,38 @@ InputMethodStatus FcitxRuntime::inputMethodAction(const ClientContextKey& key, b
         impl_->dispatchPendingEvents();
     }
     return inputMethodStatusFor(*impl_->instance, &context);
+}
+
+std::string FcitxRuntime::statusArea(const ClientContextKey& key, std::uint32_t activate) {
+    if (!impl_->instance)
+        return {};
+    auto& context = impl_->contextFor(key);
+    // A context's status area is filled while it has focus and cleared when
+    // it loses it.
+    if (impl_->focused != &context) {
+        if (impl_->focused && impl_->focused->hasFocus())
+            impl_->focused->focusOut();
+        context.focusIn();
+        impl_->focused = &context;
+        impl_->dispatchPendingEvents();
+    }
+    if (activate != 0) {
+        // Only an action this context offers may run: the pipe also admits
+        // sandboxed apps, which must not reach other registered actions.
+        const auto offered = statusAreaEntries(context, {});
+        const bool listed =
+            std::any_of(offered.begin(), offered.end(), [activate](const auto& entry) {
+                return !entry.separator && entry.id == static_cast<int>(activate);
+            });
+        if (listed) {
+            if (auto* action = impl_->instance->userInterfaceManager().lookupActionById(
+                    static_cast<int>(activate))) {
+                action->activate(&context);
+                impl_->dispatchPendingEvents();
+            }
+        }
+    }
+    return statusAreaPayload(*impl_->instance, context);
 }
 
 void FcitxRuntime::reloadConfigIfChanged() {

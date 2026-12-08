@@ -32,6 +32,7 @@ const UNSAFE_EXCEPTIONS: &[&str] = &[
     "rust/release-pqc-signer/src/main.rs",
     "rust/tsf/src/input_mode.rs",
     "rust/tsf/src/lib.rs",
+    "rust/tsf/src/mode_hint.rs",
     "rust/windows-common-core/src/lib.rs",
 ];
 const UNSAFE_ALLOW_ATTRIBUTE: &str = concat!("allow", "(unsafe_code)");

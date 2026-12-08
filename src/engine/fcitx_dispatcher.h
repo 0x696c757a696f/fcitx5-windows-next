@@ -46,6 +46,10 @@ class FcitxDispatcher final {
     [[nodiscard]] bool inputMethodAction(const ClientContextKey& key, bool toggle,
                                          InputMethodStatus& result,
                                          std::chrono::milliseconds timeout);
+    // Reports, and with a nonzero `activate` first triggers an action from,
+    // the status area of `key`; `payload` receives FcitxRuntime::statusArea.
+    [[nodiscard]] bool statusArea(const ClientContextKey& key, std::uint32_t activate,
+                                  std::string& payload, std::chrono::milliseconds timeout);
     // Reads (`set == false`) or writes one Fcitx configuration; see
     // fcitx_config_bridge.h for the URIs and formats. A read fills `payload`.
     [[nodiscard]] bool config(bool set, std::string uri, std::string value, std::string& payload,

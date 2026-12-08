@@ -146,6 +146,19 @@ struct FcitxInputMethodActionRequestC {
     std::uint32_t action;
 };
 
+// activate: 0 = only report; otherwise the Fcitx action id to trigger.
+struct FcitxStatusAreaRequestC {
+    FcitxMetadataC metadata;
+    std::uint32_t activate;
+};
+
+// payload: see fcitx5_protocol_core::StatusArea for its text form.
+struct FcitxStatusAreaResponseC {
+    FcitxMetadataC metadata;
+    std::uint32_t status;
+    FcitxBytesC payload;
+};
+
 // operation: 0 = get, 1 = set. value is empty for a get.
 struct FcitxConfigRequestC {
     FcitxMetadataC metadata;
@@ -219,6 +232,9 @@ std::uint8_t fcitx5_protocol_core_encode_engine_status_request(
 std::uint8_t fcitx5_protocol_core_encode_engine_status_response(
     const FcitxEngineStatusResponseC* message, std::uint8_t* out, std::size_t outCapacity,
     std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_status_area_response(
+    const FcitxStatusAreaResponseC* message, std::uint8_t* out, std::size_t outCapacity,
+    std::size_t* outLength);
 std::uint8_t fcitx5_protocol_core_encode_config_response(
     const FcitxConfigResponseC* message, std::uint8_t* out, std::size_t outCapacity,
     std::size_t* outLength);
@@ -265,6 +281,10 @@ std::uint8_t fcitx5_protocol_core_decode_engine_status_request(
 std::uint8_t fcitx5_protocol_core_decode_input_method_action_request(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxInputMethodActionRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
+    std::size_t* stringsNeeded);
+std::uint8_t fcitx5_protocol_core_decode_status_area_request(
+    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
+    FcitxStatusAreaRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
     std::size_t* stringsNeeded);
 std::uint8_t fcitx5_protocol_core_decode_config_request(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
