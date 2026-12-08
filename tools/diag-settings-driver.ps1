@@ -8,10 +8,9 @@ Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'
 Start-Sleep 8
 Get-Process fcitx5* | ForEach-Object { "proc $($_.Name) $($_.Path)" }
 "pipes: $((Get-ChildItem \\.\pipe\ | Where-Object Name -match 'itx' | ForEach-Object Name) -join ' ; ')"
-$rtc = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-control.exe | Select-Object -First 1).FullName
-"runtime control status: $(& $rtc --status)"
-"restart-engine: $(& $control --restart-engine 2>&1) exit=$LASTEXITCODE"
-"shutdown-probe set-startup: $(& $control --get-startup 2>&1) exit=$LASTEXITCODE"
+$built = (Resolve-Path target/x86_64-pc-windows-msvc/release/fcitx5-control.exe).Path
+Get-ChildItem C:\Fcitx5 -Recurse -Filter fcitx5-control.exe | ForEach-Object { Copy-Item $built $_.FullName -Force }
+"status (fixed control): $(& $control --status)"
 "status0: $(& $control --status)"
 "diagnostics: $(& $control --diagnostics-plan 2>&1 | Select-Object -First 5)"
 Get-ChildItem $data -Recurse -File | ForEach-Object { "file $($_.FullName) $($_.Length)" } | Where-Object { $_ -notmatch '\\packages\\versions' } | Select-Object -First 40
