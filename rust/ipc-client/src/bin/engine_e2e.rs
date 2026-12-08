@@ -24,6 +24,8 @@
 //!   names come back in Chinese, and Rime's data directories resolve
 //! * `--hangul`               — the installed Hangul plugin package is loaded and,
 //!   as the profile's default input method, composes "gks" into 한
+//! * `--default-switch`       — a window switched to English by the Shift hotkey
+//!   takes the new default input method as soon as Settings changes it
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
 #![warn(clippy::undocumented_unsafe_blocks)]
 
@@ -75,6 +77,7 @@ struct Flags {
     chttrans: bool,
     i18n: bool,
     hangul: bool,
+    default_switch: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -95,12 +98,15 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--chttrans" => flags.chttrans = true,
             "--i18n" => flags.i18n = true,
             "--hangul" => flags.hangul = true,
+            "--default-switch" => flags.default_switch = true,
             _ => return None,
         }
     }
     if flags.safe_mode && flags.first_run_rime
         || flags.i18n && (flags.safe_mode || flags.first_run_rime)
         || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
+        || flags.default_switch
+            && (flags.safe_mode || flags.first_run_rime || flags.i18n || flags.hangul)
     {
         return None;
     }
@@ -1333,12 +1339,109 @@ fn run_hangul_main(engine_path: &Path) -> Result<(), String> {
     result
 }
 
+fn write_input_methods(config: &Path, default: &str) -> Result<(), String> {
+    let text = format!(
+        "format_version = 1\n\n[input_methods]\nenabled = [\"pinyin\", \"shuangpin\"]\ndefault = \"{default}\"\n"
+    );
+    std::fs::write(config, text).map_err(|error| format!("write {}: {error}", config.display()))
+}
+
+fn focused_input_method(client: &mut EngineClient) -> String {
+    client.query_status().map_or_else(
+        || "unknown".to_owned(),
+        |status| utf8(&status.input_method_id),
+    )
+}
+
+/// Settings writes a new default while a window sits on another input method
+/// after a hotkey switch. That window must move to the new default too, not
+/// only windows that were never switched.
+fn run_default_switch(client: &mut EngineClient, config: &Path) -> Result<(), String> {
+    let context = 0x0044_4546_4155_4C54_u64;
+    let typed = client
+        .process_key(context, b'N' as u32, 0, 0)
+        .ok_or("default switch typing transport failed")?;
+    if !typed.handled {
+        return Err(format!(
+            "pinyin did not take the first key; current input method: {}",
+            focused_input_method(client)
+        ));
+    }
+    let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+    let toggle = client
+        .process_key(context, VK_SHIFT, KEY_FLAG_SHIFT, 0)
+        .ok_or("default switch toggle transport failed")?;
+    let _ = client.process_key(context, VK_SHIFT, KEY_FLAG_SHIFT | KEY_FLAG_RELEASE, 0);
+    let current = focused_input_method(client);
+    if !toggle.handled || current != "keyboard-us" {
+        return Err(format!("Shift did not switch to English: {current}"));
+    }
+    // The engine notices config.toml by its modification time.
+    std::thread::sleep(Duration::from_millis(1_100));
+    write_input_methods(config, "shuangpin")?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut current = focused_input_method(client);
+    while current != "shuangpin" && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+        current = focused_input_method(client);
+    }
+    if current != "shuangpin" {
+        return Err(format!(
+            "the switched window stayed on {current} after the default became shuangpin"
+        ));
+    }
+    let typed = client
+        .process_key(context, b'N' as u32, 0, 0)
+        .ok_or("typing after the default change transport failed")?;
+    let current = focused_input_method(client);
+    if !typed.handled || current != "shuangpin" {
+        return Err(format!(
+            "the next key went to {current} instead of the new default shuangpin"
+        ));
+    }
+    let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+    Ok(())
+}
+
+fn run_default_switch_main(engine_path: &Path) -> Result<(), String> {
+    let root = env::var_os("FCITX_USER_DATA_ROOT")
+        .map(PathBuf::from)
+        .ok_or("FCITX_USER_DATA_ROOT is not set")?;
+    let data = root.join("Fcitx5");
+    std::fs::create_dir_all(&data)
+        .map_err(|error| format!("create {}: {error}", data.display()))?;
+    let config = data.join("config.toml");
+    let previous = std::fs::read(&config).ok();
+    write_input_methods(&config, "pinyin")?;
+    let result = (|| {
+        let mut process = start_and_settle(engine_path, 1, false, 0, None, false)?;
+        let identity = identity_security()?;
+        let mut client = connect_engine(&identity, engine_path)?;
+        let result = run_default_switch(&mut client, &config);
+        client.close();
+        process.request_stop();
+        if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+            return Err("real engine did not stop after the default switch check".to_owned());
+        }
+        result
+    })();
+    let restored = match previous {
+        Some(bytes) => std::fs::write(&config, bytes),
+        None => std::fs::remove_file(&config),
+    };
+    result?;
+    restored.map_err(|error| format!("restore {}: {error}", config.display()))
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.i18n {
         return run_i18n_main(engine_path);
     }
     if flags.hangul {
         return run_hangul_main(engine_path);
+    }
+    if flags.default_switch {
+        return run_default_switch_main(engine_path);
     }
     let engine_stderr = std::env::temp_dir().join(format!(
         "fcitx5-real-engine-{}.stderr.log",

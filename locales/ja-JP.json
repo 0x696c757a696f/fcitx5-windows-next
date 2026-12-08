@@ -264,6 +264,7 @@
   ,"settings.input.list_hint": "有効な入力メソッド。「次の入力メソッド」ショートカットはこの順に切り替えます。"
   ,"settings.input.default": "既定"
   ,"settings.input.make_default": "既定にする"
+  ,"settings.input.unavailable": "未インストール"
   ,"settings.input.move_up": "上へ"
   ,"settings.input.remove": "削除"
   ,"settings.input.add": "追加"
