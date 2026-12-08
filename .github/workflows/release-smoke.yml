@@ -10,8 +10,6 @@ on:
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-dlyh4f]
 
 permissions:
   contents: read
