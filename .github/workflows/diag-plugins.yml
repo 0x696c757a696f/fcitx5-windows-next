@@ -39,9 +39,13 @@ jobs:
           $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe | Select-Object -First 1).FullName
           $script = @"
           `$ErrorActionPreference = 'Continue'
+          `$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+          `$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+          `$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+          `$env:TEMP = "`$env:LOCALAPPDATA\Temp"; `$env:TMP = `$env:TEMP
           `$c = 'C:\Fcitx5\bin\fcitx5-control.exe'
           "data root: `$env:LOCALAPPDATA"
-          & `$c --packages-refresh 2>&1 | Out-Null; "refresh exit=`$LASTEXITCODE"
+          & `$c --packages-refresh 2>&1 | Select-Object -Last 3 | ForEach-Object { "`$_".Substring(0, [Math]::Min(300, "`$_".Length)) }; "refresh exit=`$LASTEXITCODE"
           & `$c --packages-install fcitx5-hangul 2>&1 | Select-Object -Last 2; "install exit=`$LASTEXITCODE"
           Set-Content C:\t\im.toml -Encoding utf8NoBOM -Value "format_version = 1``n[input_methods]``nenabled = [``"hangul``", ``"pinyin``"]``ndefault = ``"hangul``"``n"
           & `$c --apply-config C:\t\im.toml; "apply exit=`$LASTEXITCODE"

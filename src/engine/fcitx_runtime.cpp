@@ -120,22 +120,31 @@ std::filesystem::path pathFromUtf8(std::string_view value) {
                : std::filesystem::path{};
 }
 
-std::filesystem::path localDataDirectory() {
-    if (const auto dataRoot = getEnvironment("FCITX_USER_DATA_ROOT");
-        dataRoot && !dataRoot->empty()) {
-        return pathFromUtf8(*dataRoot) / "Fcitx5";
-    }
+std::filesystem::path portableDataDirectory() {
     std::wstring modulePath(32'768, L'\0');
     const DWORD size =
         GetModuleFileNameW(nullptr, modulePath.data(), static_cast<DWORD>(modulePath.size()));
-    if (size > 0 && size < modulePath.size()) {
-        modulePath.resize(size);
-        if (const auto portableData =
-                fcitx::windows::platform::portableDataRootForModule(modulePath);
-            !portableData.empty()) {
+    if (size == 0 || size >= modulePath.size())
+        return {};
+    modulePath.resize(size);
+    return fcitx::windows::platform::portableDataRootForModule(modulePath);
+}
+
+// The product data root that Control and Settings share: config.toml and the
+// installed plugin packages live here. FCITX_USER_DATA_ROOT stands in for
+// %LOCALAPPDATA% (Fcitx keeps its own data in its Fcitx5 subdirectory), and
+// a portable copy sets it to its data directory, which is itself the root.
+std::filesystem::path localDataDirectory() {
+    const auto portableData = portableDataDirectory();
+    if (const auto dataRoot = getEnvironment("FCITX_USER_DATA_ROOT");
+        dataRoot && !dataRoot->empty()) {
+        const auto root = pathFromUtf8(*dataRoot);
+        if (!portableData.empty() && root.lexically_normal() == portableData.lexically_normal())
             return portableData;
-        }
+        return root / "Fcitx5";
     }
+    if (!portableData.empty())
+        return portableData;
     PWSTR path = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &path)))
         return {};
