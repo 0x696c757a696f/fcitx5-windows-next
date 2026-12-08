@@ -9,62 +9,18 @@ jobs:
   diag:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Build fixed control and the engine acceptance client
-        shell: pwsh
-        run: |
-          ./tools/prepare-package-dependencies.ps1
-          $env:FCITX_WINDOWS_VERSION = '0.1.4'
-          $env:RUSTC_WRAPPER = ''
-          cargo build --release -p fcitx5-control-core -p fcitx5-ipc-client --bins --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-ChildItem target/x86_64-pc-windows-msvc/release/*.exe | ForEach-Object Name
-      - name: Install v0.1.4, add Hangul as a standard user, type with it
+      - name: Portable v0.1.4 reads which config
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = 'Continue'
-          gh release download v0.1.4 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.4-setup.exe' -D $env:RUNNER_TEMP
-          $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-0.1.4-setup.exe" -Wait -PassThru `
-            -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS','/DIR=C:\Fcitx5','/LOG=C:\setup.log'
-          "setup exit=$($setup.ExitCode)"
-          Get-ChildItem C:\Fcitx5 -Recurse -Include fcitx5-control.exe,fcitx5-engine.exe | ForEach-Object FullName
-          $built = (Resolve-Path target/x86_64-pc-windows-msvc/release).Path
-          Get-ChildItem C:\Fcitx5 -Recurse -Include fcitx5-control.exe | ForEach-Object { Copy-Item "$built\fcitx5-control.exe" $_.FullName -Force }
-          New-Item -ItemType Directory C:\t | Out-Null
-          Copy-Item "$built\engine_e2e.exe" C:\t\
-          $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe | Select-Object -First 1).FullName
-          $script = @"
-          `$ErrorActionPreference = 'Continue'
-          `$env:USERPROFILE = 'C:\Users\diaguser'
-          `$env:LOCALAPPDATA = 'C:\Users\diaguser\AppData\Local'
-          `$env:APPDATA = 'C:\Users\diaguser\AppData\Roaming'
-          `$env:USERNAME = 'diaguser'
-          Get-ChildItem C:\Users -Directory | ForEach-Object Name
-          `$env:TEMP = "`$env:LOCALAPPDATA\Temp"; `$env:TMP = `$env:TEMP
-          `$c = 'C:\Fcitx5\bin\fcitx5-control.exe'
-          "data root: `$env:LOCALAPPDATA"
-          & `$c --packages-refresh 2>&1 | Select-Object -Last 3 | ForEach-Object { "`$_".Substring(0, [Math]::Min(300, "`$_".Length)) }; "refresh exit=`$LASTEXITCODE"
-          & `$c --packages-install fcitx5-hangul 2>&1 | Select-Object -Last 2; "install exit=`$LASTEXITCODE"
-          Set-Content C:\t\im.toml -Encoding utf8NoBOM -Value "format_version = 1``n[input_methods]``nenabled = [``"hangul``", ``"pinyin``"]``ndefault = ``"hangul``"``n"
-          & `$c --apply-config C:\t\im.toml; "apply exit=`$LASTEXITCODE"
-          Get-ChildItem "`$env:LOCALAPPDATA\Fcitx5" | ForEach-Object Name
-          `$env:FCITX_USER_DATA_ROOT = `$env:LOCALAPPDATA
-          & C:\t\engine_e2e.exe '$engine' --hangul 2>&1; "hangul e2e exit=`$LASTEXITCODE"
-          Get-ChildItem `$env:TEMP -Filter 'fcitx5-real-engine-*' | ForEach-Object { Get-Content `$_.FullName -Tail 40 }
-          "@
-          Set-Content C:\t\diag.ps1 $script
-          $password = 'Diag-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '!a'
-          $secure = ConvertTo-SecureString $password -AsPlainText -Force
-          New-LocalUser -Name diaguser -Password $secure -PasswordNeverExpires | Out-Null
-          icacls C:\t /grant 'diaguser:(OI)(CI)F' /T /Q | Out-Null
-          $cred = [pscredential]::new('diaguser', $secure)
-          $p = Start-Process pwsh -Credential $cred -LoadUserProfile -Wait -PassThru `
-            -ArgumentList '-NoProfile','-File','C:\t\diag.ps1' `
-            -RedirectStandardOutput C:\t\out.txt -RedirectStandardError C:\t\err.txt -WorkingDirectory C:\t
-          "child exit=$($p.ExitCode)"
-          Get-Content C:\t\out.txt
-          Get-Content C:\t\err.txt
+          gh release download v0.1.4 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.4-portable.zip' -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP/fcitx5-windows-0.1.4-portable.zip" -DestinationPath C:\p
+          $app = 'C:\p\Fcitx5'; $c = "$app\bin\fcitx5-control.exe"
+          & "$app\bin\fcitx5-updater.exe" --materialize-runtime-generation $app
+          Set-Content C:\p\im.toml -Encoding utf8NoBOM -Value "format_version = 1`n[input_methods]`nenabled = [`"pinyin`", `"shuangpin`"]`ndefault = `"shuangpin`"`n"
+          & $c --apply-config C:\p\im.toml; "apply exit=$LASTEXITCODE"
+          "== data\config.toml only"; & $c --get-input-methods 2>$null
+          New-Item -ItemType Directory -Force "$app\data\Fcitx5" | Out-Null
+          Copy-Item "$app\data\config.toml" "$app\data\Fcitx5\config.toml"
+          "== also data\Fcitx5\config.toml"; & $c --get-input-methods 2>$null
