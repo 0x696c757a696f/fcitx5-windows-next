@@ -1513,8 +1513,6 @@ fn windui_input_method_row(
 
 /// Height of one row in the enabled input method list.
 const INPUT_METHOD_ROW_HEIGHT: i32 = 48;
-/// Rows the enabled input method list shows before it scrolls.
-const INPUT_METHOD_LIST_MAX_ROWS: i32 = 5;
 
 /// The input method list and switch hotkeys, written to config.toml through
 /// Config Core as soon as they change.
@@ -1575,10 +1573,10 @@ fn windui_input_method_settings(
         move |row| windui_input_method_row(row, draft, fcitx_pages, nav, row_locale.clone()),
     )
     .width_match()
-    // As tall as its rows, so two or three input methods leave no empty
-    // band above the add row; past five rows the list scrolls.
-    .height_wrap()
-    .max_height(INPUT_METHOD_LIST_MAX_ROWS * INPUT_METHOD_ROW_HEIGHT);
+    // As tall as its rows, all of them: the page scrolls, and a list capped
+    // at a few rows hid the input methods below them with no sign they were
+    // there.
+    .height_wrap();
 
     let addable =
         draft.map(move |draft| choices.with(|choices| addable_input_methods(draft, choices)));
