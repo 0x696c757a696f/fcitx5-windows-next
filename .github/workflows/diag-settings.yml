@@ -10,16 +10,6 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Build an instrumented control
-        shell: pwsh
-        run: |
-          python tools/diag-instrument.py rust/windows-common-core/src/lib.rs
-          ./tools/prepare-package-dependencies.ps1
-          $env:FCITX_WINDOWS_VERSION = '0.1.5'
-          $env:RUSTC_WRAPPER = ''
-          cargo build --release -p fcitx5-control-core --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          git checkout rust/windows-common-core/src/lib.rs
       - name: Probe Settings UI
         shell: pwsh
         env:
