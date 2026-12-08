@@ -1,10 +1,15 @@
 $ErrorActionPreference = 'Continue'
 $control = 'C:\Fcitx5\bin\fcitx5-control.exe'
 $data = "$env:LOCALAPPDATA\Fcitx5"
-& $control --packages-refresh | Out-Null; "refresh=$LASTEXITCODE"
-foreach ($id in 'fcitx5-hangul', 'fcitx5-chewing') { & $control --packages-install $id | Out-Null; "$id=$LASTEXITCODE" }
+New-Item -ItemType Directory -Force $data | Out-Null
+Copy-Item C:\Users\diaguser\AppData\Local\Fcitx5\packages, C:\Users\diaguser\AppData\Local\Fcitx5\repository $data -Recurse -Force
+"installed: $((& $control --packages-list | ConvertFrom-Json).packages | Where-Object state -eq 'installed' | ForEach-Object id)"
 Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'
-Start-Sleep 6
+Start-Sleep 8
+Get-Process fcitx5* | ForEach-Object { "proc $($_.Name) $($_.Path)" }
+"pipes: $((Get-ChildItem \\.\pipe\ | Where-Object Name -match 'itx' | ForEach-Object Name) -join ' ; ')"
+$rtc = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-control.exe | Select-Object -First 1).FullName
+"runtime control status: $(& $rtc --status)"
 "status0: $(& $control --status)"
 "diagnostics: $(& $control --diagnostics-plan 2>&1 | Select-Object -First 5)"
 Get-ChildItem $data -Recurse -File | ForEach-Object { "file $($_.FullName) $($_.Length)" } | Where-Object { $_ -notmatch '\\packages\\versions' } | Select-Object -First 40

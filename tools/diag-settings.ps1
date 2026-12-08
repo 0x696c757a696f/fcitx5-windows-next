@@ -32,4 +32,8 @@ function As-User([string] $body, [switch] $NoWait) {
 }
 Copy-Item "$PSScriptRoot\diag-settings-driver.ps1" C:\t\driver.ps1
 icacls C:\ev /grant "${user}:(OI)(CI)F" /T /Q | Out-Null
-As-User "& C:\t\driver.ps1"
+As-User @"
+& '$control' --packages-refresh | Out-Null; "refresh=`$LASTEXITCODE"
+foreach (`$id in 'fcitx5-hangul', 'fcitx5-chewing') { & '$control' --packages-install `$id | Out-Null; "`$id=`$LASTEXITCODE" }
+"@
+& C:\t\driver.ps1
