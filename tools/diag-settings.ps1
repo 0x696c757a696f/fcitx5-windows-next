@@ -26,14 +26,17 @@ function As-User([string] $body, [switch] $NoWait) {
   $args = @{ FilePath = 'pwsh'; Credential = $cred; LoadUserProfile = $true; PassThru = $true
              ArgumentList = @('-NoProfile', '-File', $file); WorkingDirectory = 'C:\t' }
   if ($NoWait) { return Start-Process @args -WindowStyle Hidden }
-  $p = Start-Process @args -Wait -RedirectStandardOutput "$file.out" -RedirectStandardError "$file.err"
+  $p = Start-Process @args -RedirectStandardOutput "$file.out" -RedirectStandardError "$file.err"
+  $p.WaitForExit()
   Get-Content "$file.out", "$file.err" -ErrorAction SilentlyContinue
 }
 As-User @"
 & '$control' --packages-refresh | Out-Null; "refresh=`$LASTEXITCODE"
 foreach (`$id in 'fcitx5-hangul', 'fcitx5-chewing') { & '$control' --packages-install `$id | Out-Null; "`$id=`$LASTEXITCODE" }
 "@
-As-User "Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'; Start-Sleep 4; & '$control' --status" 
+As-User "& C:\Fcitx5\bin\fcitx5-launcher.exe --background" -NoWait | Out-Null
+Start-Sleep 5
+As-User "& '$control' --status"
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -91,7 +94,7 @@ function Step([string] $name) {
     ForEach-Object { "status: im=$($_.current_input_method_id) launcher=$($_.launcher_reachable) engine=$($_.engine_state)" }
   Shot $name
 }
-As-User "Start-Process C:\Fcitx5\bin\fcitx5-config.exe" -NoWait | Out-Null
+As-User "& C:\Fcitx5\bin\fcitx5-config.exe" -NoWait | Out-Null
 Start-Sleep 8
 Step '01-open'
 $add = Find 'Add' 'Button'
