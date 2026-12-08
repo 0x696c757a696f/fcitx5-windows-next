@@ -815,6 +815,10 @@ class FcitxRuntime::Impl final {
             if (instance->inputMethod(context.get()) != selected)
                 instance->setCurrentInputMethod(context.get(), selected, true);
         }
+        // With no window focused, the status Settings and the language bar
+        // read is the warm-up context's; it must show the new default too.
+        if (warmupContext && instance->inputMethod(warmupContext.get()) != selected)
+            instance->setCurrentInputMethod(warmupContext.get(), selected, true);
         dispatchPendingEvents();
     }
 
