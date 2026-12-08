@@ -30,6 +30,16 @@
 #ifndef ReleaseGeneration
   #define ReleaseGeneration "current"
 #endif
+; tools/build-online-installer.ps1 passes the data pack it built. The online
+; installer leaves the data files (every file under lib and share except
+; libraries, listed in data-pack.txt) out and downloads them only when the
+; installed copy differs from the list.
+#ifdef DataPackSha256
+  #define OnlineInstaller
+  #define OutputSuffix "-online-installer"
+#else
+  #define OutputSuffix "-setup"
+#endif
 
 [Setup]
 AppId={#InstallerAppId}
@@ -40,7 +50,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir={#ArtifactDir}
-OutputBaseFilename=fcitx5-windows-{#ProductVersion}{#ArtifactSuffix}-setup
+OutputBaseFilename=fcitx5-windows-{#ProductVersion}{#ArtifactSuffix}{#OutputSuffix}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -60,6 +70,20 @@ SignedUninstaller=yes
 #define RuntimeStageDir StageDir + "\runtime\" + ReleaseGeneration
 
 [Files]
+#ifdef OnlineInstaller
+; Programs and libraries only: the data files come from the installed copy
+; or the data pack (fcitx5-updater --complete-data-pack). Both copies of a
+; program are sourced from the runtime tree, so each is stored once.
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\*"; DestDir: "{app}\runtime\{#ReleaseGeneration}"; Excludes: "portable.flag,\lib,\lib\*,\share,\share\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\runtime\{#ReleaseGeneration}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
+Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
+; Last, so every program it needs is already written.
+Source: "{#StageDir}\data-pack.txt"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: CompleteDataPack
+#else
 ; The top-level bin, lib and share trees are byte-identical copies of the
 ; runtime generation. Source them from the runtime tree so the compiler stores
 ; each file only once instead of compressing the payload twice.
@@ -69,6 +93,7 @@ Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion r
 Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
+#endif
 
 [Icons]
 Name: "{group}\Fcitx5 Settings"; Filename: "{app}\bin\fcitx5-config.exe"
@@ -97,6 +122,13 @@ Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{ap
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\pending-delete"
+#ifdef OnlineInstaller
+; The data files are written by the data pack step, not by Setup, so the
+; uninstall log does not list them.
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\share"
+Type: filesandordirs; Name: "{app}\lib"
+#endif
 
 [Code]
 var
@@ -198,6 +230,112 @@ begin
         '--set-startup enabled', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
+
+#ifdef OnlineInstaller
+var
+  DataPackDownloadPage: TDownloadWizardPage;
+  DataPackArchive: String;
+
+procedure InitializeWizard;
+begin
+  DataPackDownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing),
+    'Downloading the dictionaries and language data...', nil);
+  DataPackDownloadPage.ShowBaseNameInsteadOfUrl := True;
+end;
+
+{ The new fcitx5-updater compares the data already installed in Root with
+  the new data-pack.txt. Any version installed with the same data passes, so
+  an update downloads the data pack only when the data really changed. }
+function InstalledDataMatches(const Root: String): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := False;
+  if not DirExists(Root) then
+    Exit;
+  ExtractTemporaryFile('fcitx5-updater.exe');
+  ExtractTemporaryFile('data-pack.txt');
+  if Exec(ExpandConstant('{tmp}\fcitx5-updater.exe'),
+      '--check-data-pack "' + Root + '" "' + ExpandConstant('{tmp}\data-pack.txt') + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := ResultCode = 0;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  LocalPack: String;
+begin
+  Result := True;
+  if CurPageID <> wpReady then
+    Exit;
+  DataPackArchive := '';
+  if InstalledDataMatches(RemoveBackslashUnlessRoot(WizardDirValue)) then
+  begin
+    Log('Data pack already installed; skipping its download.');
+    Exit;
+  end;
+  { /DATAPACK=path uses a data pack downloaded beforehand, for offline use. }
+  LocalPack := ExpandConstant('{param:DATAPACK|}');
+  if LocalPack <> '' then
+  begin
+    if FileExists(LocalPack) and
+       (Lowercase(GetSHA256OfFile(LocalPack)) = '{#DataPackSha256}') then
+    begin
+      DataPackArchive := LocalPack;
+      Log('Using the data pack ' + LocalPack);
+    end
+    else
+    begin
+      SuppressibleMsgBox('The data pack ' + LocalPack + ' is not {#DataPackFile}.',
+        mbCriticalError, MB_OK, IDOK);
+      Result := False;
+    end;
+    Exit;
+  end;
+  DataPackDownloadPage.Clear;
+  DataPackDownloadPage.Add('{#DataPackUrl}', '{#DataPackFile}', '{#DataPackSha256}');
+  DataPackDownloadPage.Show;
+  try
+    try
+      DataPackDownloadPage.Download;
+      DataPackArchive := ExpandConstant('{tmp}\{#DataPackFile}');
+      Log('Downloaded the data pack from {#DataPackUrl}');
+    except
+      if not DataPackDownloadPage.AbortedByUser then
+        SuppressibleMsgBox('Could not download {#DataPackFile} ({#DataPackSize} bytes) from ' +
+          '{#DataPackUrl}: ' + GetExceptionMessage + #13#10#13#10 +
+          'Download it yourself and run Setup with /DATAPACK=<path>, or use the full ' +
+          'installer.', mbCriticalError, MB_OK, IDOK);
+      Result := False;
+    end;
+  finally
+    DataPackDownloadPage.Hide;
+  end;
+end;
+
+{ Runs before the [Run] entries: puts the data in place, checks every file
+  against data-pack.txt and copies it into the new runtime generation. A
+  failure here aborts Setup and rolls the installed files back. }
+procedure CompleteDataPack;
+var
+  Extracted, Parameters: String;
+  ResultCode: Integer;
+begin
+  Parameters := '--complete-data-pack "' + ExpandConstant('{app}') + '"';
+  if DataPackArchive <> '' then
+  begin
+    WizardForm.StatusLabel.Caption := 'Extracting the dictionaries and language data...';
+    Extracted := ExpandConstant('{tmp}\data-pack');
+    ExtractArchive(DataPackArchive, Extracted, '', True, nil);
+    Parameters := Parameters + ' "' + Extracted + '"';
+  end;
+  if not Exec(ExpandConstant('{app}\bin\fcitx5-updater.exe'), Parameters, '', SW_HIDE,
+      ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    RaiseException('The dictionaries and language data could not be installed (' +
+      IntToStr(ResultCode) + ').');
+  Log('Data pack complete.');
+end;
+#endif
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var

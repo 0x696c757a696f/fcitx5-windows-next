@@ -5,7 +5,7 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use fcitx5_package_core::{update, PackageCoreFacade};
+use fcitx5_package_core::{data_pack, update, PackageCoreFacade};
 
 fn version() -> &'static str {
     option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
@@ -111,6 +111,37 @@ fn run(args: Vec<OsString>) -> Result<i32, Box<dyn Error>> {
         );
         return Ok(0);
     }
+    if args.len() == 4 && args[1] == "--check-data-pack" {
+        let entries = data_pack::read_data_pack_list(&path_arg(&args[3]))?;
+        let mismatched = data_pack::mismatched_data_pack_entries(&path_arg(&args[2]), &entries)?;
+        println!("data_pack_mismatched={}", mismatched.len());
+        return Ok(if mismatched.is_empty() { 0 } else { 4 });
+    }
+    if (args.len() == 3 || args.len() == 4) && args[1] == "--complete-data-pack" {
+        let root = path_arg(&args[2]);
+        let entries = data_pack::read_data_pack_list(&root.join(data_pack::DATA_PACK_LIST_NAME))?;
+        let replaced = match args.get(3) {
+            Some(source) => data_pack::install_data_pack_files(&root, &path_arg(source), &entries)?,
+            None => 0,
+        };
+        let mismatched = data_pack::mismatched_data_pack_entries(&root, &entries)?;
+        if let Some(first) = mismatched.first() {
+            return Err(format!(
+                "{} data files are missing or damaged, first: {}",
+                mismatched.len(),
+                first.path()
+            )
+            .into());
+        }
+        // The installer writes the generation's programs; its data is a copy of
+        // the verified top-level data.
+        let state = update::read_runtime_generation_state(&root)?;
+        let generation =
+            update::runtime_generation_directory(&root, &ascii_buffer(&state.current_generation)?)?;
+        let copied = data_pack::install_data_pack_files(&generation, &root, &entries)?;
+        println!("data_pack_files_replaced={replaced}\ngeneration_files_copied={copied}");
+        return Ok(0);
+    }
     if args.len() == 3 && args[1] == "--materialize-runtime-generation" {
         let created = update::materialize_runtime_generation(&path_arg(&args[2]))?;
         println!("runtime_created={}", bool_text(created));
@@ -152,7 +183,7 @@ fn run(args: Vec<OsString>) -> Result<i32, Box<dyn Error>> {
 
 fn usage() -> i32 {
     eprintln!(
-        "Usage:\n  fcitx5-updater --record-owner ROOT OWNER\n  fcitx5-updater --activate ARCHIVE ROOT TRANSACTION KEYRING CHANNEL\n  fcitx5-updater --health ROOT CHANNEL\n  fcitx5-updater --rollback ROOT CHANNEL CORE_PACKAGE_ID KEYRING\n  fcitx5-updater --cleanup-previous ROOT CHANNEL CORE_PACKAGE_ID\n  fcitx5-updater --install-tsf-dll REGISTERED_DLL NEW_DLL GENERATION\n  fcitx5-updater --cleanup-old-tsf-dlls TSF_ARCH_DIR\n  fcitx5-updater --cleanup-install ROOT\n  fcitx5-updater --activate-runtime-generation ROOT VERIFIED_PAYLOAD GENERATION BUILD_ID\n  fcitx5-updater --materialize-runtime-generation ROOT\n  fcitx5-updater --publish-generation ROOT GENERATION BUILD_ID\n  fcitx5-updater --generation-status ROOT\n  fcitx5-updater --status ROOT CHANNEL"
+        "Usage:\n  fcitx5-updater --record-owner ROOT OWNER\n  fcitx5-updater --activate ARCHIVE ROOT TRANSACTION KEYRING CHANNEL\n  fcitx5-updater --health ROOT CHANNEL\n  fcitx5-updater --rollback ROOT CHANNEL CORE_PACKAGE_ID KEYRING\n  fcitx5-updater --cleanup-previous ROOT CHANNEL CORE_PACKAGE_ID\n  fcitx5-updater --install-tsf-dll REGISTERED_DLL NEW_DLL GENERATION\n  fcitx5-updater --cleanup-old-tsf-dlls TSF_ARCH_DIR\n  fcitx5-updater --cleanup-install ROOT\n  fcitx5-updater --activate-runtime-generation ROOT VERIFIED_PAYLOAD GENERATION BUILD_ID\n  fcitx5-updater --materialize-runtime-generation ROOT\n  fcitx5-updater --check-data-pack ROOT DATA_PACK_LIST\n  fcitx5-updater --complete-data-pack ROOT [EXTRACTED_DATA_PACK]\n  fcitx5-updater --publish-generation ROOT GENERATION BUILD_ID\n  fcitx5-updater --generation-status ROOT\n  fcitx5-updater --status ROOT CHANNEL"
     );
     1
 }

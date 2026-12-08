@@ -3,6 +3,8 @@
 
 use std::ffi::OsString;
 use std::path::Path;
+
+use fcitx5_package_core::sha256_digest;
 use std::process::{Command, Output};
 
 use fcitx5_package_core::update::{self, Fcitx5UpdateOwner};
@@ -179,4 +181,116 @@ fn updater_cli_preserves_generation_and_previous_cleanup_contract() {
     assert!(!previous.exists());
 
     let _ = std::fs::remove_dir_all(root);
+}
+
+fn write_file(path: &Path, contents: &[u8]) {
+    std::fs::create_dir_all(path.parent().expect("fixture parent"))
+        .expect("fixture parent should create");
+    std::fs::write(path, contents).expect("fixture should write");
+}
+
+#[test]
+fn updater_cli_reuses_installed_data_and_completes_the_generation() {
+    let base = std::env::temp_dir().join(format!(
+        "fcitx5-package-core-data-pack-cli-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    let root = base.join("Fcitx5");
+    let extracted = base.join("extracted");
+    let data: [(&str, &[u8]); 2] = [
+        ("lib/libime/zh_CN.lm", b"language model"),
+        ("share/fcitx5/profile", b"profile"),
+    ];
+    let mut list = String::from("fcitx5-data-pack 1\n");
+    for (path, contents) in data {
+        list.push_str(&format!(
+            "{}\t{}\t{}\n",
+            sha256_digest(contents).as_str(),
+            contents.len(),
+            path
+        ));
+        write_file(&extracted.join(path), contents);
+    }
+    // What the online installer writes: programs and libraries at the top
+    // level and in the generation, the list and the generation marker, but
+    // none of the data files.
+    let generation = root.join("runtime/00000051");
+    for program in ["fcitx5-engine.exe", "fcitx5-launcher.exe", "fcitx5-ui.exe"] {
+        write_file(&root.join("bin").join(program), b"program");
+        write_file(&generation.join("bin").join(program), b"program");
+    }
+    write_file(&root.join("lib/fcitx5/addon.dll"), b"addon");
+    write_file(&generation.join("lib/fcitx5/addon.dll"), b"addon");
+    write_file(&root.join("data-pack.txt"), list.as_bytes());
+    update::publish_runtime_generation(&root, "00000051", "build-51")
+        .expect("generation should publish");
+    let list_path = root.join("data-pack.txt");
+
+    let check = |expected: i32| {
+        let output = updater_output(&argument_list([
+            OsString::from("--check-data-pack"),
+            root.as_os_str().to_owned(),
+            list_path.as_os_str().to_owned(),
+        ]));
+        assert_eq!(output.status.code(), Some(expected), "{output:?}");
+    };
+    check(4);
+
+    let output = updater_output(&argument_list([
+        OsString::from("--complete-data-pack"),
+        root.as_os_str().to_owned(),
+    ]));
+    assert!(!output.status.success(), "missing data was accepted");
+    assert!(!generation.join("share").exists());
+
+    let output = updater_output(&argument_list([
+        OsString::from("--complete-data-pack"),
+        root.as_os_str().to_owned(),
+        extracted.as_os_str().to_owned(),
+    ]));
+    assert!(
+        output.status.success(),
+        "data pack install failed: {output:?}"
+    );
+    let stdout = String::from_utf8(output.stdout).expect("output should be UTF-8");
+    assert!(stdout.contains("data_pack_files_replaced=2"), "{stdout}");
+    assert!(stdout.contains("generation_files_copied=2"), "{stdout}");
+    check(0);
+    for (path, contents) in data {
+        assert_eq!(std::fs::read(root.join(path)).expect("data"), contents);
+        assert_eq!(
+            std::fs::read(generation.join(path)).expect("generation data"),
+            contents
+        );
+    }
+
+    // The next update finds the same data in place and needs no archive.
+    std::fs::remove_dir_all(generation.join("share")).expect("generation data should remove");
+    let output = updater_output(&argument_list([
+        OsString::from("--complete-data-pack"),
+        root.as_os_str().to_owned(),
+    ]));
+    assert!(output.status.success(), "data reuse failed: {output:?}");
+    let stdout = String::from_utf8(output.stdout).expect("output should be UTF-8");
+    assert!(stdout.contains("data_pack_files_replaced=0"), "{stdout}");
+    assert!(stdout.contains("generation_files_copied=1"), "{stdout}");
+    assert!(generation.join("share/fcitx5/profile").is_file());
+
+    // A changed file is noticed and the archive copy is refused when damaged.
+    write_file(&root.join("share/fcitx5/profile"), b"PROFILE");
+    check(4);
+    write_file(&extracted.join("share/fcitx5/profile"), b"tampered");
+    let output = updater_output(&argument_list([
+        OsString::from("--complete-data-pack"),
+        root.as_os_str().to_owned(),
+        extracted.as_os_str().to_owned(),
+    ]));
+    assert!(!output.status.success(), "damaged archive was accepted");
+    assert_eq!(
+        std::fs::read(root.join("share/fcitx5/profile")).expect("data"),
+        b"PROFILE"
+    );
+
+    let _ = std::fs::remove_dir_all(base);
 }

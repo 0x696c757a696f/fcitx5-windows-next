@@ -217,6 +217,7 @@ foreach ($name in @('bin', 'lib', 'share', 'themes', 'data')) {
   }
 }
 Copy-Item -LiteralPath (Join-Path $root 'portable.flag') -Destination $runtimeRoot -Force
+& (Join-Path $PSScriptRoot 'write-data-pack-list.ps1') -Root $root
 $currentGeneration = [ordered]@{
   format_version = 1
   current_generation = $Generation
@@ -313,6 +314,16 @@ if (-not $SkipInstaller) {
       if ($attempt -eq 20) { throw }
       Start-Sleep -Milliseconds 250
     }
+  }
+  # The online installer and its data pack need 7-Zip, which CI runners have;
+  # local package builds without it keep the full installer only.
+  if ((Get-Command 7z.exe -ErrorAction SilentlyContinue) -or
+      (Test-Path -LiteralPath (Join-Path $env:ProgramFiles '7-Zip\7z.exe'))) {
+    & (Join-Path $PSScriptRoot 'build-online-installer.ps1') -StageRoot $root `
+      -OutputDirectory $artifacts -Version $Version -Channel $Channel -Generation $Generation |
+      Out-Null
+  } else {
+    Write-Warning '7-Zip was not found; the online installer and data pack were not built.'
   }
 }
 [IO.File]::WriteAllText((Join-Path $outRoot 'current-stage.txt'), $root,

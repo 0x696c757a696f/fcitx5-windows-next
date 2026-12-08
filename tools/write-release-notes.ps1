@@ -113,9 +113,21 @@ Add-Line '| :-- | :-- | :-- |'
 Add-Line ("| $(Get-AssetLink $setup) | **安装包（推荐）**。安装到 ``Program Files\Fcitx5$directorySuffix``，注册输入法并创建开始菜单快捷方式；需要管理员权限，可在**设置 → 应用**中卸载。" +
   "<br><sub>**Installer (recommended).** Installs to ``Program Files\Fcitx5$directorySuffix``, registers the input method and adds Start menu shortcuts. Needs administrator rights; uninstall from Settings → Apps.</sub> " +
   '| 所有人<br><sub>Everyone</sub> |')
+$online = "fcitx5-windows-$Version$suffix-online-installer.exe"
+if ($files.ContainsKey($online)) {
+  Add-Line ("| $(Get-AssetLink $online) | **在线安装包（升级推荐）**。和安装包装的东西一样，但不带词库和语言模型：电脑上已装的词库和这一版一致就直接沿用，不一致才从本页下载数据包，所以升级通常只需下载十几 MB。" +
+    "<br><sub>**Online installer (recommended for updates).** Installs the same as the installer but leaves out the dictionaries and language models: it keeps the ones already installed when they match this version and downloads the data pack from this page only when they differ, so an update usually downloads only about 15 MiB.</sub> " +
+    '| 已经装过、想少下载的人<br><sub>Updating an existing install</sub> |')
+}
 Add-Line ("| $(Get-AssetLink $portable) | **便携版**。解压到任意文件夹，运行 ``Start Fcitx5.exe``；第一次启动需要管理员批准一次来注册输入法。配置和词库保存在这个文件夹里。" +
   "<br><sub>**Portable build.** Extract anywhere and run ``Start Fcitx5.exe``; the first start asks once for administrator approval to register the input method. Settings and user dictionaries stay inside the folder.</sub> " +
   '| 不想安装、想放在 U 盘或先试用的人<br><sub>Trying it out, or running without installing</sub> |')
+$dataPacks = @($files.Keys | Where-Object { $_ -like 'fcitx5-windows-data-*.7z' })
+foreach ($dataPack in $dataPacks) {
+  Add-Line ("| $(Get-AssetLink $dataPack) | **数据包**：词库、语言模型和 Rime 数据。在线安装包需要时会自动下载；离线安装可以先下载它，再运行 ``$online /DATAPACK=<数据包路径>``。文件名里的编号由内容决定，数据没变的版本编号相同。" +
+    "<br><sub>**Data pack:** dictionaries, language models and Rime data. The online installer downloads it when needed; to install offline, download it first and run ``$online /DATAPACK=<path>``. The number in its name comes from its contents, so releases with the same data share it.</sub> " +
+    '| 一般不用手动下载<br><sub>Normally nobody; downloaded automatically</sub> |')
+}
 Add-Line
 
 $pluginNames = @($files.Keys | Where-Object { $_ -like '*.fcpkg' } | Sort-Object)

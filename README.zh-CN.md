@@ -133,6 +133,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式�
 | 文件 | 是什么 | 适合 |
 | :-- | :-- | :-- |
 | `fcitx5-windows-<版本>-setup.exe` | **安装包**（推荐）。安装到 `Program Files\Fcitx5` 并注册输入法。 | 正常安装使用 |
+| `fcitx5-windows-<版本>-online-installer.exe` | **在线安装包**。装的东西一样，但不带词库和语言模型：已装的词库和新版一致就沿用，变了才下载数据包。 | 升级已安装的版本，少下载 |
 | `fcitx5-windows-<版本>-portable.zip` | **便携版**。解压到任意文件夹，运行 `Start Fcitx5.exe`；配置保存在该文件夹里。 | 不想安装、先试用 |
 | `*.fcpkg` | **插件**，例如 Rime、Mozc、新酷音、五笔。 | 不用手动下载，在 **Fcitx5 设置 → 插件与扩展** 里安装即可 |
 
