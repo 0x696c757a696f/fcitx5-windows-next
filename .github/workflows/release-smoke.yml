@@ -1,0 +1,110 @@
+name: Release Smoke
+
+# Installs the newest published release the way a user does and checks the
+# plugin path end to end as a standard (non-elevated) user: refresh the plugin
+# repository, download and install every plugin, then type Hangul through the
+# real engine with the installed plugin.
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-dlyh4f]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Build the engine acceptance client
+        run: |
+          ./tools/prepare-package-dependencies.ps1
+          $env:RUSTC_WRAPPER = ''
+          cargo build --release -p fcitx5-ipc-client --bin engine_e2e --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'engine_e2e build failed.' }
+
+      - name: Install the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh release list -R $env:GITHUB_REPOSITORY --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName'
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected newest release tag: $tag" }
+          $version = $tag.Substring(1)
+          gh release download $tag -R $env:GITHUB_REPOSITORY -p "fcitx5-windows-$version-setup.exe" -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Could not download the $tag installer." }
+          $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-$version-setup.exe" -Wait -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/DIR=C:\Fcitx5'
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)." }
+          Write-Host "Installed $tag"
+
+      - name: Install every plugin and type Hangul as a standard user
+        run: |
+          $work = 'C:\smoke'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/engine_e2e.exe $work
+          $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe | Select-Object -First 1).FullName
+          if (-not $engine) { throw 'The installed runtime has no engine.' }
+          $user = 'fcitxsmoke'
+          # The child inherits this session's environment; point it at its own profile.
+          $script = @"
+          `$ErrorActionPreference = 'Stop'
+          `$env:USERPROFILE = 'C:\Users\$user'
+          `$env:LOCALAPPDATA = 'C:\Users\$user\AppData\Local'
+          `$env:APPDATA = 'C:\Users\$user\AppData\Roaming'
+          `$env:TEMP = '$work\temp'; `$env:TMP = `$env:TEMP
+          New-Item -ItemType Directory -Force -Path `$env:TEMP | Out-Null
+          `$control = 'C:\Fcitx5\bin\fcitx5-control.exe'
+          & `$control --packages-refresh | Out-Null
+          if (`$LASTEXITCODE -ne 0) { throw "Plugin repository refresh failed (`$LASTEXITCODE)." }
+          `$packages = (& `$control --packages-list | ConvertFrom-Json).packages |
+            Where-Object { `$_.state -ne 'bundled' }
+          if (@(`$packages).Count -lt 1) { throw 'The plugin repository lists no plugins.' }
+          `$failed = @()
+          foreach (`$package in `$packages) {
+            `$output = & `$control --packages-install `$package.id 2>&1
+            if (`$LASTEXITCODE -ne 0) {
+              `$failed += `$package.id
+              Write-Host "`$(`$package.id): `$(`$output | Select-Object -Last 2)"
+            }
+          }
+          if (`$failed) { throw "Plugins failed to install: `$(`$failed -join ', ')" }
+          Write-Host "Installed `$(@(`$packages).Count) plugins."
+          Set-Content -LiteralPath '$work\input-methods.toml' -Encoding utf8NoBOM -Value @'
+          format_version = 1
+          [input_methods]
+          enabled = ["hangul", "pinyin"]
+          default = "hangul"
+          '@
+          & `$control --apply-config '$work\input-methods.toml'
+          if (`$LASTEXITCODE -ne 0) { throw 'Could not select Hangul.' }
+          # engine_e2e treats this as %LOCALAPPDATA%: the installed profile.
+          `$env:FCITX_USER_DATA_ROOT = `$env:LOCALAPPDATA
+          & '$work\engine_e2e.exe' '$engine' --hangul
+          if (`$LASTEXITCODE -ne 0) { throw 'The installed Hangul plugin did not type.' }
+          "@
+          Set-Content -LiteralPath "$work\smoke.ps1" -Value $script -Encoding utf8NoBOM
+          $password = 'Smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 16) + '!a'
+          $secure = ConvertTo-SecureString $password -AsPlainText -Force
+          New-LocalUser -Name $user -Password $secure -PasswordNeverExpires | Out-Null
+          icacls $work /grant "${user}:(OI)(CI)F" /T /Q | Out-Null
+          $process = Start-Process pwsh -Credential ([pscredential]::new($user, $secure)) `
+            -LoadUserProfile -Wait -PassThru -WorkingDirectory $work `
+            -ArgumentList '-NoProfile', '-File', "$work\smoke.ps1" `
+            -RedirectStandardOutput "$work\out.txt" -RedirectStandardError "$work\err.txt"
+          Get-Content "$work\out.txt"
+          Get-Content "$work\err.txt" | Select-Object -Last 40
+          if ($process.ExitCode -ne 0) { throw "Release smoke failed with exit code $($process.ExitCode)." }
