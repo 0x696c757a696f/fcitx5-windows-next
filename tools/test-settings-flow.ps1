@@ -123,8 +123,10 @@ function Wait-Until([string] $What, [scriptblock] $Condition, [int] $Seconds = 1
     Start-Sleep -Milliseconds 500
   }
   $config = Get-InputMethodConfig
+  $status = @(& $control --status 2>&1) -join ' '
+  $processes = @(Get-Process fcitx5* -ErrorAction SilentlyContinue | ForEach-Object Name) -join ','
   throw ("Settings flow failed: $What. config enabled=[$($config.Enabled -join ',')] " +
-    "default=$($config.Default) engine=$(Get-EngineInputMethod) rows=[$((Get-RowIds) -join ',')]")
+    "default=$($config.Default) rows=[$((Get-RowIds) -join ',')] processes=[$processes] status=$status")
 }
 
 # Picks $Id in the input method drop-down next to Add and adds it. The
@@ -159,7 +161,11 @@ function Stop-FlowProcesses {
 }
 
 try {
-  Start-Process -FilePath (Join-Path $app 'Start Fcitx5.exe') | Out-Null
+  # The archive leaves the runtime generation out; create it the way the
+  # first start does, then start the service as the desktop tests do.
+  & (Join-Path $app 'bin/fcitx5-updater.exe') --materialize-runtime-generation $app | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Portable runtime materialization failed.' }
+  Start-Process -FilePath (Join-Path $app 'bin/fcitx5-launcher.exe') -ArgumentList '--background' | Out-Null
   Wait-Until 'the input method service answers with an input method' {
     (Get-EngineInputMethod) -ne ''
   } 90
