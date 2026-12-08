@@ -11,10 +11,10 @@ use fcitx5_control_core::{
     control_input_method_id_valid, control_install_root, control_package_detail_json,
     control_packages_list_json, control_repository_default_base_url,
     control_repository_metadata_url, control_schema_json, control_startup_json,
-    control_startup_query, control_startup_set, control_theme_delete, control_theme_detail_json,
-    control_theme_duplicate, control_theme_export, control_theme_export_to, control_theme_import,
-    control_themes_list_json, control_tsf_guard_json, control_tsf_guard_reset,
-    control_unreachable_status_json, control_usage_text,
+    control_startup_query, control_startup_set, control_status_json, control_theme_delete,
+    control_theme_detail_json, control_theme_duplicate, control_theme_export,
+    control_theme_export_to, control_theme_import, control_themes_list_json,
+    control_tsf_guard_json, control_tsf_guard_reset, control_usage_text, ControlLiveStatus,
 };
 use fcitx5_package_core::{
     DownloaderRepositoryTransport, PackageCoreFacade, PackageId, PackageInstallRequest,
@@ -346,6 +346,20 @@ fn launcher_paths() -> Result<Vec<PathBuf>, Failure> {
         paths.push(directory.join("fcitx5-launcher.exe"));
     }
     Ok(paths)
+}
+
+/// The launcher's answer to a status request, or `None` when no launcher of this
+/// generation answers.
+fn launcher_live_status() -> Option<ControlLiveStatus> {
+    let response = launcher_transact(LauncherCommand::Status).ok()?;
+    Some(ControlLiveStatus {
+        launcher_state: response.launcher_state,
+        engine_state: response.engine_state,
+        input_method_id: response.current_input_method_id,
+        input_method_name: response.current_input_method_name,
+        input_method_native_name: response.current_input_method_native_name,
+        input_method_short_label: response.current_input_method_short_label,
+    })
 }
 
 fn launcher_command(command: LauncherCommand) -> Result<(), Failure> {
@@ -698,7 +712,8 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
                 .and_then(|core| core.validate())
                 .is_ok();
             let root = data_root.to_string_lossy();
-            let status = control_unreachable_status_json(&root, config_valid)
+            let live = launcher_live_status();
+            let status = control_status_json(&root, config_valid, live.as_ref())
                 .ok_or_else(|| "cannot format control status".to_owned())?;
             println!("{status}");
         }
@@ -708,7 +723,8 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
             let config_valid = ConfigCore::load_or_defaults(&store, &config_path)
                 .and_then(|core| core.validate())
                 .is_ok();
-            let plan = control_diagnostics_plan_for_path(&data_root, config_valid)
+            let live = launcher_live_status();
+            let plan = control_diagnostics_plan_for_path(&data_root, config_valid, live.as_ref())
                 .ok_or_else(|| "cannot format diagnostics plan".to_owned())?;
             println!("{plan}");
         }
