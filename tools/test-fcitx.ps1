@@ -197,6 +197,8 @@ try {
     Invoke-EngineE2e $build $engine @('--chttrans')
     Write-Host "Running real Fcitx acceptance: $architecture safe-mode"
     Invoke-EngineE2e $build $engine @('--safe-mode')
+    Write-Host "Running real Fcitx acceptance: $architecture default-switch"
+    Invoke-EngineE2e $build $engine @('--default-switch')
     if (-not (Test-Path -LiteralPath $luaMarker -PathType Leaf) -or
         (Get-Content -LiteralPath $luaMarker -Raw) -ne "fcitx5-lua-ok`n") {
       throw "fcitx5-lua did not execute the isolated functional extension for $architecture."

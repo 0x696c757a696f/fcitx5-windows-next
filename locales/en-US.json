@@ -264,6 +264,7 @@
   ,"settings.input.list_hint": "Enabled input methods. The next-input-method hotkey cycles through them in this order."
   ,"settings.input.default": "Default"
   ,"settings.input.make_default": "Make default"
+  ,"settings.input.unavailable": "Not installed"
   ,"settings.input.move_up": "Move up"
   ,"settings.input.remove": "Remove"
   ,"settings.input.add": "Add"

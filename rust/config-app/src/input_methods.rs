@@ -89,6 +89,28 @@ pub(crate) fn discover_input_methods(
     choices
 }
 
+/// `choices` plus the input methods the running engine reports that no
+/// `.conf` file names: addons such as m17n and keyman list theirs at run
+/// time. The keyboard layouts are left out, as in [`discover_input_methods`].
+pub(crate) fn with_engine_input_methods<'a>(
+    mut choices: Vec<InputMethodChoice>,
+    engine: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<InputMethodChoice> {
+    for (id, name) in engine {
+        if id.is_empty()
+            || id.starts_with("keyboard-")
+            || choices.iter().any(|choice| choice.id == id)
+        {
+            continue;
+        }
+        choices.push(InputMethodChoice {
+            id: id.to_owned(),
+            name: if name.is_empty() { id } else { name }.to_owned(),
+        });
+    }
+    choices
+}
+
 /// The bundled input method directory next to this executable's `bin`, then
 /// each active package's.
 pub(crate) fn input_method_directories(install_root: &Path, data_root: &Path) -> Vec<PathBuf> {
@@ -122,6 +144,27 @@ mod tests {
         );
         assert_eq!(input_method_name(text, "en-US").as_deref(), Some("Pinyin"));
         assert_eq!(input_method_name("[Other]\nName=X\n", "en-US"), None);
+    }
+
+    #[test]
+    fn engine_input_methods_add_only_unlisted_non_keyboard_entries() {
+        let files = vec![InputMethodChoice {
+            id: "pinyin".to_owned(),
+            name: "拼音".to_owned(),
+        }];
+        let merged = with_engine_input_methods(
+            files,
+            [
+                ("pinyin", "Pinyin"),
+                ("keyboard-us", "English"),
+                ("m17n_sa_IAST", "IAST (m17n)"),
+                ("anthy", ""),
+            ],
+        );
+        let ids: Vec<_> = merged.iter().map(|choice| choice.id.as_str()).collect();
+        assert_eq!(ids, ["pinyin", "m17n_sa_IAST", "anthy"]);
+        assert_eq!(merged[0].name, "拼音");
+        assert_eq!(merged[2].name, "anthy");
     }
 
     #[test]

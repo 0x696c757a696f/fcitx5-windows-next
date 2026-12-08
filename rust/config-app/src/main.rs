@@ -13,7 +13,9 @@ use design::{
     SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS, TITLEBAR_HEIGHT,
     WEIGHT_SEMIBOLD,
 };
-use input_methods::{discover_input_methods, input_method_directories, InputMethodChoice};
+use input_methods::{
+    discover_input_methods, input_method_directories, with_engine_input_methods, InputMethodChoice,
+};
 use settings_locale::{is_supported_locale, LocaleCatalog};
 
 use std::env;
@@ -1338,6 +1340,23 @@ impl InputMethodDraft {
             self.default = id.to_owned();
         }
     }
+
+    /// Moves the default off an input method that is no longer installed (its
+    /// plugin was removed or turned off) onto the first one that is, as the
+    /// engine itself does. Returns whether the default changed.
+    fn default_to_available(&mut self, choices: &[InputMethodChoice]) -> bool {
+        let available = |id: &str| choices.iter().any(|choice| choice.id == id);
+        if choices.is_empty() || available(&self.default) {
+            return false;
+        }
+        match self.enabled.iter().find(|id| available(id)) {
+            Some(id) => {
+                self.default.clone_from(id);
+                true
+            }
+            None => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1345,6 +1364,10 @@ struct InputMethodRow {
     id: String,
     name: String,
     is_default: bool,
+    /// Its plugin is installed and on. An input method whose plugin was
+    /// removed stays in the list, so turning the plugin back on restores it,
+    /// but the engine cannot use it.
+    available: bool,
     first: bool,
     only: bool,
 }
@@ -1368,6 +1391,7 @@ fn input_method_rows(
             id: id.clone(),
             name: input_method_display_name(id, choices),
             is_default: *id == draft.default,
+            available: choices.is_empty() || choices.iter().any(|choice| choice.id == *id),
             first: index == 0,
             only: draft.enabled.len() == 1,
         })
@@ -1407,10 +1431,16 @@ fn settings_installation_root() -> Option<PathBuf> {
 
 fn windui_engine_restart_channel(
     app: &mut WindUiApp,
+    fcitx_pages: FcitxConfigPages,
     locale: LocaleCatalog,
 ) -> WindUiSender<Result<(), String>> {
     app.channel::<Result<(), String>>(move |ctx, result| match result {
-        Ok(()) => ctx.toast_ok(locale.text("settings.input.applied")),
+        Ok(()) => {
+            // The restarted engine has loaded the new input method's addon:
+            // its options and the engine's list are worth reading again.
+            fcitx_pages.refresh_lists();
+            ctx.toast_ok(locale.text("settings.input.applied"));
+        }
         Err(error) => {
             ctx.toast_err(locale.format("settings.input.restart_failed", &[("error", &error)]))
         }
@@ -1437,7 +1467,7 @@ fn windui_input_method_row(
 ) -> WindUiElement {
     let (options_id, options_title) = (row.id.clone(), row.name.clone());
     let configurable_id = row.id.clone();
-    let is_rime = row.id == RIME_ADDON;
+    let is_rime = row.id == RIME_ADDON && row.available;
     let options = WindUiElement::button(locale.text("settings.input.options"))
         .small()
         .outline()
@@ -1450,7 +1480,12 @@ fn windui_input_method_row(
             }
         });
     let (default_id, up_id, remove_id) = (row.id.clone(), row.id.clone(), row.id.clone());
-    let default_control = if row.is_default {
+    let default_control = if !row.available {
+        WindUiElement::badge_intent(
+            locale.text("settings.input.unavailable"),
+            WindUiIntent::Warning,
+        )
+    } else if row.is_default {
         WindUiElement::badge_intent(locale.text("settings.input.default"), WindUiIntent::Success)
     } else {
         WindUiElement::button(locale.text("settings.input.make_default"))
@@ -1505,14 +1540,13 @@ fn windui_input_method_row(
 
 /// Height of one row in the enabled input method list.
 const INPUT_METHOD_ROW_HEIGHT: i32 = 48;
-/// Rows the enabled input method list shows before it scrolls.
-const INPUT_METHOD_LIST_MAX_ROWS: i32 = 5;
 
 /// The input method list and switch hotkeys, written to config.toml through
 /// Config Core as soon as they change.
 fn windui_input_method_settings(
     adapter: WindUiSignal<WindUiConfigAdapter>,
     choices: Vec<InputMethodChoice>,
+    plugin_snapshot: WindUiSignal<PluginManagerSnapshot>,
     restart_sender: WindUiSender<Result<(), String>>,
     fcitx_pages: FcitxConfigPages,
     nav: WindUiSignal<usize>,
@@ -1520,6 +1554,38 @@ fn windui_input_method_settings(
 ) -> WindUiElement {
     let snapshot = adapter.with(|adapter| adapter.preview());
     let draft = windui_signal(InputMethodDraft::from_snapshot(&snapshot));
+    let choices = windui_signal(choices);
+    // A plugin installed, removed or switched while Settings is open changes
+    // the input methods on offer, and so does the engine's own list once it
+    // reloads: look again then, not only at startup.
+    let refresh_locale = locale.clone();
+    save_on_change(
+        move || {
+            plugin_snapshot
+                .version()
+                .wrapping_add(fcitx_pages.input_methods.version())
+        },
+        Duration::from_millis(300),
+        move |_| {
+            let fresh = fcitx_pages.input_methods.with(|entries| {
+                with_engine_input_methods(
+                    installed_input_method_choices(&refresh_locale),
+                    entries
+                        .iter()
+                        .map(|entry| (entry.id.as_str(), entry.name.as_str())),
+                )
+            });
+            if choices.with(|current| *current != fresh) {
+                // The rows and the add list derive from the draft; touching it
+                // rebuilds them with the new names and choices. A default whose
+                // plugin is gone moves to one the engine can use, which saves.
+                draft.update(|draft| {
+                    draft.default_to_available(&fresh);
+                });
+                choices.set(fresh);
+            }
+        },
+    );
     let hotkey_index = |value: &str| {
         INPUT_METHOD_HOTKEYS
             .iter()
@@ -1529,8 +1595,7 @@ fn windui_input_method_settings(
     let toggle = windui_signal(hotkey_index(snapshot.hotkeys().toggle_input_method()));
     let next = windui_signal(hotkey_index(snapshot.hotkeys().next_input_method()));
 
-    let rows_choices = choices.clone();
-    let rows = draft.map(move |draft| input_method_rows(draft, &rows_choices));
+    let rows = draft.map(move |draft| choices.with(|choices| input_method_rows(draft, choices)));
     let row_locale = locale.clone();
     let list = WindUiElement::list_signal(
         rows,
@@ -1538,13 +1603,13 @@ fn windui_input_method_settings(
         move |row| windui_input_method_row(row, draft, fcitx_pages, nav, row_locale.clone()),
     )
     .width_match()
-    // As tall as its rows, so two or three input methods leave no empty
-    // band above the add row; past five rows the list scrolls.
-    .height_wrap()
-    .max_height(INPUT_METHOD_LIST_MAX_ROWS * INPUT_METHOD_ROW_HEIGHT);
+    // As tall as its rows, all of them: the page scrolls, and a list capped
+    // at a few rows hid the input methods below them with no sign they were
+    // there.
+    .height_wrap();
 
-    let addable_choices = choices.clone();
-    let addable = draft.map(move |draft| addable_input_methods(draft, &addable_choices));
+    let addable =
+        draft.map(move |draft| choices.with(|choices| addable_input_methods(draft, choices)));
     let addable_names = addable.map(|choices| {
         choices
             .iter()
@@ -1801,6 +1866,7 @@ fn windui_settings_root(
     let input_method_settings = windui_input_method_settings(
         candidate_adapter,
         input_method_choices,
+        plugin_snapshot,
         engine_restart_sender,
         fcitx_pages,
         nav,
@@ -3681,12 +3747,12 @@ fn run_windui_settings_window(
     );
     let (snapshot, busy, status, sender) =
         windui_plugin_manager(&mut app, !screenshot_from_args, locale.clone());
-    let restart_sender = windui_engine_restart_channel(&mut app, locale.clone());
     let fcitx_pages = FcitxConfigPages::new(
         &mut app,
         settings_installation_root().unwrap_or_default(),
         locale.clone(),
     );
+    let restart_sender = windui_engine_restart_channel(&mut app, fcitx_pages, locale.clone());
     let rime_page = RimePage::new(
         &mut app,
         settings_installation_root().unwrap_or_default(),
@@ -4515,9 +4581,39 @@ mod tests {
         assert!(rows[0].first && !rows[0].is_default && !rows[0].only);
         assert_eq!(rows[1].name, "gone");
         assert!(rows[1].is_default);
+        assert!(rows[0].available && !rows[1].available);
         let addable = addable_input_methods(&draft, &choices);
         assert_eq!(addable.len(), 1);
         assert_eq!(addable[0].id, "rime");
+    }
+
+    #[test]
+    fn default_moves_off_an_input_method_whose_plugin_is_gone() {
+        let choices = vec![InputMethodChoice {
+            id: "pinyin".to_owned(),
+            name: "Pinyin".to_owned(),
+        }];
+        let mut draft = InputMethodDraft {
+            enabled: vec!["hangul".to_owned(), "pinyin".to_owned()],
+            default: "hangul".to_owned(),
+        };
+        assert!(draft.default_to_available(&choices));
+        assert_eq!(draft.default, "pinyin");
+        assert_eq!(draft.enabled, ["hangul", "pinyin"]);
+        assert!(!draft.default_to_available(&choices));
+        // Nothing discovered (no installation found): leave the list alone.
+        draft.default = "hangul".to_owned();
+        assert!(!draft.default_to_available(&[]));
+        assert_eq!(draft.default, "hangul");
+        // No enabled input method is installed: nothing better to pick.
+        let mut lone = InputMethodDraft {
+            enabled: vec!["hangul".to_owned()],
+            default: "hangul".to_owned(),
+        };
+        assert!(!lone.default_to_available(&choices));
+        assert!(input_method_rows(&lone, &[])
+            .iter()
+            .all(|row| row.available));
     }
 
     #[test]

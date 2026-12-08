@@ -259,6 +259,7 @@
   ,"settings.input.list_hint": "วิธีป้อนข้อมูลที่เปิดใช้ ปุ่มลัดวิธีป้อนข้อมูลถัดไปจะสลับตามลำดับนี้"
   ,"settings.input.default": "ค่าเริ่มต้น"
   ,"settings.input.make_default": "ตั้งเป็นค่าเริ่มต้น"
+  ,"settings.input.unavailable": "ยังไม่ได้ติดตั้ง"
   ,"settings.input.move_up": "เลื่อนขึ้น"
   ,"settings.input.remove": "นำออก"
   ,"settings.input.add": "เพิ่ม"

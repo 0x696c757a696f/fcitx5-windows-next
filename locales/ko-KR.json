@@ -264,6 +264,7 @@
   ,"settings.input.list_hint": "사용 중인 입력기입니다. '다음 입력기' 단축키는 이 순서대로 전환합니다."
   ,"settings.input.default": "기본값"
   ,"settings.input.make_default": "기본값으로 설정"
+  ,"settings.input.unavailable": "설치되지 않음"
   ,"settings.input.move_up": "위로"
   ,"settings.input.remove": "제거"
   ,"settings.input.add": "추가"
