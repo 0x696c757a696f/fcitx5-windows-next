@@ -131,6 +131,16 @@ if ($authenticode) {
   & (Join-Path $PSScriptRoot 'sign-release.ps1') -Paths @($installer) `
     -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
 }
+# The online installer leaves the dictionaries and language data out and
+# downloads the data pack from this release only when an update changed them.
+$online = & (Join-Path $PSScriptRoot 'build-online-installer.ps1') -StageRoot $stage `
+  -OutputDirectory $artifacts -Version $Version -Channel $Channel -Generation $generation `
+  -DownloadBaseUrl "https://github.com/0x696c757a696f/fcitx5-windows-next/releases/download/v$Version" `
+  -IsccArguments $isccSigning
+if ($authenticode) {
+  & (Join-Path $PSScriptRoot 'sign-release.ps1') -Paths @($online.Installer) `
+    -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
+}
 & (Join-Path $PSScriptRoot 'test-installer.ps1') -Version $Version `
   -InstallerPath $installer -Elevated
 $sbom = Join-Path $artifacts "fcitx5-windows-$Version$suffix.spdx.json"
@@ -144,7 +154,7 @@ $pluginReleaseFiles = @(Get-ChildItem -LiteralPath $artifacts -Filter '*.fcpkg' 
 foreach ($path in $pluginReleaseFiles) {
   if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing signed plugin release asset: $path" }
 }
-$releaseFiles = @($portable, $installer, $sbom) + $pluginReleaseFiles
+$releaseFiles = @($portable, $installer, $online.Installer, $online.DataPack, $sbom) + $pluginReleaseFiles
 $releaseManifest = [ordered]@{ format_version = 1; product = 'fcitx5-windows-next';
   version = $Version; channel = $Channel; source_commit = $sourceCommit;
   build_once_stage_manifest_sha256 = (Get-FileHash (Join-Path $stage 'manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant();

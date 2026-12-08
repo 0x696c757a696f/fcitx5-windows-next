@@ -133,6 +133,7 @@ Get the files from [**Releases**](https://github.com/0x696c757a696f/fcitx5-windo
 | File | What it is | Pick it if |
 | :-- | :-- | :-- |
 | `fcitx5-windows-<version>-setup.exe` | **Installer** (recommended). Installs to `Program Files\Fcitx5` and registers the input method. | You want a normal install |
+| `fcitx5-windows-<version>-online-installer.exe` | **Online installer.** Same install, but without the dictionaries and language models: it keeps the ones already installed when they match and downloads the data pack only when they changed. | You are updating an existing install |
 | `fcitx5-windows-<version>-portable.zip` | **Portable build.** Extract anywhere and run `Start Fcitx5.exe`; settings stay in that folder. | You want to try it without installing |
 | `*.fcpkg` | **Plugins** such as Rime, Mozc, Chewing and Wubi. | You do not need to download these: install them from **Fcitx5 Settings → Add-ons & Extensions** |
 

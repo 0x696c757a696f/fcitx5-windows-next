@@ -14,6 +14,7 @@ on:
       - installer/**
       - third_party/patches/**
       - tools/bootstrap-fcitx.ps1
+      - tools/build-online-installer.ps1
       - tools/check-plugin-inventory.py
       - tools/fork-plugin-inventory.json
       - tools/prepare-fork-plugins.ps1
@@ -21,6 +22,7 @@ on:
       - tools/stage-package.ps1
       - tools/test-installer-upgrade.ps1
       - tools/test-settings-flow.ps1
+      - tools/write-data-pack-list.ps1
   workflow_dispatch:
 
 permissions:
@@ -210,6 +212,16 @@ jobs:
         with:
           name: fcitx5-windows-setup-${{ github.sha }}
           path: out/package/artifacts/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload online installer and data pack
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fcitx5-windows-online-installer-${{ github.sha }}
+          path: |
+            out/package/artifacts/*-online-installer.exe
+            out/package/artifacts/fcitx5-windows-data-*.7z
           retention-days: 14
           if-no-files-found: error
 

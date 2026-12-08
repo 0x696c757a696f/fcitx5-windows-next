@@ -5,7 +5,8 @@ param(
 )
 
 # Installs the staged package, starts the input method, then installs the same
-# payload again as a newer runtime generation while it runs. The update must not
+# payload again as a newer runtime generation while it runs, with the online
+# installer: the installed data matches, so it must not download the data pack. The update must not
 # need the input method stopped first: open programs are moved aside instead of
 # blocking the copy, the old generation's launcher hands over to the new one,
 # and the old generation is removed once nothing runs from it.
@@ -59,10 +60,10 @@ function Wait-Until([scriptblock] $Condition, [int] $Milliseconds, [string] $Fai
   }
 }
 
-function Invoke-Setup([string] $Installer, [string] $Log) {
+function Invoke-Setup([string] $Installer, [string] $Log, [string[]] $Extra = @()) {
   $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS',
                  '/NOCLOSEAPPLICATIONS', '/NORESTARTAPPLICATIONS',
-                 "/DIR=$installRoot", "/LOG=$Log")
+                 "/DIR=$installRoot", "/LOG=$Log") + $Extra
   $process = Start-Process -FilePath $Installer -ArgumentList $arguments -PassThru `
     -WindowStyle Hidden
   if (-not $process.WaitForExit(300000)) { throw "$Installer did not finish within 300 seconds." }
@@ -89,11 +90,15 @@ try {
   }
   $artifactsB = Join-Path $work 'artifacts-b'
   New-Item -ItemType Directory -Force -Path $artifactsB | Out-Null
-  & (Join-Path $outRoot 'toolchains/inno-7.0.2/ISCC.exe') /Q "/DProductVersion=$Version" `
-    "/DReleaseChannel=$Channel" "/DReleaseGeneration=$generationB" "/DStageDir=$stageB" `
-    "/DArtifactDir=$artifactsB" (Join-Path $repoRoot 'installer/fcitx5-windows.iss')
-  if ($LASTEXITCODE -ne 0) { throw 'The upgrade smoke installer did not build.' }
-  $installerB = Join-Path $artifactsB $installerName
+  # The download URL points at a release that does not exist, so the update
+  # fails if it tries to download the data pack it already has.
+  $onlineB = & (Join-Path $PSScriptRoot 'build-online-installer.ps1') -StageRoot $stageB `
+    -OutputDirectory $artifactsB -Version $Version -Channel $Channel -Generation $generationB `
+    -DownloadBaseUrl 'https://github.com/0x696c757a696f/fcitx5-windows-next/releases/download/v0.0.0-upgrade-smoke'
+  $installerB = $onlineB.Installer
+  if ((Get-Item -LiteralPath $installerB).Length -ge (Get-Item -LiteralPath $installerA).Length / 2) {
+    throw 'The online installer still carries the data files.'
+  }
 
   Invoke-Setup $installerA (Join-Path $work 'install-a.log')
 
@@ -122,6 +127,14 @@ try {
   $log = Get-Content -LiteralPath $logB -Raw
   if ($log -notmatch 'Moved open file aside: .*\\bin\\fcitx5-config\.exe') {
     throw 'The installer did not move the open Settings program aside.'
+  }
+  if ($log -notmatch 'Data pack already installed; skipping its download\.') {
+    throw 'The online installer did not reuse the installed data.'
+  }
+  foreach ($relative in @('lib/libime/zh_CN.lm', 'share/rime-data')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $installRoot "runtime/$generationB/$relative"))) {
+      throw "The new generation has no $relative."
+    }
   }
 
   $launcherB = [IO.Path]::GetFullPath(
@@ -158,6 +171,29 @@ try {
   if (Test-Path -LiteralPath (Join-Path $installRoot 'pending-delete')) {
     throw 'Files moved aside were not removed after they were closed.'
   }
+  # Damaged data is replaced from the data pack; /DATAPACK takes a local copy.
+  # The input method is stopped first, then must start again from the repair.
+  & (Join-Path $installRoot 'bin/fcitx5-control.exe') --shutdown
+  if ($LASTEXITCODE -ne 0) { throw 'The updated input method did not answer the shutdown request.' }
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe').Count -eq 0 } 20000 `
+    'The launcher did not exit after the shutdown request.'
+  $damaged = Join-Path $installRoot 'lib/libime/zh_CN.lm.predict'
+  [IO.File]::WriteAllText($damaged, 'damaged', $utf8)
+  Remove-Item -LiteralPath (Join-Path $installRoot 'share/rime-data/default.yaml') -Force
+  $logC = Join-Path $work 'install-c.log'
+  Invoke-Setup $installerB $logC @("/DATAPACK=$($onlineB.DataPack)")
+  $log = Get-Content -LiteralPath $logC -Raw
+  if ($log -notmatch 'Using the data pack ' -or $log -notmatch 'Data pack complete\.') {
+    throw 'The online installer did not install the local data pack.'
+  }
+  & (Join-Path $installRoot 'bin/fcitx5-updater.exe') --check-data-pack $installRoot `
+    (Join-Path $installRoot 'data-pack.txt')
+  if ($LASTEXITCODE -ne 0) { throw 'The data pack did not repair the installed data.' }
+  Start-Process -FilePath (Join-Path $installRoot 'bin/fcitx5-launcher.exe') `
+    -ArgumentList '--background' | Out-Null
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe' |
+      Where-Object ExecutablePath -eq $launcherB).Count -eq 1 } 20000 `
+    'The input method did not start after the data pack repair.'
   Write-Host "Installer upgraded $generationA to $generationB while the input method was running."
 } finally {
   if ($config -and -not $config.HasExited) { Stop-Process -Id $config.Id -Force }

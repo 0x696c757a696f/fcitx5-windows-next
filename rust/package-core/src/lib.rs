@@ -12,6 +12,8 @@ use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 mod catalog;
+#[cfg(windows)]
+pub mod data_pack;
 mod lifecycle_facade;
 
 #[cfg(windows)]
