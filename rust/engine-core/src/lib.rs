@@ -45,6 +45,7 @@ pub enum Request {
     EngineStatus(protocol::EngineStatusRequest),
     InputMethodAction(protocol::InputMethodActionRequest),
     Config(protocol::ConfigRequest),
+    StatusArea(protocol::StatusAreaRequest),
 }
 
 /// Decodes and validates one Engine request frame.
@@ -73,6 +74,9 @@ pub fn decode_request(bytes: &[u8]) -> Option<Request> {
         }
         protocol::MessageType::ConfigRequest => {
             protocol::decode_config_request(&frame).map(Request::Config)
+        }
+        protocol::MessageType::StatusAreaRequest => {
+            protocol::decode_status_area_request(&frame).map(Request::StatusArea)
         }
         _ => None,
     }

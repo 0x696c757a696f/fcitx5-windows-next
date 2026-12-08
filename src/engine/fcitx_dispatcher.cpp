@@ -323,6 +323,41 @@ bool FcitxDispatcher::config(bool set, std::string uri, std::string value, std::
     }
 }
 
+bool FcitxDispatcher::statusArea(const ClientContextKey& key, std::uint32_t activate,
+                                 std::string& payload, std::chrono::milliseconds timeout) {
+    payload.clear();
+    if (!accepting_.load(std::memory_order_acquire) || !dispatcher_)
+        return false;
+    auto completed = std::make_shared<std::promise<std::string>>();
+    auto future = completed->get_future();
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    dispatcher_->schedule([this, completed, deadline, key, activate] {
+        // A late menu choice must not run after the client gave up.
+        if (std::chrono::steady_clock::now() >= deadline) {
+            droppedCount_.fetch_add(1, std::memory_order_acq_rel);
+            try {
+                completed->set_value(std::string{});
+            } catch (...) {
+            }
+            return;
+        }
+        try {
+            completed->set_value(runtime_->statusArea(key, activate));
+        } catch (...) {
+            completed->set_exception(std::current_exception());
+        }
+    });
+    if (future.wait_for(timeout) != std::future_status::ready)
+        return false;
+    try {
+        payload = future.get();
+        return !payload.empty();
+    } catch (...) {
+        payload.clear();
+        return false;
+    }
+}
+
 bool FcitxDispatcher::inputMethodAction(const ClientContextKey& key, bool toggle,
                                         InputMethodStatus& result,
                                         std::chrono::milliseconds timeout) {

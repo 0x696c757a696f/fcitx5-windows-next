@@ -70,6 +70,8 @@ pub enum MessageType {
     InputMethodActionRequest = 12,
     ConfigRequest = 13,
     ConfigResponse = 14,
+    StatusAreaRequest = 15,
+    StatusAreaResponse = 16,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -325,6 +327,137 @@ pub struct ConfigResponse {
     pub payload: Vec<u8>,
 }
 
+/// Longest status area payload: a few dozen menu entries.
+pub const MAX_STATUS_AREA_PAYLOAD_UTF8: usize = 16 * 1024;
+
+/// Asks for what the taskbar indicator shows for `metadata.context_id`: its
+/// input method, sub-mode and the actions the input method offers (for
+/// Rime: schemas, Latin mode, options, deploy and sync). A nonzero
+/// `activate` first triggers the Fcitx action with that id, as listed in an
+/// earlier answer. Answered by a `StatusAreaResponse`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusAreaRequest {
+    pub metadata: Metadata,
+    pub activate: u32,
+}
+
+/// `payload` is a `StatusArea` in its text form; see `StatusArea::parse`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusAreaResponse {
+    pub metadata: Metadata,
+    pub status: Status,
+    pub payload: Vec<u8>,
+}
+
+/// One entry of the input method's menu.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusAreaItem {
+    /// The Fcitx action id to send back in `StatusAreaRequest::activate`;
+    /// 0 for a separator.
+    pub id: u32,
+    pub text: String,
+    pub checked: bool,
+    pub separator: bool,
+}
+
+/// The decoded `StatusAreaResponse` payload.
+///
+/// The payload is UTF-8 lines of tab-separated fields; the engine replaces
+/// tabs and line breaks inside texts with spaces, and readers skip lines
+/// they do not know:
+///
+/// ```text
+/// im\t<id>\t<name>\t<native name>\t<short label>
+/// mode\t<sub-mode text>\t<1 when typing Latin letters, else 0>
+/// item\t<action id>\t<flags: 1 separator, 2 checked>\t<text>
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusArea {
+    pub input_method_id: String,
+    pub input_method_name: String,
+    pub input_method_native_name: String,
+    pub short_label: String,
+    pub sub_mode: String,
+    pub latin: bool,
+    pub items: Vec<StatusAreaItem>,
+}
+
+impl StatusArea {
+    pub const ITEM_SEPARATOR: u32 = 1;
+    pub const ITEM_CHECKED: u32 = 2;
+
+    pub fn parse(payload: &str) -> Self {
+        let mut area = Self::default();
+        for line in payload.lines() {
+            let fields: Vec<&str> = line.split('\t').collect();
+            match fields.as_slice() {
+                ["im", id, name, native_name, short_label, ..] => {
+                    area.input_method_id = (*id).to_owned();
+                    area.input_method_name = (*name).to_owned();
+                    area.input_method_native_name = (*native_name).to_owned();
+                    area.short_label = (*short_label).to_owned();
+                }
+                ["mode", sub_mode, latin, ..] => {
+                    area.sub_mode = (*sub_mode).to_owned();
+                    area.latin = *latin == "1";
+                }
+                ["item", id, flags, text, ..] => {
+                    let (Ok(id), Ok(flags)) = (id.parse::<u32>(), flags.parse::<u32>()) else {
+                        continue;
+                    };
+                    let separator = flags & Self::ITEM_SEPARATOR != 0;
+                    if !separator && (id == 0 || text.trim().is_empty()) {
+                        continue;
+                    }
+                    area.items.push(StatusAreaItem {
+                        id: if separator { 0 } else { id },
+                        text: if separator {
+                            String::new()
+                        } else {
+                            (*text).to_owned()
+                        },
+                        checked: !separator && flags & Self::ITEM_CHECKED != 0,
+                        separator,
+                    });
+                }
+                _ => {}
+            }
+        }
+        area
+    }
+
+    /// The payload text; the inverse of `parse`.
+    pub fn to_payload(&self) -> String {
+        fn clean(text: &str) -> String {
+            text.replace(['\t', '\n', '\r'], " ")
+        }
+        let mut out = format!(
+            "im\t{}\t{}\t{}\t{}\nmode\t{}\t{}\n",
+            clean(&self.input_method_id),
+            clean(&self.input_method_name),
+            clean(&self.input_method_native_name),
+            clean(&self.short_label),
+            clean(&self.sub_mode),
+            u8::from(self.latin)
+        );
+        for item in &self.items {
+            let flags = if item.separator {
+                Self::ITEM_SEPARATOR
+            } else if item.checked {
+                Self::ITEM_CHECKED
+            } else {
+                0
+            };
+            out.push_str(&format!(
+                "item\t{}\t{flags}\t{}\n",
+                item.id,
+                clean(&item.text)
+            ));
+        }
+        out
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EngineStatusResponse {
     pub metadata: Metadata,
@@ -527,6 +660,7 @@ fn is_request(message_type: MessageType) -> bool {
             | MessageType::EngineStatusRequest
             | MessageType::InputMethodActionRequest
             | MessageType::ConfigRequest
+            | MessageType::StatusAreaRequest
     )
 }
 
@@ -781,6 +915,8 @@ fn message_type_from_raw(raw: u16) -> Option<MessageType> {
         12 => Some(MessageType::InputMethodActionRequest),
         13 => Some(MessageType::ConfigRequest),
         14 => Some(MessageType::ConfigResponse),
+        15 => Some(MessageType::StatusAreaRequest),
+        16 => Some(MessageType::StatusAreaResponse),
         _ => None,
     }
 }
@@ -1016,6 +1152,35 @@ pub fn encode_engine_status_response(message: &EngineStatusResponse) -> Option<V
     writer.append_string(&message.current_input_method_name);
     writer.append_string(&message.current_input_method_native_name);
     writer.append_string(&message.current_input_method_short_label);
+    Some(writer.finish())
+}
+
+pub fn encode_status_area_request(message: &StatusAreaRequest) -> Option<Vec<u8>> {
+    if !valid_metadata(MessageType::StatusAreaRequest, &message.metadata)
+        || !valid_key_metadata(&message.metadata)
+    {
+        return None;
+    }
+    let mut writer = Writer::new(MessageType::StatusAreaRequest, &message.metadata);
+    writer.append_u32(message.activate);
+    Some(writer.finish())
+}
+
+fn valid_status_area_payload(payload: &[u8]) -> bool {
+    payload.len() <= MAX_STATUS_AREA_PAYLOAD_UTF8 && std::str::from_utf8(payload).is_ok()
+}
+
+pub fn encode_status_area_response(message: &StatusAreaResponse) -> Option<Vec<u8>> {
+    if !valid_metadata(MessageType::StatusAreaResponse, &message.metadata)
+        || !valid_engine_status_metadata(&message.metadata)
+        || !status_in_range(message.status)
+        || !valid_status_area_payload(&message.payload)
+    {
+        return None;
+    }
+    let mut writer = Writer::new(MessageType::StatusAreaResponse, &message.metadata);
+    writer.append_u32(message.status as u32);
+    writer.append_string(&message.payload);
     Some(writer.finish())
 }
 
@@ -1450,6 +1615,41 @@ pub fn decode_engine_status_response(frame: &FrameView<'_>) -> Option<EngineStat
     Some(message)
 }
 
+pub fn decode_status_area_request(frame: &FrameView<'_>) -> Option<StatusAreaRequest> {
+    if frame.message_type != MessageType::StatusAreaRequest || !valid_key_metadata(&frame.metadata)
+    {
+        return None;
+    }
+    let mut reader = Reader::new(frame.body);
+    let activate = reader.read_u32()?;
+    if !reader.done() {
+        return None;
+    }
+    Some(StatusAreaRequest {
+        metadata: frame.metadata,
+        activate,
+    })
+}
+
+pub fn decode_status_area_response(frame: &FrameView<'_>) -> Option<StatusAreaResponse> {
+    if frame.message_type != MessageType::StatusAreaResponse
+        || !valid_engine_status_metadata(&frame.metadata)
+    {
+        return None;
+    }
+    let mut reader = Reader::new(frame.body);
+    let status = reader.read_u32()?;
+    let payload = reader.read_string()?;
+    if !reader.done() || status > STATUS_ACCESS_DENIED || !valid_status_area_payload(&payload) {
+        return None;
+    }
+    Some(StatusAreaResponse {
+        metadata: frame.metadata,
+        status: status_from_raw(status),
+        payload,
+    })
+}
+
 pub fn decode_config_request(frame: &FrameView<'_>) -> Option<ConfigRequest> {
     if frame.message_type != MessageType::ConfigRequest
         || !valid_engine_status_metadata(&frame.metadata)
@@ -1602,6 +1802,12 @@ pub fn decode_and_reencode(bytes: &[u8]) -> Option<Vec<u8>> {
         }
         MessageType::ConfigRequest => encode_config_request(&decode_config_request(&frame)?),
         MessageType::ConfigResponse => encode_config_response(&decode_config_response(&frame)?),
+        MessageType::StatusAreaRequest => {
+            encode_status_area_request(&decode_status_area_request(&frame)?)
+        }
+        MessageType::StatusAreaResponse => {
+            encode_status_area_response(&decode_status_area_response(&frame)?)
+        }
     }
 }
 

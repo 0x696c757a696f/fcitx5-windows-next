@@ -47,6 +47,9 @@ constexpr std::uint16_t kStateRequestType = 9;
 constexpr std::uint16_t kEngineStatusRequestType = 10;
 constexpr std::uint16_t kInputMethodActionRequestType = 12;
 constexpr std::uint16_t kConfigRequestType = 13;
+constexpr std::uint16_t kStatusAreaRequestType = 15;
+// A menu choice such as redeploying Rime restarts its sessions.
+constexpr auto kStatusAreaActionTimeout = std::chrono::milliseconds(1000);
 constexpr std::uint32_t kConfigOperationSet = 1;
 // Loading an addon on demand to read its configuration can take a while.
 constexpr auto kConfigRequestTimeout = std::chrono::seconds(10);
@@ -441,6 +444,26 @@ std::vector<std::uint8_t> handleRequest(
         fcitx5_engine_core_session_complete_request(session, request.metadata.requestId);
         return encodeEngineStatusResponse(request.metadata, nextResponseId.fetch_add(1),
                                           engineEpoch, status);
+    }
+    if (frame.type == kStatusAreaRequestType) {
+        FcitxStatusAreaRequestC request{};
+        std::vector<std::uint8_t> requestStrings;
+        std::string payload;
+        if (!decodeMessage(frame, fcitx5_protocol_core_decode_status_area_request, request,
+                           requestStrings) ||
+            !dispatcher.statusArea(engine::ClientContextKey{clientIdentity.processId, connectionId,
+                                                            request.metadata.contextId},
+                                   request.activate, payload,
+                                   request.activate != 0 ? kStatusAreaActionTimeout
+                                                         : std::chrono::milliseconds(75))) {
+            return {};
+        }
+        fcitx5_engine_core_session_complete_request(session, request.metadata.requestId);
+        const FcitxStatusAreaResponseC response{
+            FcitxMetadataC{nextResponseId.fetch_add(1), request.metadata.requestId, engineEpoch,
+                           request.metadata.sessionId, 0, 0, 0},
+            kProtocolStatusOk, bytesFor(payload)};
+        return encodeMessage(fcitx5_protocol_core_encode_status_area_response, response);
     }
     if (frame.type == kConfigRequestType) {
         // Only Settings may read or change Fcitx's configuration: the pipe

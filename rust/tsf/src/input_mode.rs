@@ -1,6 +1,7 @@
 //! Taskbar input indicator: a language bar button that shows the current
-//! input method as one glyph, toggles it on a left click and offers Settings
-//! on a right click.
+//! input method as one glyph, toggles it on a left click and offers the
+//! input method's own menu (for Rime: schemas, Latin mode, options, deploy
+//! and sync) and Settings on a right click.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -25,6 +26,8 @@ use windows::Win32::UI::TextServices::{
 use windows::Win32::UI::WindowsAndMessaging as wam;
 use windows_core::{implement, w, IUnknown, Interface, Ref, Result, BOOL, BSTR, GUID, HRESULT};
 
+use fcitx5_protocol_core::{StatusArea, StatusAreaItem};
+
 use super::{
     com_guard, module_add_ref, module_release, Fcitx5TsfService_Impl, FCITX5_TEXT_SERVICE_CLSID,
 };
@@ -34,6 +37,8 @@ const CONNECT_E_CANNOTCONNECT: HRESULT = HRESULT(0x8004_0202_u32 as i32);
 const SINK_COOKIE: u32 = 1;
 const MENU_TOGGLE: usize = 1;
 const MENU_SETTINGS: usize = 2;
+/// Menu command of the input method's first own entry.
+const MENU_STATUS_BASE: usize = 0x100;
 const KEYBOARD_GLYPH: &str = "英";
 const UNKNOWN_GLYPH: &str = "中";
 /// Shown while the engine cannot be reached and keys pass through untouched.
@@ -51,19 +56,41 @@ pub(crate) struct InputModeStatus {
     pub name: String,
     pub native_name: String,
     pub short_label: String,
+    /// What the input method says it is in, such as the Rime schema name or
+    /// its Latin mode.
+    pub sub_mode: String,
+    /// Letters reach the app as typed: a keyboard layout, or Rime's Latin
+    /// (ascii) mode.
+    pub latin: bool,
+    /// The input method's own menu entries.
+    pub menu: Vec<StatusAreaItem>,
     /// The engine did not answer: keys reach the app as plain letters until
     /// it is back.
     pub unavailable: bool,
 }
 
 impl InputModeStatus {
-    /// One glyph for a 16-pixel icon: keyboard layouts read as English,
-    /// everything else uses the input method's own short label.
+    pub fn from_status_area(area: StatusArea) -> Self {
+        Self {
+            id: area.input_method_id,
+            name: area.input_method_name,
+            native_name: area.input_method_native_name,
+            short_label: area.short_label,
+            sub_mode: area.sub_mode,
+            latin: area.latin,
+            menu: area.items,
+            unavailable: false,
+        }
+    }
+
+    /// One glyph for a 16-pixel icon: keyboard layouts and Latin modes read
+    /// as English, everything else uses the input method's own short label
+    /// (for Rime, the first character of the schema name).
     pub fn glyph(&self) -> String {
         if self.unavailable {
             return UNAVAILABLE_GLYPH.to_owned();
         }
-        if self.id.starts_with("keyboard-") {
+        if self.latin || self.id.starts_with("keyboard-") {
             return KEYBOARD_GLYPH.to_owned();
         }
         let label = self.short_label.trim();
@@ -74,6 +101,19 @@ impl InputModeStatus {
             return label.chars().take(2).collect();
         }
         label.chars().take(1).collect()
+    }
+
+    /// What the hint beside the caret says after a switch: 英 for letters,
+    /// else the schema or input method name.
+    pub fn hint_text(&self) -> String {
+        if self.unavailable || self.latin || self.id.starts_with("keyboard-") {
+            return self.glyph();
+        }
+        [&self.sub_mode, &self.native_name, &self.name]
+            .into_iter()
+            .map(|text| text.trim())
+            .find(|text| !text.is_empty())
+            .map_or_else(|| self.glyph(), str::to_owned)
     }
 
     /// The status shown while the engine cannot be reached.
@@ -95,10 +135,11 @@ impl InputModeStatus {
         } else {
             &self.native_name
         };
-        if name.is_empty() {
-            "Fcitx5".to_owned()
-        } else {
-            format!("Fcitx5 · {name}")
+        let mode = self.sub_mode.trim();
+        match (name.is_empty(), mode.is_empty() || mode == name) {
+            (true, _) => "Fcitx5".to_owned(),
+            (false, true) => format!("Fcitx5 · {name}"),
+            (false, false) => format!("Fcitx5 · {name} · {mode}"),
         }
     }
 }
@@ -258,11 +299,13 @@ fn render_icon(glyph: &str) -> Option<wam::HICON> {
 }
 
 /// Shows the right-click menu and returns the chosen command, or 0.
-fn track_menu(point: POINT) -> usize {
+fn track_menu(point: POINT, entries: &[StatusAreaItem]) -> usize {
     // SAFETY: GetUserDefaultUILanguage has no preconditions.
     let (toggle, settings) = menu_labels(unsafe { GetUserDefaultUILanguage() });
-    let toggle: Vec<u16> = toggle.encode_utf16().chain([0]).collect();
-    let settings: Vec<u16> = settings.encode_utf16().chain([0]).collect();
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
+    let toggle = wide(toggle);
+    let settings = wide(settings);
+    let entry_labels: Vec<Vec<u16>> = entries.iter().map(|entry| wide(&entry.text)).collect();
     // SAFETY: the owner window and menu are created, used and destroyed on
     // this thread; the label buffers outlive the menu.
     unsafe {
@@ -284,6 +327,27 @@ fn track_menu(point: POINT) -> usize {
         };
         let mut command = 0;
         if let Ok(menu) = wam::CreatePopupMenu() {
+            for (index, (entry, label)) in entries.iter().zip(&entry_labels).enumerate() {
+                if entry.separator {
+                    let _ =
+                        wam::AppendMenuW(menu, wam::MF_SEPARATOR, 0, windows_core::PCWSTR::null());
+                    continue;
+                }
+                let flags = if entry.checked {
+                    wam::MF_STRING | wam::MF_CHECKED
+                } else {
+                    wam::MF_STRING
+                };
+                let _ = wam::AppendMenuW(
+                    menu,
+                    flags,
+                    MENU_STATUS_BASE + index,
+                    windows_core::PCWSTR(label.as_ptr()),
+                );
+            }
+            if !entries.is_empty() {
+                let _ = wam::AppendMenuW(menu, wam::MF_SEPARATOR, 0, windows_core::PCWSTR::null());
+            }
             let _ = wam::AppendMenuW(
                 menu,
                 wam::MF_STRING,
@@ -321,6 +385,12 @@ fn track_menu(point: POINT) -> usize {
     }
 }
 
+/// The status area action a menu command stands for.
+fn status_action_for(command: usize, entries: &[StatusAreaItem]) -> Option<u32> {
+    let entry = entries.get(command.checked_sub(MENU_STATUS_BASE)?)?;
+    (!entry.separator && entry.id != 0).then_some(entry.id)
+}
+
 #[implement(ITfLangBarItemButton, ITfLangBarItem, ITfSource)]
 pub(crate) struct Fcitx5InputModeItem {
     service: Cell<*const Fcitx5TsfService_Impl>,
@@ -347,16 +417,31 @@ impl Fcitx5InputModeItem {
         self.sink.borrow_mut().take();
     }
 
-    pub fn set_status(&self, status: InputModeStatus) {
+    /// Shows `status` and returns what was shown before.
+    pub fn set_status(&self, status: InputModeStatus) -> Option<InputModeStatus> {
         if self.status.borrow().as_ref() == Some(&status) {
-            return;
+            return Some(status);
         }
-        *self.status.borrow_mut() = Some(status);
+        let previous = self.status.borrow_mut().replace(status);
+        self.notify_update();
+        previous
+    }
+
+    fn notify_update(&self) {
         let sink = self.sink.borrow().clone();
         if let Some(sink) = sink {
             // SAFETY: the sink was advised by TSF on this thread.
             let _ = unsafe { sink.OnUpdate(TF_LBI_ICON | TF_LBI_TEXT | TF_LBI_TOOLTIP) };
         }
+    }
+
+    fn with_service_result<T: Default>(
+        &self,
+        operation: impl FnOnce(&Fcitx5TsfService_Impl) -> T,
+    ) -> T {
+        let mut result = T::default();
+        self.with_service(|service| result = operation(service));
+        result
     }
 
     fn glyph(&self) -> String {
@@ -430,10 +515,15 @@ impl ITfLangBarItemButton_Impl for Fcitx5InputModeItem_Impl {
             if click == TF_LBI_CLK_LEFT {
                 self.with_service(|service| service.toggle_input_mode());
             } else if click == TF_LBI_CLK_RIGHT {
-                match track_menu(*point) {
+                let entries = self.with_service_result(|service| service.status_menu());
+                match track_menu(*point, &entries) {
                     MENU_TOGGLE => self.with_service(|service| service.toggle_input_mode()),
                     MENU_SETTINGS => self.with_service(|service| service.open_settings()),
-                    _ => {}
+                    command => {
+                        if let Some(id) = status_action_for(command, &entries) {
+                            self.with_service(|service| service.activate_status_action(id));
+                        }
+                    }
                 }
             }
             Ok(())
@@ -512,6 +602,45 @@ mod tests {
         mode.native_name = "拼音".to_owned();
         assert_eq!(mode.tooltip(), "Fcitx5 · 拼音");
         assert_eq!(InputModeStatus::default().tooltip(), "Fcitx5");
+    }
+
+    #[test]
+    fn rime_shows_its_schema_and_latin_mode() {
+        let mut rime = status("rime", "白");
+        rime.native_name = "中州韻".to_owned();
+        rime.sub_mode = "白霜拼音".to_owned();
+        assert_eq!(rime.glyph(), "白");
+        assert_eq!(rime.hint_text(), "白霜拼音");
+        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 白霜拼音");
+        rime.latin = true;
+        rime.sub_mode = "西文模式".to_owned();
+        assert_eq!(rime.glyph(), "英");
+        assert_eq!(rime.hint_text(), "英");
+        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 西文模式");
+        let mut pinyin = status("pinyin", "拼");
+        pinyin.native_name = "拼音".to_owned();
+        assert_eq!(pinyin.hint_text(), "拼音");
+        assert_eq!(status("keyboard-us", "en").hint_text(), "英");
+    }
+
+    #[test]
+    fn status_area_becomes_the_indicator_status() {
+        let area = StatusArea::parse(
+            "im\trime\tRime\t中州韻\t白\nmode\t白霜拼音\t0\nitem\t7\t2\t白霜拼音\nitem\t0\t1\t\nitem\t9\t0\t重新部署\n",
+        );
+        let status = InputModeStatus::from_status_area(area);
+        assert_eq!(status.id, "rime");
+        assert_eq!(status.sub_mode, "白霜拼音");
+        assert_eq!(status.menu.len(), 3);
+        assert!(status.menu[0].checked);
+        assert_eq!(status_action_for(MENU_STATUS_BASE, &status.menu), Some(7));
+        assert_eq!(status_action_for(MENU_STATUS_BASE + 1, &status.menu), None);
+        assert_eq!(
+            status_action_for(MENU_STATUS_BASE + 2, &status.menu),
+            Some(9)
+        );
+        assert_eq!(status_action_for(MENU_STATUS_BASE + 3, &status.menu), None);
+        assert_eq!(status_action_for(MENU_SETTINGS, &status.menu), None);
     }
 
     #[test]

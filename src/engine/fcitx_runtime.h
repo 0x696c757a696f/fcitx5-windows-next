@@ -98,6 +98,10 @@ class FcitxRuntime final {
     // switches between the keyboard and the default input method, as the
     // toggle hotkey does.
     [[nodiscard]] InputMethodStatus inputMethodAction(const ClientContextKey& key, bool toggle);
+    // The status area of `key`'s context as the StatusAreaResponse payload:
+    // input method, sub-mode and the actions it offers. A nonzero `activate`
+    // first triggers the listed action with that id.
+    [[nodiscard]] std::string statusArea(const ClientContextKey& key, std::uint32_t activate);
     [[nodiscard]] bool setDefaultInputMethod(std::string_view id);
     // Applies config.toml again when Settings saved it since the last read,
     // so enabled input methods, the default and candidate options take
