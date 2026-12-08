@@ -147,6 +147,9 @@ jobs:
           }
 
       - name: Bootstrap native Fcitx engine
+        env:
+          FCITX_PACKAGE_VERSION: ${{ inputs.version }}
+          FCITX_PACKAGE_CHANNEL: ${{ inputs.channel }}
         run: |
           # The first bootstrap verifies and unpacks the MSYS2 archive with
           # Git for Windows' xz and gpg, which are not on PATH by default.
@@ -163,7 +166,7 @@ jobs:
           # native-engine runs several cargo builds in parallel through this
           # sccache; start its server once so they do not race to spawn it.
           & ./out/toolchains/fast/sccache-0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc/sccache.exe --start-server
-          ./tools/bootstrap-fcitx.ps1
+          ./tools/bootstrap-fcitx.ps1 -Version $env:FCITX_PACKAGE_VERSION -Channel $env:FCITX_PACKAGE_CHANNEL
           # The package gate runs the real Fcitx acceptance against the
           # official-rebaseline roots; reuse the tree just built for them.
           foreach ($pair in @(@('official-rebaseline-sources', 'sources'),

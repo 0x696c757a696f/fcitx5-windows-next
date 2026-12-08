@@ -23,6 +23,12 @@ else()
   message(FATAL_ERROR "FCITX_RELEASE_CHANNEL must be stable, beta, or nightly")
 endif()
 
+set(FCITX_PRODUCT_VERSION "${PROJECT_VERSION}" CACHE STRING
+    "Release version baked into the engine")
+if(NOT FCITX_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$")
+  message(FATAL_ERROR "FCITX_PRODUCT_VERSION must look like 1.2.3 or 1.2.3-beta.1")
+endif()
+
 find_package(Fcitx5Core 5.1.14 REQUIRED CONFIG)
 
 set(FCITX_NATIVE_RUNTIME_DLLS)
@@ -87,7 +93,13 @@ set(FCITX_RUST_CARGO_ENV
     "CC_x86_64_pc_windows_gnu=${CMAKE_C_COMPILER}"
     "CXX_x86_64_pc_windows_gnu=${CMAKE_CXX_COMPILER}"
     "AR_x86_64_pc_windows_gnu=${CMAKE_AR}"
-    "RUSTC_WRAPPER=${FCITX_RUSTC_WRAPPER}")
+    "RUSTC_WRAPPER=${FCITX_RUSTC_WRAPPER}"
+    "FCITX_WINDOWS_VERSION=${FCITX_PRODUCT_VERSION}"
+    "FCITX_RELEASE_CHANNEL_NAME=${FCITX_RELEASE_CHANNEL}")
+# Pipe names carry the channel: rebuild the Rust libraries when the identity
+# changes, even if no source did. Written only when its content changes.
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/rust-release-identity.txt"
+     CONTENT "${FCITX_PRODUCT_VERSION} ${FCITX_RELEASE_CHANNEL}\n")
 
 # Builds one Rust crate as a GNU staticlib and exposes it as
 # `<target>_rust` (imported static library) plus `<target>_rustlib` (build
@@ -110,6 +122,7 @@ function(fcitx_add_rust_staticlib target crate crate_dir)
       "${REPOSITORY_ROOT}/Cargo.toml"
       "${REPOSITORY_ROOT}/Cargo.lock"
       "${REPOSITORY_ROOT}/rust/${crate_dir}/Cargo.toml"
+      "${CMAKE_BINARY_DIR}/rust-release-identity.txt"
       ${rust_sources}
     WORKING_DIRECTORY "${REPOSITORY_ROOT}"
     COMMENT "Building Rust ${crate} (GNU) staticlib")

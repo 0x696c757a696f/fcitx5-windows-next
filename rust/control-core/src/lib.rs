@@ -339,15 +339,16 @@ pub fn control_tsf_guard_reset(data_root: &std::path::Path) -> Result<(), &'stat
 pub fn control_diagnostics_plan_for_path(
     data_root: &std::path::Path,
     config_valid: bool,
+    live: Option<&ControlLiveStatus>,
 ) -> Option<String> {
     let (tsf_guard_disabled, tsf_guard_reason) = tsf_guard_state(data_root).ok()?;
     let data_root = data_root.to_string_lossy();
     let empty = Fcitx5ControlUtf8::default();
     let root = Fcitx5ControlUtf8::new(data_root.as_bytes());
     let status = Fcitx5ControlStatus {
-        launcher_reachable: 0,
-        launcher_state: 0,
-        engine_state: 0,
+        launcher_reachable: u8::from(live.is_some()),
+        launcher_state: live.map_or(0, ControlLiveStatus::launcher_state),
+        engine_state: live.map_or(0, ControlLiveStatus::engine_state),
         current_input_method_id: empty,
         current_input_method_name: empty,
         current_input_method_native_name: empty,
@@ -1274,20 +1275,50 @@ fn status_json(status: &Fcitx5ControlStatus) -> Option<Vec<u8>> {
 }
 
 #[must_use]
-pub fn control_unreachable_status_json(data_root: &str, config_valid: bool) -> Option<String> {
+/// What the running launcher answered to a status request: its own state, the engine's,
+/// and the engine's current input method.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ControlLiveStatus {
+    pub launcher_state: u32,
+    pub engine_state: u32,
+    pub input_method_id: Vec<u8>,
+    pub input_method_name: Vec<u8>,
+    pub input_method_native_name: Vec<u8>,
+    pub input_method_short_label: Vec<u8>,
+}
+
+impl ControlLiveStatus {
+    fn launcher_state(&self) -> i32 {
+        i32::try_from(self.launcher_state).unwrap_or(i32::MAX)
+    }
+
+    fn engine_state(&self) -> i32 {
+        i32::try_from(self.engine_state).unwrap_or(i32::MAX)
+    }
+}
+
+/// `--status`: the launcher's live answer when it is reachable, otherwise only what Control
+/// can read from disk.
+pub fn control_status_json(
+    data_root: &str,
+    config_valid: bool,
+    live: Option<&ControlLiveStatus>,
+) -> Option<String> {
     fn view(bytes: &[u8]) -> Fcitx5ControlUtf8<'_> {
         Fcitx5ControlUtf8::new(bytes)
     }
 
     let empty = view(&[]);
+    let field =
+        |select: fn(&ControlLiveStatus) -> &[u8]| live.map_or(empty, |live| view(select(live)));
     let status = Fcitx5ControlStatus {
-        launcher_reachable: 0,
-        launcher_state: 0,
-        engine_state: 0,
-        current_input_method_id: empty,
-        current_input_method_name: empty,
-        current_input_method_native_name: empty,
-        current_input_method_short_label: empty,
+        launcher_reachable: u8::from(live.is_some()),
+        launcher_state: live.map_or(0, ControlLiveStatus::launcher_state),
+        engine_state: live.map_or(0, ControlLiveStatus::engine_state),
+        current_input_method_id: field(|live| &live.input_method_id),
+        current_input_method_name: field(|live| &live.input_method_name),
+        current_input_method_native_name: field(|live| &live.input_method_native_name),
+        current_input_method_short_label: field(|live| &live.input_method_short_label),
         config_valid: u8::from(config_valid),
         tsf_guard_disabled: 0,
         tsf_guard_reason: empty,
@@ -1295,6 +1326,10 @@ pub fn control_unreachable_status_json(data_root: &str, config_valid: bool) -> O
         update_owner: empty,
     };
     String::from_utf8(status_json(&status)?).ok()
+}
+
+pub fn control_unreachable_status_json(data_root: &str, config_valid: bool) -> Option<String> {
+    control_status_json(data_root, config_valid, None)
 }
 
 fn push_diagnostics_check(
@@ -3385,5 +3420,23 @@ version = "1"
             text,
             r#"{"format_version":1,"disabled":true,"reason":"manual \"disable\"","marker_path":"C:/Users/Test/Fcitx5/tsf-guard.txt"}"#
         );
+    }
+
+    #[test]
+    fn live_status_reports_the_engine_input_method() {
+        let live = ControlLiveStatus {
+            launcher_state: 2,
+            engine_state: 3,
+            input_method_id: b"hangul".to_vec(),
+            input_method_name: b"Hangul".to_vec(),
+            input_method_native_name: "한국어".as_bytes().to_vec(),
+            input_method_short_label: "한".as_bytes().to_vec(),
+        };
+        let text = control_status_json("C:/data", true, Some(&live)).expect("status json");
+        assert!(text.contains(r#""launcher_reachable":true,"launcher_state":2,"engine_state":3"#));
+        assert!(text.contains(r#""current_input_method_id":"hangul""#));
+        let offline = control_status_json("C:/data", true, None).expect("status json");
+        assert!(offline.contains(r#""launcher_reachable":false"#));
+        assert!(offline.contains(r#""current_input_method_id":null"#));
     }
 }

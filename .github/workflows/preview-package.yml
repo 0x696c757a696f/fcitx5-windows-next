@@ -20,6 +20,7 @@ on:
       - tools/release-plugin-inventory.json
       - tools/stage-package.ps1
       - tools/test-installer-upgrade.ps1
+      - tools/test-settings-flow.ps1
   workflow_dispatch:
 
 permissions:
@@ -152,7 +153,7 @@ jobs:
           # native-engine runs several cargo builds in parallel through this
           # sccache; start its server once so they do not race to spawn it.
           & ./out/toolchains/fast/sccache-0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc/sccache.exe --start-server
-          ./tools/bootstrap-fcitx.ps1
+          ./tools/bootstrap-fcitx.ps1 -Version 0.1.0 -Channel nightly
           # The package gate runs the real Fcitx acceptance against the
           # official-rebaseline roots; reuse the tree just built for them.
           foreach ($pair in @(@('official-rebaseline-sources', 'sources'),
@@ -166,6 +167,19 @@ jobs:
 
       - name: Build, test, and stage the unsigned package
         run: ./tools/verify-product.ps1 package -Version 0.1.0 -Channel nightly
+
+      - name: Drive the Settings input method page against the running engine
+        timeout-minutes: 10
+        run: ./tools/test-settings-flow.ps1 -Version 0.1.0 -Channel nightly
+
+      - name: Upload Settings flow screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: settings-flow-evidence-${{ github.sha }}
+          path: out/settings-flow-evidence
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Update the installed input method while it runs
         timeout-minutes: 20
