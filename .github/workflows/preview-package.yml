@@ -153,7 +153,7 @@ jobs:
           # native-engine runs several cargo builds in parallel through this
           # sccache; start its server once so they do not race to spawn it.
           & ./out/toolchains/fast/sccache-0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc/sccache.exe --start-server
-          ./tools/bootstrap-fcitx.ps1
+          ./tools/bootstrap-fcitx.ps1 -Version 0.1.0 -Channel nightly
           # The package gate runs the real Fcitx acceptance against the
           # official-rebaseline roots; reuse the tree just built for them.
           foreach ($pair in @(@('official-rebaseline-sources', 'sources'),

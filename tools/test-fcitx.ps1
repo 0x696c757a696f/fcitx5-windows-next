@@ -2,7 +2,10 @@
 param(
   [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
   [string] $SourcesRoot,
-  [string] $StageRoot
+  [string] $StageRoot,
+  # Pipe names carry the channel, so the test client and the engine it tests
+  # must be built for the same one: the one of the package being staged.
+  [ValidateSet('stable', 'beta', 'nightly')] [string] $Channel = 'stable'
 )
 
 Set-StrictMode -Version Latest
@@ -97,7 +100,7 @@ $previousChere = [Environment]::GetEnvironmentVariable('CHERE_INVOKING', 'Proces
 try {
   [Environment]::SetEnvironmentVariable('MSYSTEM', 'CLANG64', 'Process')
   [Environment]::SetEnvironmentVariable('CHERE_INVOKING', '1', 'Process')
-  & $bash -lc "set -e; cmake -S '$repoMsys/native-engine' -B '$repoMsys/out/build/native-engine' -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX='$stageMsys' -DCMAKE_PREFIX_PATH='$stageMsys'; cmake --build '$repoMsys/out/build/native-engine' --parallel; cmake --install '$repoMsys/out/build/native-engine' --strip"
+  & $bash -lc "set -e; cmake -S '$repoMsys/native-engine' -B '$repoMsys/out/build/native-engine' -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX='$stageMsys' -DCMAKE_PREFIX_PATH='$stageMsys' -DFCITX_RELEASE_CHANNEL=$Channel; cmake --build '$repoMsys/out/build/native-engine' --parallel; cmake --install '$repoMsys/out/build/native-engine' --strip"
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
   [Environment]::SetEnvironmentVariable('MSYSTEM', $previousMsystem, 'Process')
@@ -179,7 +182,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests/fixtures/fcitx5-lua/functional.lua') `
       -Destination $luaExtensionDirectory -Force
     [Environment]::SetEnvironmentVariable('FCITX_LUA_TEST_MARKER', $luaMarker, 'Process')
-    & $cmake --preset "windows-$architecture-dev"
+    & $cmake --preset "windows-$architecture-dev" "-DFCITX_RELEASE_CHANNEL=$Channel"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $build = Join-Path $repoRoot "out/build/windows-$architecture-dev"
     & $cmake --build $build --config $Configuration --target fcitx5_engine_e2e fcitx5_ui_rustbin

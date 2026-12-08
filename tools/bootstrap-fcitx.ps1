@@ -5,7 +5,13 @@ param(
   [switch] $SkipToolchainSync,
   [string] $SourcesRoot,
   [string] $BuildRoot,
-  [string] $StageRoot
+  [string] $StageRoot,
+  # The engine names its pipes after the release channel; it must match the
+  # launcher, TSF and Control of the package it ships in.
+  [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$')]
+  [string] $Version = '0.1.0',
+  [ValidateSet('stable', 'beta', 'nightly')]
+  [string] $Channel = 'stable'
 )
 
 Set-StrictMode -Version Latest
@@ -399,7 +405,7 @@ Invoke-Msys "cmake -S '$msysSources/librime' -B '$msysBuild/librime' $common -DC
 Invoke-Msys "cmake -S '$msysSources/fcitx5-rime' -B '$msysBuild/fcitx5-rime' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DRIME_DATA_DIR='$msysStage/share/rime-data'; cmake --build '$msysBuild/fcitx5-rime' --parallel; cmake --install '$msysBuild/fcitx5-rime' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-lua' -B '$msysBuild/fcitx5-lua' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DUSE_DLOPEN=OFF -DENABLE_TEST=OFF; cmake --build '$msysBuild/fcitx5-lua' --parallel; cmake --install '$msysBuild/fcitx5-lua' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-unikey' -B '$msysBuild/fcitx5-unikey' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DENABLE_TEST=OFF -DENABLE_QT=OFF; cmake --build '$msysBuild/fcitx5-unikey' --parallel; cmake --install '$msysBuild/fcitx5-unikey' --strip"
-Invoke-Msys "cmake -S '$msysRepo/native-engine' -B '$msysBuild/native-engine' $common -DCMAKE_PREFIX_PATH='$msysStage'; cmake --build '$msysBuild/native-engine' --parallel; cmake --install '$msysBuild/native-engine' --strip"
+Invoke-Msys "cmake -S '$msysRepo/native-engine' -B '$msysBuild/native-engine' $common -DCMAKE_PREFIX_PATH='$msysStage' -DFCITX_RELEASE_CHANNEL=$Channel -DFCITX_PRODUCT_VERSION=$Version; cmake --build '$msysBuild/native-engine' --parallel; cmake --install '$msysBuild/native-engine' --strip"
 
 $runtimeDlls = @('libc++.dll', 'libzstd.dll', 'libdl.dll', 'libintl-8.dll',
   'libwinpthread-1.dll', 'libuv-1.dll', 'libiconv-2.dll',
