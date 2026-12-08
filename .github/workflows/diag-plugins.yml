@@ -1,0 +1,34 @@
+name: Diag plugins
+on:
+  push:
+    branches: [claude/project-thread-dlyh4f]
+    paths: [.github/workflows/diag-plugins.yml]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: windows-2025
+    steps:
+      - name: Install every repository plugin into v0.1.4 portable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          gh release download v0.1.4 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.4-portable.zip' -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP/fcitx5-windows-0.1.4-portable.zip" -DestinationPath C:\p
+          $app = 'C:\p\Fcitx5'
+          $control = "$app\bin\fcitx5-control.exe"
+          & $control --version
+          & "$app\bin\fcitx5-updater.exe" --materialize-runtime-generation $app
+          "== refresh"; & $control --packages-refresh; "exit=$LASTEXITCODE"
+          "== list"; $list = & $control --packages-list; "exit=$LASTEXITCODE"; $list
+          $ids = ($list | ConvertFrom-Json).packages | Where-Object { $_.state -ne 'bundled' } | ForEach-Object id
+          foreach ($id in $ids) {
+            "== install $id"
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $out = & $control --packages-install $id 2>&1
+            "exit=$LASTEXITCODE time=$($sw.Elapsed.TotalSeconds)s"
+            $out | Select-Object -First 20
+          }
+          "== list after"; & $control --packages-list
