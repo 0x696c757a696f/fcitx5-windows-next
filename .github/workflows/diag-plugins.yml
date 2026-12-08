@@ -9,20 +9,23 @@ jobs:
   diag:
     runs-on: windows-2025
     steps:
-      - name: Install every repository plugin into v0.1.4 portable
+      - name: Install every repository plugin into v0.1.4 portable as a standard user
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Continue'
           gh release download v0.1.4 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.4-portable.zip' -D $env:RUNNER_TEMP
+          New-Item -ItemType Directory C:\p | Out-Null
           Expand-Archive "$env:RUNNER_TEMP/fcitx5-windows-0.1.4-portable.zip" -DestinationPath C:\p
+          $script = @'
+          $ErrorActionPreference = 'Continue'
           $app = 'C:\p\Fcitx5'
           $control = "$app\bin\fcitx5-control.exe"
           & $control --version
           & "$app\bin\fcitx5-updater.exe" --materialize-runtime-generation $app
-          "== refresh"; & $control --packages-refresh; "exit=$LASTEXITCODE"
-          "== list"; $list = & $control --packages-list; "exit=$LASTEXITCODE"; $list
+          "== refresh"; & $control --packages-refresh 2>&1; "exit=$LASTEXITCODE"
+          "== list"; $list = & $control --packages-list; "exit=$LASTEXITCODE"
           $ids = ($list | ConvertFrom-Json).packages | Where-Object { $_.state -ne 'bundled' } | ForEach-Object id
           foreach ($id in $ids) {
             "== install $id"
@@ -32,3 +35,16 @@ jobs:
             $out | Select-Object -First 20
           }
           "== list after"; & $control --packages-list
+          '@
+          Set-Content C:\p\diag.ps1 $script
+          $password = 'Diag-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '!a'
+          $secure = ConvertTo-SecureString $password -AsPlainText -Force
+          New-LocalUser -Name diaguser -Password $secure -PasswordNeverExpires | Out-Null
+          icacls C:\p /grant 'diaguser:(OI)(CI)F' /T /Q | Out-Null
+          $cred = [pscredential]::new('diaguser', $secure)
+          $p = Start-Process pwsh -Credential $cred -LoadUserProfile -Wait -PassThru `
+            -ArgumentList '-NoProfile','-File','C:\p\diag.ps1' `
+            -RedirectStandardOutput C:\p\out.txt -RedirectStandardError C:\p\err.txt -WorkingDirectory C:\p
+          "child exit=$($p.ExitCode)"
+          Get-Content C:\p\out.txt
+          Get-Content C:\p\err.txt
