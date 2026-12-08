@@ -184,7 +184,7 @@ try {
   & (Join-Path $installRoot 'bin/fcitx5-updater.exe') --check-data-pack $installRoot `
     (Join-Path $installRoot 'data-pack.txt')
   if ($LASTEXITCODE -ne 0) { throw 'The data pack did not repair the installed data.' }
-  Write-Host "Installer upgraded $generationA to $generationB while the input method was running.
+  Write-Host "Installer upgraded $generationA to $generationB while the input method was running."
 } finally {
   if ($config -and -not $config.HasExited) { Stop-Process -Id $config.Id -Force }
   $control = Join-Path $installRoot 'bin/fcitx5-control.exe'
