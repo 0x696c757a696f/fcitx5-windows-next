@@ -2,7 +2,7 @@ name: Diag settings
 on:
   push:
     branches: [claude/project-thread-dlyh4f]
-    paths: [.github/workflows/diag-settings.yml, tools/diag-settings.ps1]
+    paths: [.github/workflows/diag-settings.yml, tools/diag-settings*.ps1]
 permissions:
   contents: write
 jobs:
