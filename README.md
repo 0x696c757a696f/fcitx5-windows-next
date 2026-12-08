@@ -223,7 +223,7 @@ Local builds use [huacnlee/cargo](https://huacnlee.github.io/cargo/), a drop-in 
 ./tools/build.ps1 test -Architecture x64
 ```
 
-For a quicker Release-configuration loop, add `-FastRelease`: the Rust binaries skip LTO, so a cold build takes about half as long and a rebuild after a one-file change drops from about 100 s to under 20 s (binaries grow 1-10 %). Pull-request CI uses it too; `package` and `release` refuse it and always build with fat LTO.
+For a quicker Release-configuration loop, add `-FastRelease`: the Rust binaries skip LTO, so a cold build takes about half as long and a rebuild after a one-file change drops from about 100 s to under 20 s (binaries grow 1-10 %). Core CI uses it too; `package` and `release` (and the preview-package workflow) refuse it and always build with fat LTO.
 
 ```powershell
 ./tools/build.ps1 dev -Architecture x64 -Configuration Release -FastRelease
