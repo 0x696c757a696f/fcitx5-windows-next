@@ -124,7 +124,12 @@ function Wait-Until([string] $What, [scriptblock] $Condition, [int] $Seconds = 1
   }
   $config = Get-InputMethodConfig
   $status = @(& $control --status 2>&1) -join ' '
-  $processes = @(Get-Process fcitx5* -ErrorAction SilentlyContinue | ForEach-Object Name) -join ','
+  $processes = @(Get-Process fcitx5* -ErrorAction SilentlyContinue | ForEach-Object {
+      $links = @(fsutil hardlink list $_.Path 2>$null).Count
+      "$($_.Name)@$($_.Path) links=$links"
+    }) -join ','
+  $processes += ' pipes=' + (@(Get-ChildItem \\.\pipe\ | Where-Object Name -match 'Fcitx5' | ForEach-Object Name) -join ';')
+  $processes += ' reparse=' + (@(Get-Item -LiteralPath $smokeRoot, $outRoot, $repoRoot | ForEach-Object { "$($_.FullName):$($_.LinkType)" }) -join ';')
   throw ("Settings flow failed: $What. config enabled=[$($config.Enabled -join ',')] " +
     "default=$($config.Default) rows=[$((Get-RowIds) -join ',')] processes=[$processes] status=$status")
 }
