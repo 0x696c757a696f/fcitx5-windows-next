@@ -35,8 +35,18 @@ As-User @"
 foreach (`$id in 'fcitx5-hangul', 'fcitx5-chewing') { & '$control' --packages-install `$id | Out-Null; "`$id=`$LASTEXITCODE" }
 "@
 As-User "& C:\Fcitx5\bin\fcitx5-launcher.exe --background" -NoWait | Out-Null
-Start-Sleep 5
+Start-Sleep 6
+Get-Process fcitx5* -IncludeUserName | ForEach-Object { "proc $($_.Name) $($_.Id) $($_.UserName) $($_.Path)" }
 As-User "& '$control' --status"
+$gen = Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-launcher.exe | Select-Object -First 1
+As-User @"
+`$p = Start-Process '$($gen.FullName)' -ArgumentList '--background' -PassThru -RedirectStandardError C:\t\launcher.err -RedirectStandardOutput C:\t\launcher.out
+Start-Sleep 6
+"exited=`$(`$p.HasExited) code=`$(if (`$p.HasExited) { `$p.ExitCode })"
+Get-Content C:\t\launcher.err, C:\t\launcher.out
+& '$control' --status
+"@
+Get-ChildItem "$data" -Recurse -Include *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_ -Tail 30 }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -98,8 +108,12 @@ As-User "& C:\Fcitx5\bin\fcitx5-config.exe" -NoWait | Out-Null
 Start-Sleep 8
 Step '01-open'
 $add = Find 'Add' 'Button'
-if ($add) { ClickAt $add -110 }
-Step '02-dropdown-open'
+if ($add) { ClickAt $add -56 }
+Step '02-chevron-clicked'
+[System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1
+Step '02b-down-key'
+[System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep 1
+Step '02c-space-key'
 $h = Find 'Hangul'
 if (-not $h) { $h = Find '한국어' }
 if ($h) { ClickAt $h; Step '03-hangul-picked'; Invoke-Named 'Add'; Step '04-hangul-added' } else { '!! Hangul not offered' }
