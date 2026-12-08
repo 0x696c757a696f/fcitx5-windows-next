@@ -22,6 +22,8 @@
 //! * `--chttrans`             — Ctrl+Shift+F toggle, pinyin "shu", 書 commit
 //! * `--i18n`                 — Settings language zh-CN: option pages and addon
 //!   names come back in Chinese, and Rime's data directories resolve
+//! * `--hangul`               — the installed Hangul plugin package is loaded and,
+//!   as the profile's default input method, composes "gks" into 한
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
 #![warn(clippy::undocumented_unsafe_blocks)]
 
@@ -72,6 +74,7 @@ struct Flags {
     typing_fuzz: bool,
     chttrans: bool,
     i18n: bool,
+    hangul: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -91,11 +94,13 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--typing-fuzz" => flags.typing_fuzz = true,
             "--chttrans" => flags.chttrans = true,
             "--i18n" => flags.i18n = true,
+            "--hangul" => flags.hangul = true,
             _ => return None,
         }
     }
     if flags.safe_mode && flags.first_run_rime
         || flags.i18n && (flags.safe_mode || flags.first_run_rime)
+        || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
     {
         return None;
     }
@@ -1276,9 +1281,64 @@ fn run_i18n_main(engine_path: &Path) -> Result<(), String> {
     result
 }
 
+/// A plugin package installed through the package manager must load with the
+/// engine: its addon is enabled, its data files resolve, and it types.
+fn run_hangul(client: &mut EngineClient) -> Result<(), String> {
+    let context = 0x4841_4E47_554C_u64;
+    let mut last = None;
+    // Dubeolsik: g = ㅎ, k = ㅏ, s = ㄴ.
+    for key in [b'G' as u32, b'K' as u32, b'S' as u32] {
+        let outcome = client
+            .process_key(context, key, 0, 0)
+            .ok_or("Hangul input transport failed")?;
+        if !outcome.handled {
+            let status = client.query_status();
+            return Err(format!(
+                "Hangul key was not handled; current input method: {}",
+                status.map_or_else(|| "unknown".to_owned(), |s| utf8(&s.input_method_id))
+            ));
+        }
+        last = Some(outcome);
+    }
+    let typed = last.expect("three Hangul keys");
+    if typed.preedit != "한".as_bytes() {
+        return Err(format!(
+            "Hangul composed {} instead of 한",
+            utf8(&typed.preedit)
+        ));
+    }
+    let committed = client
+        .process_key(context, VK_SPACE, 0, 0)
+        .ok_or("Hangul commit transport failed")?;
+    if committed.commit != "한".as_bytes() || !committed.preedit.is_empty() {
+        return Err(format!(
+            "Space committed {} with preedit {} instead of 한",
+            utf8(&committed.commit),
+            utf8(&committed.preedit)
+        ));
+    }
+    Ok(())
+}
+
+fn run_hangul_main(engine_path: &Path) -> Result<(), String> {
+    let mut process = start_and_settle(engine_path, 1, false, 0, None, false)?;
+    let identity = identity_security()?;
+    let mut client = connect_engine(&identity, engine_path)?;
+    let result = run_hangul(&mut client);
+    client.close();
+    process.request_stop();
+    if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+        return Err("real engine did not stop after the Hangul check".to_owned());
+    }
+    result
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.i18n {
         return run_i18n_main(engine_path);
+    }
+    if flags.hangul {
+        return run_hangul_main(engine_path);
     }
     let engine_stderr = std::env::temp_dir().join(format!(
         "fcitx5-real-engine-{}.stderr.log",

@@ -17,9 +17,9 @@ use crate::{
     parse_signature_envelope, parse_trusted_keys, read_installed_lockfile,
     read_repository_sequence_state, sha256_digest, stage_validated_archive_zip, update,
     verify_installed_packages_for_repair, verify_repository_index_envelope_with_policy,
-    write_repository_sequence_state, PackageId, PackageType, RepositoryEntry, RepositoryIndex,
-    RepositorySequenceState, RepositoryVerificationPolicy, SignedObject, TrustedKey,
-    MAX_MANIFEST_BYTES,
+    write_repository_sequence_state, HexDigest32, PackageId, PackageType, RepositoryEntry,
+    RepositoryIndex, RepositorySequenceState, RepositoryVerificationPolicy, SignedObject,
+    TrustedKey, MAX_MANIFEST_BYTES,
 };
 
 const MAXIMUM_REPOSITORY_SIGNATURE_BYTES: u64 = 64 * 1024;
@@ -133,6 +133,19 @@ pub fn activate_verified_staged_payload(
 pub trait RepositoryTransport {
     /// Fetches one HTTPS resource after the façade has validated its endpoint.
     fn fetch(&mut self, url: &str, maximum_bytes: u64) -> Result<Vec<u8>, PackageFacadeError>;
+
+    /// Fetches a package archive whose SHA-256 the verified index names. Archives are far
+    /// larger than signed metadata, so a transport with per-kind size budgets must not
+    /// treat them as metadata.
+    fn fetch_archive(
+        &mut self,
+        url: &str,
+        sha256: &HexDigest32,
+        maximum_bytes: u64,
+    ) -> Result<Vec<u8>, PackageFacadeError> {
+        let _ = sha256;
+        self.fetch(url, maximum_bytes)
+    }
 }
 
 /// Production adapter that delegates HTTPS transfer to the unelevated downloader executable.
@@ -155,8 +168,36 @@ impl DownloaderRepositoryTransport {
     }
 }
 
-impl RepositoryTransport for DownloaderRepositoryTransport {
-    fn fetch(&mut self, url: &str, maximum_bytes: u64) -> Result<Vec<u8>, PackageFacadeError> {
+/// Arguments for one `fcitx5-downloader` transfer. The downloader allows signed metadata
+/// only 1 MiB; a package archive is checked against its index hash under the archive budget.
+fn downloader_arguments(
+    url: &str,
+    sha256: Option<&HexDigest32>,
+    destination: &Path,
+) -> Vec<std::ffi::OsString> {
+    let mut arguments = Vec::with_capacity(4);
+    match sha256 {
+        Some(sha256) => {
+            arguments.push("--download".into());
+            arguments.push(url.into());
+            arguments.push(sha256.as_str().into());
+        }
+        None => {
+            arguments.push("--download-signed-metadata".into());
+            arguments.push(url.into());
+        }
+    }
+    arguments.push(destination.as_os_str().to_owned());
+    arguments
+}
+
+impl DownloaderRepositoryTransport {
+    fn download(
+        &mut self,
+        url: &str,
+        sha256: Option<&HexDigest32>,
+        maximum_bytes: u64,
+    ) -> Result<Vec<u8>, PackageFacadeError> {
         validate_https_repository_url(url)?;
         fs::create_dir_all(&self.scratch_root).map_err(|error| {
             PackageFacadeError::new(
@@ -176,9 +217,7 @@ impl RepositoryTransport for DownloaderRepositoryTransport {
         }
         let mut command = Command::new(&self.downloader_path);
         command
-            .arg("--download-signed-metadata")
-            .arg(url)
-            .arg(&destination)
+            .args(downloader_arguments(url, sha256, &destination))
             .stdin(Stdio::null())
             .stdout(Stdio::null());
         // The downloader is a console program. Control runs without a console, so without
@@ -206,6 +245,21 @@ impl RepositoryTransport for DownloaderRepositoryTransport {
             .map_err(|error| PackageFacadeError::new(error.code, error.message));
         let _ = fs::remove_file(&destination);
         result
+    }
+}
+
+impl RepositoryTransport for DownloaderRepositoryTransport {
+    fn fetch(&mut self, url: &str, maximum_bytes: u64) -> Result<Vec<u8>, PackageFacadeError> {
+        self.download(url, None, maximum_bytes)
+    }
+
+    fn fetch_archive(
+        &mut self,
+        url: &str,
+        sha256: &HexDigest32,
+        maximum_bytes: u64,
+    ) -> Result<Vec<u8>, PackageFacadeError> {
+        self.download(url, Some(sha256), maximum_bytes)
     }
 }
 
@@ -405,7 +459,11 @@ impl PackageCoreFacade {
                 let archive = if cached_archive.is_file() {
                     read_bounded_file(&cached_archive, MAXIMUM_ARCHIVE_BYTES)?
                 } else {
-                    transport.fetch(entry.download_url(), MAXIMUM_ARCHIVE_BYTES)?
+                    transport.fetch_archive(
+                        entry.download_url(),
+                        entry.sha256(),
+                        MAXIMUM_ARCHIVE_BYTES,
+                    )?
                 };
                 ensure_bound(&archive, MAXIMUM_ARCHIVE_BYTES, "package archive")?;
                 if sha256_digest(&archive) != *entry.sha256() {
@@ -1779,4 +1837,30 @@ fn read_transaction_state(
             )
         })?;
     Ok(state)
+}
+
+#[cfg(test)]
+mod downloader_argument_tests {
+    use super::*;
+
+    #[test]
+    fn package_archives_are_downloaded_by_hash_not_as_signed_metadata() {
+        let sha256 = HexDigest32::parse(&"ab".repeat(32)).expect("digest");
+        let destination = Path::new("C:/scratch/repository-0.download");
+        let archive =
+            downloader_arguments("https://example.test/a.fcpkg", Some(&sha256), destination);
+        assert_eq!(
+            archive,
+            [
+                "--download",
+                "https://example.test/a.fcpkg",
+                sha256.as_str(),
+                "C:/scratch/repository-0.download"
+            ]
+            .map(std::ffi::OsString::from)
+        );
+        let metadata = downloader_arguments("https://example.test/index.json", None, destination);
+        assert_eq!(metadata[0], "--download-signed-metadata");
+        assert_eq!(metadata.len(), 3);
+    }
 }

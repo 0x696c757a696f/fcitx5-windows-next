@@ -151,9 +151,25 @@ layout_type = "scroll"
 page_size = 6
 [fonts.candidate]
 families = ["Microsoft YaHei"]
+[input_methods]
+enabled = ["pinyin", "shuangpin"]
+default = "shuangpin"
 '@, [Text.UTF8Encoding]::new($false))
       & (Join-Path $app 'bin/fcitx5-control.exe') --apply-config $presentationSource
       if ($LASTEXITCODE -ne 0) { throw 'Portable config apply failed.' }
+      # The engine must read the config.toml that Settings and Control write
+      # in the portable data directory, not one beside Fcitx's own data.
+      # The engine's Fcitx log shares the output; the answer is the JSON line.
+      $methodsOutput = @(& (Join-Path $app 'bin/fcitx5-control.exe') --get-input-methods 2>$null)
+      $exitCode = $LASTEXITCODE
+      $methods = $methodsOutput | Where-Object { "$_".StartsWith('{') } | Select-Object -Last 1 |
+        ConvertFrom-Json
+      $selected = @($methods.input_methods | Where-Object selected | ForEach-Object id)
+      if ($exitCode -ne 0 -or -not $methods -or
+          @($methods.input_methods | ForEach-Object id) -notcontains 'shuangpin' -or
+          $selected -notcontains 'shuangpin') {
+        throw "Portable engine ignored the configured input methods: $($methodsOutput | Select-Object -Last 3)"
+      }
       $configMarker = [IO.File]::ReadAllText((Join-Path $app 'data/config.toml'))
       if ($configMarker -notmatch 'mode = "dark"' -or
           $configMarker -notmatch 'layout_type = "scroll"' -or

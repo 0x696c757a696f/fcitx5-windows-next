@@ -50,7 +50,7 @@ jobs:
             fi
           }
 
-          for workflow in core.yml preview-package.yml auto-merge.yml update-dependencies.yml \
+          for workflow in core.yml preview-package.yml auto-merge.yml update-dependencies.yml release-smoke.yml \
                           update-fork-plugins.yml sync-upstream.yml refresh-plugin-index.yml; do
             latest=$(gh run list --workflow "$workflow" --branch main --limit 20 \
               --json status,conclusion,url,workflowName --jq '
