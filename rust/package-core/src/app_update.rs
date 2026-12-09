@@ -714,8 +714,8 @@ mod tests {
     fn the_published_v0_1_6_release_manifest_verifies_against_the_shipped_keyring() {
         let keyring = include_str!("../../../security/trusted-keys.template.json");
         let keys = crate::parse_trusted_keys(keyring).unwrap();
-        let manifest = include_bytes!("../tests/fixtures/release-manifest-0.1.6.json");
-        let signature = include_str!("../tests/fixtures/release-manifest-0.1.6.sig.json");
+        let manifest = include_bytes!("../tests/fixtures/release-manifest-0.1.6.json.bin");
+        let signature = include_str!("../tests/fixtures/release-manifest-0.1.6.sig.json.bin");
         let verified = verify_release_manifest(manifest, signature, &keys).unwrap();
         assert_eq!(verified.version.as_str(), "0.1.6");
         assert_eq!(verified.channel, "stable");
