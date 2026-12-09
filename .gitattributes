@@ -13,3 +13,6 @@
 *.exe binary
 *.lib binary
 *.pdb binary
+
+# Signed release metadata: the signature covers the exact bytes.
+rust/package-core/tests/fixtures/release-manifest-* binary
