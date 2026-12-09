@@ -87,7 +87,9 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "--packages-list|--packages-detail ID|--packages-refresh [HTTPS_BASE]|",
     "--packages-install ID|--packages-update ID|",
     "--packages-state ID enabled|disabled|--packages-remove ID|",
-    "--packages-repair|--get-tsf-guard|--reset-tsf-guard|--schema|--version\n"
+    "--packages-repair|--app-update-status|--app-update-check|--app-update-install|",
+    "--app-update-auto [--at-start]|--app-update-set automatic|prereleases on|off|",
+    "--get-tsf-guard|--reset-tsf-guard|--schema|--version\n"
 );
 const CONTROL_FILE_READ_INVALID_FILE: i32 = 1;
 const CONTROL_FILE_READ_IO_ERROR: i32 = 2;

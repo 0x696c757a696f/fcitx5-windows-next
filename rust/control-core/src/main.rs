@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod app_update;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -64,6 +66,7 @@ enum Command {
     PackagesState(String, PackageLifecycleState),
     PackagesRemove(String),
     PackagesRepair,
+    AppUpdate(app_update::AppUpdateCommand),
 }
 
 struct Failure {
@@ -302,6 +305,41 @@ fn parse() -> Result<(PathBuf, Command), ()> {
             Some("--packages-repair") if command.is_none() => {
                 command = Some(Command::PackagesRepair);
                 index += 1;
+            }
+            Some("--app-update-status") if command.is_none() => {
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Status));
+                index += 1;
+            }
+            Some("--app-update-check") if command.is_none() => {
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Check));
+                index += 1;
+            }
+            Some("--app-update-install") if command.is_none() => {
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Install));
+                index += 1;
+            }
+            Some("--app-update-auto") if command.is_none() => {
+                let at_start = arguments
+                    .get(index + 1)
+                    .is_some_and(|argument| argument == "--at-start");
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Auto {
+                    at_start,
+                }));
+                index += 1 + usize::from(at_start);
+            }
+            Some("--app-update-set") if command.is_none() => {
+                let switch =
+                    app_update::AppUpdateSwitch::parse(&text_argument(&arguments, index + 1)?)
+                        .ok_or(())?;
+                let value = match text_argument(&arguments, index + 2)?.as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(()),
+                };
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Set(
+                    switch, value,
+                )));
+                index += 3;
             }
             _ => return Err(()),
         }
@@ -698,12 +736,24 @@ fn install_or_update_package(data_root: &std::path::Path, id: &str) -> Result<()
     Ok(())
 }
 
+/// The product version this build was released as.
+fn product_version() -> &'static str {
+    option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
+fn release_channel() -> &'static str {
+    option_env!("FCITX_RELEASE_CHANNEL_NAME").unwrap_or("stable")
+}
+
 fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
     match command {
-        Command::Version => println!(
-            "{}",
-            option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
-        ),
+        Command::Version => println!("{}", product_version()),
+        Command::AppUpdate(command) => {
+            let output = app_update::run(&data_root, command).map_err(Failure::package)?;
+            if !output.is_empty() {
+                println!("{output}");
+            }
+        }
         Command::Schema => println!("{}", control_schema_json()),
         Command::Status => {
             let store = FileStore::new();

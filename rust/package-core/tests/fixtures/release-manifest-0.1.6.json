@@ -1,0 +1,290 @@
+{
+  "format_version": 1,
+  "product": "fcitx5-windows-next",
+  "version": "0.1.6",
+  "channel": "stable",
+  "source_commit": "03672a1c2a8acc679a5853d57ff83940bed54575",
+  "build_once_stage_manifest_sha256": "7747f97eb702d029e4981ab99c1e4cd253b8cfc5b38e903cad3047a5425c531b",
+  "artifacts": [
+    {
+      "name": "fcitx5-windows-0.1.6-portable.zip",
+      "size": 99558733,
+      "sha256": "450b6ed7445c3304225863ef263092b0b0d7887c92017df9b609c902a7263186"
+    },
+    {
+      "name": "fcitx5-windows-0.1.6-setup.exe",
+      "size": 75994131,
+      "sha256": "a03539f6c0009404634651a5ef1e16144b5e7b0b4b83a053629eeba92a67a92e"
+    },
+    {
+      "name": "fcitx5-windows-0.1.6.spdx.json",
+      "size": 762738,
+      "sha256": "4f27f9fbd5dcc5c3c51e190c5834eaa8a7acfd0c39203796374acab3ffd42a41"
+    },
+    {
+      "name": "fcitx5-anthy-0.1.6-x64.fcpkg",
+      "size": 7036486,
+      "sha256": "f43310f75e3aeb9b30a00603080dce103590c5d6e955cc80dfdf3f9d8c2e4a31"
+    },
+    {
+      "name": "fcitx5-bamboo-0.1.6-x64.fcpkg",
+      "size": 1032126,
+      "sha256": "7e569c8a565a76aa196facf73b9ce565990a8682d17458df33d5d8f096658dd6"
+    },
+    {
+      "name": "fcitx5-chewing-0.1.6-x64.fcpkg",
+      "size": 3097396,
+      "sha256": "fd6d73b6dcde4f48631260db69bc8592817f5c39ada15209d08b792a6782c76b"
+    },
+    {
+      "name": "fcitx5-chinese-addons-cangjie-0.1.6-any.fcpkg",
+      "size": 180834,
+      "sha256": "461d091ab612f523ae0464fe97d5eb080b7df9bb170b69deb72fb260b68f493b"
+    },
+    {
+      "name": "fcitx5-chinese-addons-db-0.1.6-any.fcpkg",
+      "size": 152260,
+      "sha256": "cd8913d4fef0e0c63c959cb408850fb057325f66e7dda639ce9686518d5cc928"
+    },
+    {
+      "name": "fcitx5-chinese-addons-erbi-0.1.6-any.fcpkg",
+      "size": 1336585,
+      "sha256": "32d3a3b0a15843d225cc82b1f4bfdcb7b014efaed89ea4088e5d7c0a85aae972"
+    },
+    {
+      "name": "fcitx5-chinese-addons-qxm-0.1.6-any.fcpkg",
+      "size": 487431,
+      "sha256": "e22b397d6a406bfa27d7a6eb671072ad009a8496157bf515f050ea25afbf5436"
+    },
+    {
+      "name": "fcitx5-chinese-addons-wanfeng-0.1.6-any.fcpkg",
+      "size": 1407063,
+      "sha256": "17d76940f958c7f64c1d0afad5226979bdf5ccf7f80fea8715db0aaad0866b2b"
+    },
+    {
+      "name": "fcitx5-chinese-addons-wbpy-0.1.6-any.fcpkg",
+      "size": 5567071,
+      "sha256": "aa3b2012c926833b8321412a06da04399a95f1414f0e30d6bdd91ebf39cf796e"
+    },
+    {
+      "name": "fcitx5-chinese-addons-wbx-0.1.6-any.fcpkg",
+      "size": 1768741,
+      "sha256": "336372d2ce9ed5742b4461e27758e43a97d5169510db36fbb0d76e2ac639b4e8"
+    },
+    {
+      "name": "fcitx5-chinese-addons-zrm-0.1.6-any.fcpkg",
+      "size": 1097545,
+      "sha256": "0bc3431cbc5184de0ea01718030daeb0234e9cf5bd825fdfc645fe6fa6e8e10c"
+    },
+    {
+      "name": "fcitx5-cskk-0.1.6-x64.fcpkg",
+      "size": 2522498,
+      "sha256": "fa390c82c217a7662062237f8321805f4ec6fa6f4e42adc1b5319af42cd5c11b"
+    },
+    {
+      "name": "fcitx5-hallelujah-0.1.6-x64.fcpkg",
+      "size": 12591977,
+      "sha256": "7e352a3351848f74fe5a2a3aade493df6706d230ad0031eaa87129b854d3b58c"
+    },
+    {
+      "name": "fcitx5-hangul-0.1.6-x64.fcpkg",
+      "size": 2721698,
+      "sha256": "15574a22d485d75a33120632148a12e4b0164a617415f887deb89f28a7d6e077"
+    },
+    {
+      "name": "fcitx5-jyutping-0.1.6-x64.fcpkg",
+      "size": 17012610,
+      "sha256": "9dfc62c4118c5322332246971bf72be47c2ba2a4471170607c4cc32ca96dc7eb"
+    },
+    {
+      "name": "fcitx5-keyman-0.1.6-x64.fcpkg",
+      "size": 733184,
+      "sha256": "83650a1a939b660c6c3376cec1128cf63d79a44929500cd601eab3eeb0c675f8"
+    },
+    {
+      "name": "fcitx5-kkc-0.1.6-x64.fcpkg",
+      "size": 20527229,
+      "sha256": "63087917a07edc91684e4f1f3a33b3e536579728f3726b5e0d0f814afbf9b8ac"
+    },
+    {
+      "name": "fcitx5-lua-0.1.6-x64.fcpkg",
+      "size": 44040,
+      "sha256": "de565ec406d5982b4162d2e26eb7693dccb3a03e0b71f16efa85b10ccb5c09c8"
+    },
+    {
+      "name": "fcitx5-m17n-0.1.6-x64.fcpkg",
+      "size": 3473532,
+      "sha256": "5956180612480fd796682e459feb2351652222d1ce9bc746fc4e3699d72d0f7c"
+    },
+    {
+      "name": "fcitx5-mozc-0.1.6-x64.fcpkg",
+      "size": 15691463,
+      "sha256": "0486538b7be233f093fea18ce6b22318aa408fdd903b9cf452c35a32662b1c77"
+    },
+    {
+      "name": "fcitx5-rime-0.1.6-x64.fcpkg",
+      "size": 76355,
+      "sha256": "3a78a35c7e8daade91067c9a8095300c3c408c3c9e6166318f277d1abd3e69d9"
+    },
+    {
+      "name": "fcitx5-sayura-0.1.6-x64.fcpkg",
+      "size": 60966,
+      "sha256": "63bbe388519aa0fd08fb2777e42506e93ccc57795d7a299adc47dd21b64eeda7"
+    },
+    {
+      "name": "fcitx5-skk-0.1.6-x64.fcpkg",
+      "size": 4682371,
+      "sha256": "6006f71b0ae8bd24f780daeaa45f00c7391c1a6341171974337d4e8e915b8ec1"
+    },
+    {
+      "name": "fcitx5-table-amharic-0.1.6-any.fcpkg",
+      "size": 17923,
+      "sha256": "145c29d0f3b33fbfbe922ff71d7f83a34245243036bfce4e9b9194e7a4e4cfd4"
+    },
+    {
+      "name": "fcitx5-table-arabic-0.1.6-any.fcpkg",
+      "size": 8449,
+      "sha256": "3abbaa4bf7cba98469078a6f42033c71d976397fa9aa96bcf134d049b3f50ccd"
+    },
+    {
+      "name": "fcitx5-table-array-0.1.6-any.fcpkg",
+      "size": 2162715,
+      "sha256": "d0e0cafdd56670145eadb5b95b8a78cd74e9de02bc0986c0756544a97ad91027"
+    },
+    {
+      "name": "fcitx5-table-boshiamy-0.1.6-any.fcpkg",
+      "size": 640303,
+      "sha256": "162f4e98e11cea065955442fe2e70b127e6feb46cdf334e943943c45c5eb05e6"
+    },
+    {
+      "name": "fcitx5-table-cangjie-0.1.6-any.fcpkg",
+      "size": 4037289,
+      "sha256": "4dfe141368c05957ac47fde75eaf3b220f31ca65a29801284cfecab3c2596ca1"
+    },
+    {
+      "name": "fcitx5-table-cantonese-0.1.6-any.fcpkg",
+      "size": 785432,
+      "sha256": "c422e7746f185fc70dd38539371754018ac9cd06ef5fac15e8773c6cb47d55dc"
+    },
+    {
+      "name": "fcitx5-table-cns11643-0.1.6-any.fcpkg",
+      "size": 1198417,
+      "sha256": "42389d8e6178004a986680a02a61f4dea1806a1f0e58b688e2eefaa2f5880543"
+    },
+    {
+      "name": "fcitx5-table-compose-0.1.6-any.fcpkg",
+      "size": 14240,
+      "sha256": "a6c683710b09f0eb6df32c64625bb7416fe0f749aaebb5e95952b5cad9431d2e"
+    },
+    {
+      "name": "fcitx5-table-emoji-0.1.6-any.fcpkg",
+      "size": 24212,
+      "sha256": "2870983aa35a7216d7727c9c480b8064f4a54177fa6a6f867912d3830a87d5ac"
+    },
+    {
+      "name": "fcitx5-table-ipa-x-sampa-0.1.6-any.fcpkg",
+      "size": 10392,
+      "sha256": "ab90ac42956139da086bb4fba78352172a551157269c7c0a3fe4fdde2e764211"
+    },
+    {
+      "name": "fcitx5-table-latex-0.1.6-any.fcpkg",
+      "size": 17939,
+      "sha256": "cee6622ead1d14c39996d8a9cbe0f257dbe00c649d961565f24a39db2426f550"
+    },
+    {
+      "name": "fcitx5-table-malayalam-phonetic-0.1.6-any.fcpkg",
+      "size": 47058,
+      "sha256": "8ec26795acd0102fc6fdd5a85afefacc200c9cf010a2233494f0fb6e6c6584df"
+    },
+    {
+      "name": "fcitx5-table-quick-0.1.6-any.fcpkg",
+      "size": 3906797,
+      "sha256": "f72befd166597221a52fdf0c33f4f497cc5dbcb94c74771f801827c3b49715d4"
+    },
+    {
+      "name": "fcitx5-table-rustrad-0.1.6-any.fcpkg",
+      "size": 7437,
+      "sha256": "489dfda846149f4b2c5fe1e6f707c2f4fd69df11d91138ab380667d35686ff3f"
+    },
+    {
+      "name": "fcitx5-table-stroke-0.1.6-any.fcpkg",
+      "size": 1968010,
+      "sha256": "5f4aa4b5e22b0577d45024c7b16ddaaea8ac7cf079e3d8cba469cc0160722126"
+    },
+    {
+      "name": "fcitx5-table-tamil-remington-0.1.6-any.fcpkg",
+      "size": 11718,
+      "sha256": "732d825327374908bde1b894d83670b8b009d65c8737db83ac039af64c6723b5"
+    },
+    {
+      "name": "fcitx5-table-thai-0.1.6-any.fcpkg",
+      "size": 7796,
+      "sha256": "bf391ef5fb15b32b1fa0e20e68ae9e72368f09e6392b90e86c73bc097cec6445"
+    },
+    {
+      "name": "fcitx5-table-translit-0.1.6-any.fcpkg",
+      "size": 8127,
+      "sha256": "2f40b3760a90aad50e6274c1a0281e6d69e31b109d45a68c405e110be982cd81"
+    },
+    {
+      "name": "fcitx5-table-translit-ua-0.1.6-any.fcpkg",
+      "size": 8096,
+      "sha256": "4111517b7c24dc66ed22f2746ba1f3e75e4bef8fc5b8941589882e30526cae43"
+    },
+    {
+      "name": "fcitx5-table-viqr-0.1.6-any.fcpkg",
+      "size": 9255,
+      "sha256": "076ad1c9dad68862085886adb71462132ba9e63c508273c2a440189d43977397"
+    },
+    {
+      "name": "fcitx5-table-wu-0.1.6-any.fcpkg",
+      "size": 337379,
+      "sha256": "bfe38292c1f320427530ce54408064e1c25ee1ad039cf2c5d5c0f16b8b773a73"
+    },
+    {
+      "name": "fcitx5-table-wubi86-0.1.6-any.fcpkg",
+      "size": 3370087,
+      "sha256": "0a5812c8ac07cd0610ce1e851592f61e8e6abbafeef3ac227d3cea360d772c46"
+    },
+    {
+      "name": "fcitx5-table-wubi98-0.1.6-any.fcpkg",
+      "size": 14389165,
+      "sha256": "43a3a51461b17ac998619209ddb296b0058821bd0a475f99e96d3ccba7758fa5"
+    },
+    {
+      "name": "fcitx5-table-yawerty-0.1.6-any.fcpkg",
+      "size": 7355,
+      "sha256": "f5b9136cfe7eb849df3cd9caa557e37f4135295e6d8a5a2404d685293db1b1d1"
+    },
+    {
+      "name": "fcitx5-table-zhengma-0.1.6-any.fcpkg",
+      "size": 12320495,
+      "sha256": "3ec3967ebfb7bde49b64ce7821cf048563c67097cf538535fd0d056314395329"
+    },
+    {
+      "name": "fcitx5-thai-0.1.6-x64.fcpkg",
+      "size": 101971,
+      "sha256": "f3982cb36de09f08b81440472edbbc779ea8b2eb8c7b78855ff1c5a263c55cfa"
+    },
+    {
+      "name": "fcitx5-unikey-0.1.6-x64.fcpkg",
+      "size": 86515,
+      "sha256": "0e471df1a070e8c5d4e879eeca708c9f4828f996ee9433ecbdd2aa8137552361"
+    },
+    {
+      "name": "fcitx5-zhuyin-0.1.6-x64.fcpkg",
+      "size": 12246472,
+      "sha256": "6aa54724d29535c03fc2f79368538e3b86a34176a807dc10557894967da05ac8"
+    },
+    {
+      "name": "index.json",
+      "size": 20640,
+      "sha256": "4b2c275963c60762df77fec457be81e97abe94bd2cd3875677bf12e3e7c0d4bb"
+    },
+    {
+      "name": "index.sig.json",
+      "size": 4778,
+      "sha256": "c9a58ea7a27769b47b8d95477e717eec41e4e02ecfa27c0a37cfb927d986edf2"
+    }
+  ]
+}

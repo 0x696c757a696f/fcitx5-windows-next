@@ -11,6 +11,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
+pub mod app_update;
 mod catalog;
 #[cfg(windows)]
 pub mod data_pack;
