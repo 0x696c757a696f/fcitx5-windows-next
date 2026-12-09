@@ -943,6 +943,58 @@ fn background(path: &Path) -> ProcessCommand {
     command
 }
 
+/// First automatic update run after the launcher starts: late enough to stay
+/// out of the way of sign-in, early enough that an update downloaded earlier
+/// is installed in the same session.
+const APP_UPDATE_FIRST_RUN_MS: u64 = 3 * 60 * 1000;
+/// Later runs. Control itself checks the network at most once a day.
+const APP_UPDATE_INTERVAL_MS: u64 = 6 * 60 * 60 * 1000;
+
+/// Runs `fcitx5-control --app-update-auto` now and then. Control decides
+/// whether updates are on, due and allowed for this installation; the
+/// launcher only provides the long-running clock.
+struct AppUpdateTimer {
+    control: PathBuf,
+    next_run: u64,
+    first: bool,
+    running: Option<Child>,
+}
+
+impl AppUpdateTimer {
+    fn new(directory: &Path, now: u64) -> Self {
+        Self {
+            control: directory.join("fcitx5-control.exe"),
+            next_run: now.saturating_add(APP_UPDATE_FIRST_RUN_MS),
+            first: true,
+            running: None,
+        }
+    }
+
+    fn tick(&mut self, now: u64) {
+        if let Some(child) = self.running.as_mut() {
+            if matches!(child.try_wait(), Ok(None)) {
+                return;
+            }
+            self.running = None;
+        }
+        if now < self.next_run {
+            return;
+        }
+        self.next_run = now.saturating_add(APP_UPDATE_INTERVAL_MS);
+        if !self.control.is_file() {
+            return;
+        }
+        let mut command = background(&self.control);
+        command.arg("--app-update-auto");
+        if std::mem::take(&mut self.first) {
+            command.arg("--at-start");
+        }
+        // Not in the launcher's job: an installer it starts retires this
+        // launcher, and must not be killed with it.
+        self.running = command.spawn().ok();
+    }
+}
+
 fn assign(job: &JobObject, child: &mut Child, label: &str) -> Result<(), LauncherError> {
     job.assign_process(child.as_handle()).map_err(|error| {
         let _ = child.kill();
@@ -1258,6 +1310,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
         .map(|name| NamedEvent::create(name, &security))
         .transpose()
         .map_err(|error| LauncherError::Runtime(format!("launcher-ready event failed: {error}")))?;
+    let mut app_update = AppUpdateTimer::new(directory, launcher_tick_milliseconds());
     let mut machine = Fcitx5LauncherMachine {
         snapshot: startup.snapshot,
         engine_state: EngineState::Stopped as u32,
@@ -1343,6 +1396,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                 }
             }
         }
+        app_update.tick(now);
         if let Some(event) = &launcher_ready {
             event.signal().map_err(|error| {
                 LauncherError::Runtime(format!("launcher-ready signal failed: {error}"))

@@ -13,3 +13,7 @@
 *.exe binary
 *.lib binary
 *.pdb binary
+
+# Signed release metadata (kept as .bin, outside the LF text check): the
+# signature covers the exact bytes, CRLF included.
+rust/package-core/tests/fixtures/release-manifest-* binary

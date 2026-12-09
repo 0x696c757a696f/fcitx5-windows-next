@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod app_update_card;
 mod design;
 mod fcitx_config;
 mod fcitx_config_page;
@@ -25,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use app_update_card::AppUpdateCard;
 use fcitx5_config_core::{
     CandidateOrientation as CoreCandidateOrientation, ConfigCommand, ConfigCore, ConfigEdit,
     ConfigField, ConfigSnapshot, FileStore, OverflowBehavior as CoreOverflowBehavior,
@@ -1858,7 +1860,7 @@ fn windui_settings_root(
     candidate_status: WindUiSignal<String>,
     input_method_choices: Vec<InputMethodChoice>,
     engine_restart_sender: WindUiSender<Result<(), String>>,
-    (fcitx_pages, rime_page): (FcitxConfigPages, RimePage),
+    (fcitx_pages, rime_page, update_card): (FcitxConfigPages, RimePage, AppUpdateCard),
     locale: LocaleCatalog,
 ) -> WindUiElement {
     candidate_status.set(locale.text("settings.candidate.draft_loaded"));
@@ -1942,7 +1944,8 @@ fn windui_settings_root(
             ))
             .child(input_method_settings)
             .child(windui_sign_in_startup_settings(&locale))
-            .child(windui_excluded_apps_settings(&locale)),
+            .child(windui_excluded_apps_settings(&locale))
+            .child(update_card.element(&locale)),
     );
 
     let appearance_page = WindUiElement::scroll().fill().child(
@@ -3758,9 +3761,11 @@ fn run_windui_settings_window(
         settings_installation_root().unwrap_or_default(),
         locale.clone(),
     );
+    let update_card = AppUpdateCard::new(&mut app, locale.clone());
     if !screenshot_from_args {
         fcitx_pages.refresh_lists();
         rime_page.load();
+        update_card.load();
     }
     app = app.on_interval(SETTINGS_TICK, run_settings_ticks);
     let input_method_choices = installed_input_method_choices(&locale);
@@ -3773,7 +3778,7 @@ fn run_windui_settings_window(
         candidate_status,
         input_method_choices,
         restart_sender,
-        (fcitx_pages, rime_page),
+        (fcitx_pages, rime_page, update_card),
         locale,
     ))
     .run();

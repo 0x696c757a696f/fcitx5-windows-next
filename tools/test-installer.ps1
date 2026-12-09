@@ -210,6 +210,37 @@ try {
   Invoke-Checked (Join-Path $installRoot 'bin/fcitx5-register-x86.exe') `
     @('--status', '--dll', (Join-Path $installRoot 'tsf/x86/fcitx5-tsf.dll'))
 
+  # Self-update: an installer copy owns its updates (portable and managed
+  # copies do not), reports the version it was built as, and keeps the
+  # user's switches. The check itself needs the network and an unelevated
+  # downloader, so it is not run here.
+  $control = Join-Path $installRoot 'bin/fcitx5-control.exe'
+  $updateData = Join-Path $env:TEMP "fcitx5-app-update-smoke-$PID"
+  Remove-Item -LiteralPath $updateData -Recurse -Force -ErrorAction SilentlyContinue
+  try {
+    $builtVersion = (& $control --version | Out-String).Trim()
+    $status = & $control --data-root $updateData --app-update-status | Out-String | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $status.format_version -ne 1 -or $status.current -ne $builtVersion) {
+      throw "fcitx5-control --app-update-status is wrong: $($status | ConvertTo-Json -Compress)"
+    }
+    if (-not $status.supported -and $status.reason -ne 'channel') {
+      throw "An installed copy must own its updates (reason '$($status.reason)')."
+    }
+    if (-not $status.automatic -or $status.ready) {
+      throw 'Automatic updates must default to on with nothing downloaded.'
+    }
+    $status = & $control --data-root $updateData --app-update-set automatic off | Out-String | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $status.automatic) {
+      throw 'fcitx5-control --app-update-set automatic off did not stick.'
+    }
+    & $control --data-root $updateData --app-update-auto --at-start | Out-Null
+    if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath (Join-Path $updateData 'app-update-state.txt'))) {
+      throw 'An automatic update run must do nothing while automatic updates are off.'
+    }
+  } finally {
+    Remove-Item -LiteralPath $updateData -Recurse -Force -ErrorAction SilentlyContinue
+  }
+
   # Re-running the exact installer is the unattended repair path.
   Invoke-Checked (Join-Path $installRoot 'bin/fcitx5-control.exe') @('--shutdown')
   Invoke-ElevatedChecked $installer $setupArguments

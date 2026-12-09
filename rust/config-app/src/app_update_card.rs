@@ -1,0 +1,297 @@
+#![forbid(unsafe_code)]
+
+//! The "Updates" card on the general page: the automatic update switches,
+//! the current state, and buttons to check now or install a downloaded
+//! update. Control does the work (`fcitx5-control --app-update-*`).
+
+use std::ffi::OsString;
+use std::thread;
+
+use serde::Deserialize;
+use windui::prelude::{
+    signal as windui_signal, Align as WindUiAlign, App as WindUiApp, Element as WindUiElement,
+    Role as WindUiRole, Sender as WindUiSender, Signal as WindUiSignal,
+};
+
+use super::design::{SPACE_MD, SPACE_SM, TEXT_XS};
+use super::settings_locale::LocaleCatalog;
+use super::{
+    run_control, run_control_within, windui_settings_card, windui_settings_section_title,
+    CONTROL_TRANSFER_TIMEOUT_MS,
+};
+
+/// `fcitx5-control --app-update-status`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+struct UpdateStatus {
+    format_version: u32,
+    supported: bool,
+    reason: Option<String>,
+    current: Option<String>,
+    automatic: bool,
+    include_prereleases: bool,
+    last_check: u64,
+    available: Option<String>,
+    ready: bool,
+    last_error: Option<String>,
+}
+
+fn parse_status(output: &str) -> Result<UpdateStatus, String> {
+    let status: UpdateStatus = serde_json::from_str(output.trim()).map_err(|e| e.to_string())?;
+    if status.format_version != 1 {
+        return Err("unsupported update status".to_owned());
+    }
+    Ok(status)
+}
+
+enum Operation {
+    Status,
+    Set(&'static str, bool),
+    Check,
+    Install,
+}
+
+impl Operation {
+    fn arguments(&self) -> Vec<OsString> {
+        let on_off = |value: bool| if value { "on" } else { "off" };
+        match self {
+            Self::Status => vec!["--app-update-status".into()],
+            Self::Set(name, value) => vec![
+                "--app-update-set".into(),
+                (*name).into(),
+                on_off(*value).into(),
+            ],
+            Self::Check => vec!["--app-update-check".into()],
+            Self::Install => vec!["--app-update-install".into()],
+        }
+    }
+}
+
+struct Response {
+    installing: bool,
+    result: Result<UpdateStatus, String>,
+}
+
+fn execute(operation: &Operation) -> Result<UpdateStatus, String> {
+    let output = match operation {
+        Operation::Check | Operation::Install => {
+            run_control_within(&operation.arguments(), CONTROL_TRANSFER_TIMEOUT_MS)
+        }
+        _ => run_control(&operation.arguments()),
+    };
+    match output {
+        Ok(output) => parse_status(&output),
+        // The failure is in the state too; show the state when it can be read.
+        Err(error) => match run_control(&Operation::Status.arguments()) {
+            Ok(output) => parse_status(&output).and_then(|status| {
+                if status.last_error.is_some() {
+                    Ok(status)
+                } else {
+                    Err(error)
+                }
+            }),
+            Err(_) => Err(error),
+        },
+    }
+}
+
+/// The text under the switches.
+fn status_text(status: &UpdateStatus, locale: &LocaleCatalog, installing: bool) -> String {
+    if !status.supported {
+        let key = match status.reason.as_deref() {
+            Some("portable") => "update.unsupported.portable",
+            Some("managed") => "update.unsupported.managed",
+            _ => "update.unsupported.channel",
+        };
+        return locale.text(key);
+    }
+    let current = status.current.as_deref().unwrap_or_default();
+    let version = status.available.as_deref().unwrap_or_default();
+    let mut text = if installing {
+        locale.text("update.status.installing")
+    } else if status.ready {
+        locale.format("update.status.ready", &[("version", version)])
+    } else if status.available.is_some() {
+        locale.format("update.status.available", &[("version", version)])
+    } else if status.last_check == 0 {
+        locale.format("update.status.unchecked", &[("current", current)])
+    } else {
+        locale.format("update.status.current", &[("current", current)])
+    };
+    if let Some(error) = status.last_error.as_deref().filter(|_| !installing) {
+        text.push('\n');
+        text.push_str(&locale.format("update.status.error", &[("error", error)]));
+    }
+    text
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct AppUpdateCard {
+    status: WindUiSignal<Option<UpdateStatus>>,
+    text: WindUiSignal<String>,
+    busy: WindUiSignal<bool>,
+    automatic: WindUiSignal<bool>,
+    prereleases: WindUiSignal<bool>,
+    sender: WindUiSignal<Option<WindUiSender<Response>>>,
+}
+
+impl AppUpdateCard {
+    pub(crate) fn new(app: &mut WindUiApp, locale: LocaleCatalog) -> Self {
+        let card = Self {
+            status: windui_signal(None),
+            text: windui_signal(locale.text("update.status.loading")),
+            busy: windui_signal(false),
+            automatic: windui_signal(true),
+            prereleases: windui_signal(true),
+            sender: windui_signal(None),
+        };
+        let sender = app.channel(move |_ctx, response: Response| {
+            card.busy.set(false);
+            match response.result {
+                Ok(status) => {
+                    card.text
+                        .set(status_text(&status, &locale, response.installing));
+                    card.automatic.set(status.automatic);
+                    card.prereleases.set(status.include_prereleases);
+                    card.status.set(Some(status));
+                }
+                Err(error) => card
+                    .text
+                    .set(locale.format("update.status.error", &[("error", &error)])),
+            }
+        });
+        card.sender.set(Some(sender));
+        card
+    }
+
+    pub(crate) fn load(self) {
+        self.start(Operation::Status, None);
+    }
+
+    fn start(self, operation: Operation, message: Option<String>) {
+        let Some(sender) = self.sender.get() else {
+            return;
+        };
+        if let Some(message) = message {
+            self.text.set(message);
+        }
+        self.busy.set(true);
+        thread::spawn(move || {
+            let installing = matches!(operation, Operation::Install);
+            let result = std::panic::catch_unwind(|| execute(&operation))
+                .unwrap_or_else(|_| Err("fcitx5-control.exe".to_owned()));
+            let installing = installing && result.as_ref().is_ok_and(|s| s.last_error.is_none());
+            let _ = sender.send(Response { installing, result });
+        });
+    }
+
+    pub(crate) fn element(self, locale: &LocaleCatalog) -> WindUiElement {
+        let supported = move || {
+            self.status
+                .with(|s| s.as_ref().is_some_and(|s| s.supported))
+        };
+        let idle = move || supported() && !self.busy.get();
+        let ready = move || self.status.with(|s| s.as_ref().is_some_and(|s| s.ready));
+        let check_text = locale.text("update.status.checking");
+        windui_settings_card(
+            WindUiElement::col()
+                .width_match()
+                .spacing(SPACE_MD)
+                .child(windui_settings_section_title(
+                    &locale.text("update.section"),
+                ))
+                .child(WindUiElement::setting_row_desc(
+                    locale.text("update.automatic"),
+                    locale.text("update.automatic_hint"),
+                    WindUiElement::switch(self.automatic)
+                        .enabled_when(idle)
+                        .on_switch_change(move |_, value| {
+                            self.start(Operation::Set("automatic", value), None)
+                        }),
+                ))
+                .child(WindUiElement::setting_row_desc(
+                    locale.text("update.prereleases"),
+                    locale.text("update.prereleases_hint"),
+                    WindUiElement::switch(self.prereleases)
+                        .enabled_when(idle)
+                        .on_switch_change(move |_, value| {
+                            self.start(Operation::Set("prereleases", value), None)
+                        }),
+                ))
+                .child(
+                    WindUiElement::row()
+                        .width_match()
+                        .cross(WindUiAlign::Center)
+                        .spacing(SPACE_SM)
+                        .child(
+                            WindUiElement::label_signal(self.text)
+                                .font_size(TEXT_XS)
+                                .fg_role(WindUiRole::TextMuted)
+                                .weight(1.0),
+                        )
+                        .child(
+                            WindUiElement::button(locale.text("update.check"))
+                                .small()
+                                .outline()
+                                .enabled_when(idle)
+                                .on_click(move |_| {
+                                    self.start(Operation::Check, Some(check_text.clone()))
+                                }),
+                        )
+                        .child(
+                            WindUiElement::button(locale.text("update.install"))
+                                .small()
+                                .enabled_when(idle)
+                                .visible_when(ready)
+                                .on_click(move |_| self.start(Operation::Install, None)),
+                        ),
+                ),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STATUS: &str = r#"{"format_version":1,"supported":true,"reason":null,"current":"0.1.6","automatic":true,"include_prereleases":true,"last_check":5,"available":"0.1.7","ready":true,"last_error":null}"#;
+
+    #[test]
+    fn status_text_follows_control_state() {
+        let locale = LocaleCatalog::new("en-US", "en-US");
+        let mut status = parse_status(STATUS).unwrap();
+        assert!(status_text(&status, &locale, false).contains("0.1.7"));
+        assert_eq!(
+            status_text(&status, &locale, true),
+            locale.text("update.status.installing")
+        );
+        status.ready = false;
+        status.available = None;
+        assert!(status_text(&status, &locale, false).contains("0.1.6"));
+        status.last_error = Some("network_error: offline".into());
+        assert!(status_text(&status, &locale, false).contains("offline"));
+        status.supported = false;
+        status.reason = Some("portable".into());
+        assert_eq!(
+            status_text(&status, &locale, false),
+            locale.text("update.unsupported.portable")
+        );
+        assert!(parse_status("{}").is_err());
+    }
+
+    #[test]
+    fn every_locale_names_the_update_texts() {
+        for tag in [
+            "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "vi-VN", "th-TH", "si-LK",
+        ] {
+            let locale = LocaleCatalog::new(tag, tag);
+            for key in [
+                "update.section",
+                "update.automatic_hint",
+                "update.status.ready",
+                "update.unsupported.managed",
+            ] {
+                assert_ne!(locale.text(key), key, "{tag} {key}");
+            }
+        }
+    }
+}
