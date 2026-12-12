@@ -735,6 +735,11 @@ class FcitxRuntime::Impl final {
         auto& manager = instance->inputMethodManager();
         std::erase_if(next.enabled,
                       [&manager](const std::string& id) { return !manager.entry(id); });
+        // Safe Mode loads no Rime or table addon, and an optional addon can fail to load.
+        // When none of the configured input methods is left, Pinyin keeps the user typing
+        // instead of the engine refusing to start and being restarted over and over.
+        if (next.enabled.empty() && manager.entry("pinyin"))
+            next.enabled.emplace_back("pinyin");
     }
 
     void ensureInputMethods() {

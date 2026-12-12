@@ -31,12 +31,23 @@ const STABLE_RUNTIME_MS: u64 = 60_000;
 const INITIAL_BACKOFF_MS: u64 = 250;
 const MAXIMUM_BACKOFF_MS: u64 = 30_000;
 const SAFE_MODE_CRASH_THRESHOLD: u32 = 3;
+/// Startup failures in a row after which the launcher stops restarting the engine on its
+/// own. Each start of a native process wakes antivirus scanners, so an engine that cannot
+/// start even in Safe Mode must not be respawned every few hundred milliseconds. The
+/// circuit closes again after a stable run, a restart from Settings, or the next sign-in.
+const CIRCUIT_BREAKER_FAILURES: u32 = 8;
+/// While the circuit is open, one more attempt is made this often, for failures that a
+/// later state of the machine clears (a locked file, a busy disk).
+const CIRCUIT_BREAKER_RETRY_MS: u64 = 30 * 60 * 1000;
 const STATE_FILE_NAME: &str = "launcher-state.v1";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-// Matches the TSF cold-launch budget. A cold disk can take several seconds to
-// load the input method addons; killing the engine earlier counts as a startup
-// crash and three of them switch the user to Safe Mode.
-const READY_TIMEOUT: Duration = Duration::from_millis(20_000);
+// Readiness, not a fixed load time, decides that the engine is up: the engine signals
+// it only after every enabled addon has loaded. Rime builds its dictionaries on the
+// first start after an update, which on a laptop on battery saver, with an antivirus
+// scanning every file, can take well over a minute. Killing the engine in the middle
+// throws that work away and counts as a startup crash, so only an engine that stays
+// silent for this long is treated as hung.
+const READY_TIMEOUT: Duration = Duration::from_millis(90_000);
 const STOP_TIMEOUT: Duration = Duration::from_millis(2_000);
 const KILL_TIMEOUT: Duration = Duration::from_millis(1_000);
 const PIPE_CONNECT_TIMEOUT_MS: u32 = 250;
@@ -543,6 +554,17 @@ fn engine_command(
     command
 }
 
+/// How long the launcher waits before the next engine start after `failures` startup
+/// failures in a row: 250 ms doubling to 16 s, then the circuit-breaker interval.
+fn restart_delay(failures: u32) -> u64 {
+    if failures >= CIRCUIT_BREAKER_FAILURES {
+        return CIRCUIT_BREAKER_RETRY_MS;
+    }
+    INITIAL_BACKOFF_MS
+        .saturating_mul(1_u64 << failures.saturating_sub(1).min(16))
+        .min(MAXIMUM_BACKOFF_MS)
+}
+
 fn reset_crash_accounting(snapshot: &mut Fcitx5LauncherSnapshot) {
     snapshot.consecutive_startup_crashes = 0;
     snapshot.next_start_allowed_milliseconds = 0;
@@ -556,7 +578,8 @@ fn normalize_snapshot(
         LauncherState::CrashBackoff => {
             snapshot.consecutive_startup_crashes = snapshot.consecutive_startup_crashes.max(1);
             if snapshot.next_start_allowed_milliseconds == 0
-                || snapshot.next_start_allowed_milliseconds > now.saturating_add(MAXIMUM_BACKOFF_MS)
+                || snapshot.next_start_allowed_milliseconds
+                    > now.saturating_add(CIRCUIT_BREAKER_RETRY_MS)
             {
                 snapshot.next_start_allowed_milliseconds = now.saturating_add(INITIAL_BACKOFF_MS);
             }
@@ -601,12 +624,14 @@ fn request_start(machine: &mut Fcitx5LauncherMachine, now: u64) -> Fcitx5Launche
             0,
         );
     }
-    if state == LauncherState::CrashBackoff
+    // Safe Mode backs off too: an engine that cannot start even without the optional
+    // addons would otherwise be respawned as fast as the launcher loop turns.
+    if matches!(state, LauncherState::CrashBackoff | LauncherState::SafeMode)
         && now < machine.snapshot.next_start_allowed_milliseconds
     {
         return decision(
             StartDisposition::Backoff,
-            false,
+            state == LauncherState::SafeMode,
             machine.snapshot.next_start_allowed_milliseconds - now,
         );
     }
@@ -678,23 +703,14 @@ fn engine_exited(machine: &mut Fcitx5LauncherMachine, runtime: u64, now: u64) {
         .snapshot
         .consecutive_startup_crashes
         .saturating_add(1);
-    if machine.snapshot.consecutive_startup_crashes >= SAFE_MODE_CRASH_THRESHOLD {
-        machine.snapshot.state = LauncherState::SafeMode as u32;
-        machine.snapshot.next_start_allowed_milliseconds = 0;
-        return;
-    }
-    let delay = INITIAL_BACKOFF_MS
-        .saturating_mul(
-            1_u64
-                << machine
-                    .snapshot
-                    .consecutive_startup_crashes
-                    .saturating_sub(1)
-                    .min(16),
-        )
-        .min(MAXIMUM_BACKOFF_MS);
-    machine.snapshot.state = LauncherState::CrashBackoff as u32;
-    machine.snapshot.next_start_allowed_milliseconds = now.saturating_add(delay);
+    machine.snapshot.state =
+        if machine.snapshot.consecutive_startup_crashes >= SAFE_MODE_CRASH_THRESHOLD {
+            LauncherState::SafeMode
+        } else {
+            LauncherState::CrashBackoff
+        } as u32;
+    machine.snapshot.next_start_allowed_milliseconds =
+        now.saturating_add(restart_delay(machine.snapshot.consecutive_startup_crashes));
 }
 
 pub fn parse_launcher_arguments<I>(arguments: I) -> Result<LauncherInvocation, LauncherError>
@@ -1601,6 +1617,73 @@ mod tests {
             engine_exited(&mut machine, 30_000, now);
         }
         assert_eq!(machine.snapshot.state, LauncherState::SafeMode as u32);
+    }
+
+    /// Replays a machine whose engine dies at once in every mode: 82 minutes of it used to
+    /// mean 14,538 Safe Mode restarts, one per turn of the launcher loop.
+    #[test]
+    fn an_engine_that_never_starts_is_not_respawned_in_a_tight_loop() {
+        let mut machine = Fcitx5LauncherMachine {
+            snapshot: Fcitx5LauncherSnapshot {
+                state: LauncherState::Normal as u32,
+                consecutive_startup_crashes: 0,
+                next_start_allowed_milliseconds: 0,
+            },
+            engine_state: EngineState::Stopped as u32,
+        };
+        let end = 82 * 60 * 1000;
+        let mut starts = Vec::new();
+        // One request every 250 ms, as the launcher loop and the TSF start demands make.
+        let mut now = 1_u64;
+        while now < end {
+            let start = request_start(&mut machine, now);
+            if start.disposition == StartDisposition::Start as u32 {
+                starts.push((now, start.safe_mode));
+                engine_exited(&mut machine, 400, now + 400);
+            } else {
+                assert_eq!(start.disposition, StartDisposition::Backoff as u32);
+                assert!(start.retry_after_milliseconds > 0);
+            }
+            now += 250;
+        }
+        assert!(starts.len() <= 12, "{} starts in 82 minutes", starts.len());
+        assert!(starts.iter().skip(3).all(|(_, safe_mode)| *safe_mode));
+        assert_eq!(machine.snapshot.state, LauncherState::SafeMode as u32);
+        // Once the circuit is open, the gap between attempts is the breaker interval.
+        let late = starts
+            .windows(2)
+            .skip(CIRCUIT_BREAKER_FAILURES as usize)
+            .map(|pair| pair[1].0 - pair[0].0);
+        assert!(late.clone().count() >= 1);
+        assert!(late.into_iter().all(|gap| gap >= CIRCUIT_BREAKER_RETRY_MS));
+        // A restart from Settings (stop + resume) closes the circuit at once.
+        assert!(apply_command(&mut machine, Command::UserStop));
+        assert!(apply_command(&mut machine, Command::Resume));
+        assert_eq!(
+            request_start(&mut machine, now).disposition,
+            StartDisposition::Start as u32
+        );
+    }
+
+    #[test]
+    fn restart_delays_double_then_open_the_circuit() {
+        let delays = (1..=CIRCUIT_BREAKER_FAILURES + 1)
+            .map(restart_delay)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            delays,
+            [
+                250,
+                500,
+                1_000,
+                2_000,
+                4_000,
+                8_000,
+                16_000,
+                CIRCUIT_BREAKER_RETRY_MS,
+                CIRCUIT_BREAKER_RETRY_MS
+            ]
+        );
     }
 
     #[test]

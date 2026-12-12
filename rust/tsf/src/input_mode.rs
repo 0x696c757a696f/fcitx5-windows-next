@@ -8,6 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{COLORREF, ERROR_SUCCESS, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
@@ -43,6 +44,26 @@ const KEYBOARD_GLYPH: &str = "英";
 const UNKNOWN_GLYPH: &str = "中";
 /// Shown while the engine cannot be reached and keys pass through untouched.
 const UNAVAILABLE_GLYPH: &str = "!";
+
+/// The launcher's start disposition for "wait before starting again".
+const START_BACKOFF: u32 = 3;
+/// A pause this long means the launcher gave up restarting the engine for now.
+const PAUSED_RETRY_MS: u64 = 60_000;
+/// Set while the launcher has stopped restarting an engine that keeps failing to start.
+static ENGINE_START_PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Remembers whether the launcher's answer to a start demand says that it stopped
+/// restarting the engine, so the tooltip can say so instead of "recovering".
+pub(crate) fn note_launcher_start(disposition: u32, retry_after_milliseconds: u64) {
+    ENGINE_START_PAUSED.store(
+        start_paused(disposition, retry_after_milliseconds),
+        Ordering::Relaxed,
+    );
+}
+
+fn start_paused(disposition: u32, retry_after_milliseconds: u64) -> bool {
+    disposition == START_BACKOFF && retry_after_milliseconds >= PAUSED_RETRY_MS
+}
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -128,7 +149,12 @@ impl InputModeStatus {
         if self.unavailable {
             // SAFETY: GetUserDefaultUILanguage has no preconditions.
             let language = unsafe { GetUserDefaultUILanguage() };
-            return format!("Fcitx5 · {}", recovering_label(language));
+            let label = if ENGINE_START_PAUSED.load(Ordering::Relaxed) {
+                paused_label(language)
+            } else {
+                recovering_label(language)
+            };
+            return format!("Fcitx5 · {label}");
         }
         let name = if self.native_name.is_empty() {
             &self.name
@@ -169,6 +195,27 @@ pub(crate) fn recovering_label(language: u16) -> &'static str {
         (LANG_JAPANESE, _) => "入力方式を復旧中です。一時的に英字を入力します",
         (LANG_KOREAN, _) => "입력기를 복구하는 중입니다. 잠시 영문으로 입력됩니다",
         _ => "Recovering; keys type plain letters for now",
+    }
+}
+
+/// What the tooltip says once the launcher stopped restarting an engine that
+/// keeps failing to start.
+pub(crate) fn paused_label(language: u16) -> &'static str {
+    const LANG_CHINESE: u16 = 0x04;
+    const LANG_JAPANESE: u16 = 0x11;
+    const LANG_KOREAN: u16 = 0x12;
+    match (language & 0x3ff, language) {
+        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => {
+            "輸入法引擎多次啟動失敗，已暫停自動重啟，稍後再試；暫時輸入英文"
+        }
+        (LANG_CHINESE, _) => "输入法引擎多次启动失败，已暂停自动重启，稍后再试；暂时输入英文",
+        (LANG_JAPANESE, _) => {
+            "入力エンジンの起動に繰り返し失敗したため、自動再起動を一時停止しました。一時的に英字を入力します"
+        }
+        (LANG_KOREAN, _) => {
+            "입력 엔진이 계속 시작되지 않아 자동 재시작을 잠시 멈췄습니다. 잠시 영문으로 입력됩니다"
+        }
+        _ => "The engine keeps failing to start; automatic restarts are paused. Keys type plain letters for now",
     }
 }
 
@@ -641,6 +688,16 @@ mod tests {
         );
         assert_eq!(status_action_for(MENU_STATUS_BASE + 3, &status.menu), None);
         assert_eq!(status_action_for(MENU_SETTINGS, &status.menu), None);
+    }
+
+    #[test]
+    fn only_a_long_launcher_pause_counts_as_paused() {
+        assert!(!start_paused(START_BACKOFF, 250));
+        assert!(!start_paused(START_BACKOFF, 16_000));
+        assert!(start_paused(START_BACKOFF, 30 * 60 * 1000));
+        assert!(!start_paused(0, 30 * 60 * 1000));
+        assert!(paused_label(0x0804).contains("暂停"));
+        assert!(paused_label(0x0404).contains("暫停"));
     }
 
     #[test]

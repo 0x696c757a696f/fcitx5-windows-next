@@ -1816,6 +1816,10 @@ impl EngineClient {
             trace_event("engine_client_launcher_decode_failed");
             return false;
         };
+        input_mode::note_launcher_start(
+            decoded.start_disposition,
+            decoded.retry_after_milliseconds,
+        );
         let scalars = common::engine_client::apply_launcher_response_scalars(
             common::Fcitx5WindowsCommonLauncherResponseScalarInput {
                 request_id: decoded.metadata.request_id,

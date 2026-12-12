@@ -308,6 +308,9 @@ page_size = 5
 '@
     Write-Host 'Running real Fcitx acceptance: x64 rime-scroll'
     Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--rime-scroll')
+    # The profile's default is Rime, saved by the runs above; Safe Mode loads no Rime.
+    Write-Host 'Running real Fcitx acceptance: x64 safe-mode-fallback'
+    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--safe-mode-fallback')
   } finally {
     if ($hideBuildRimeData) {
       Rename-Item -LiteralPath $hiddenRimeData -NewName 'rime-data'
