@@ -1293,6 +1293,14 @@ if(BUILD_TESTING)
              "${FCITX_RUST_TARGET}")
   set_tests_properties(rust-tsf-unit PROPERTIES
                        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME rust-launcher-unit
+           COMMAND
+             "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
+             "${FCITX_CARGO_EXECUTABLE}" test --locked --manifest-path
+             "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-launcher-core --target
+             "${FCITX_RUST_TARGET}")
+  set_tests_properties(rust-launcher-unit PROPERTIES
+                       WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
   add_test(NAME rust-tsf-export-smoke
            COMMAND fcitx5_rust_tsf_export_smoke "${FCITX_RUST_TSF_DLL}")
 
