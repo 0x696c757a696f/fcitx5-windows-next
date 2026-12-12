@@ -733,8 +733,17 @@ class FcitxRuntime::Impl final {
     // Leaving it out keeps the switch hotkeys from cycling onto it.
     void dropUnavailableInputMethods(EngineConfig& next) {
         auto& manager = instance->inputMethodManager();
-        std::erase_if(next.enabled,
-                      [&manager](const std::string& id) { return !manager.entry(id); });
+        // Fcitx lists the input methods of every installed addon, also of one that is
+        // disabled (Rime in Safe Mode) or fails to load; only an engine that loads counts.
+        // This also preloads each enabled engine, which the group change does next anyway.
+        const auto available = [this, &manager](const std::string& id) {
+            return manager.entry(id) && instance->inputMethodEngine(id);
+        };
+        std::erase_if(next.enabled, [&available](const std::string& id) { return !available(id); });
+        // When none of the configured input methods is left, Pinyin keeps the user typing
+        // instead of the engine refusing to start and being restarted over and over.
+        if (next.enabled.empty() && available("pinyin"))
+            next.enabled.emplace_back("pinyin");
     }
 
     void ensureInputMethods() {

@@ -26,6 +26,8 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--safe-mode-fallback`   — a profile whose only input method is Rime still
+//!   starts in Safe Mode (no Rime addon) and types with Pinyin
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
 #![warn(clippy::undocumented_unsafe_blocks)]
 
@@ -78,6 +80,7 @@ struct Flags {
     i18n: bool,
     hangul: bool,
     default_switch: bool,
+    safe_mode_fallback: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -99,6 +102,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--i18n" => flags.i18n = true,
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
+            "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             _ => return None,
         }
     }
@@ -107,6 +111,12 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
         || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
         || flags.default_switch
             && (flags.safe_mode || flags.first_run_rime || flags.i18n || flags.hangul)
+        || flags.safe_mode_fallback
+            && (flags.safe_mode
+                || flags.first_run_rime
+                || flags.i18n
+                || flags.hangul
+                || flags.default_switch)
     {
         return None;
     }
@@ -1433,6 +1443,42 @@ fn run_default_switch_main(engine_path: &Path) -> Result<(), String> {
     restored.map_err(|error| format!("restore {}: {error}", config.display()))
 }
 
+/// The profile's only input method is Rime, which Safe Mode does not load. The engine
+/// used to refuse to start there, and the launcher restarted it several times a second
+/// for as long as the user stayed signed in. It must start and type with Pinyin.
+fn run_safe_mode_fallback_main(engine_path: &Path) -> Result<(), String> {
+    let mut process = start_engine(engine_path, 1, true, 0, None)?;
+    let identity = identity_security()?;
+    let result = (|| {
+        let mut client = connect_engine(&identity, engine_path)?;
+        let current = focused_input_method(&mut client);
+        if current != "pinyin" {
+            client.close();
+            return Err(format!(
+                "Safe Mode without the profile's input method selected {current}, not pinyin"
+            ));
+        }
+        let context = 0x5341_4645_5249_4D45_u64;
+        let typed = client
+            .process_key(context, b'N' as u32, 0, 0)
+            .ok_or("Safe Mode fallback typing transport failed")?;
+        let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+        client.close();
+        if !typed.handled || typed.preedit.is_empty() {
+            return Err(format!(
+                "Safe Mode fallback did not compose: handled={} preedit={}",
+                typed.handled,
+                utf8(&typed.preedit)
+            ));
+        }
+        Ok(())
+    })();
+    if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+        return Err("Safe Mode fallback engine did not stop cleanly".to_owned());
+    }
+    result
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.i18n {
         return run_i18n_main(engine_path);
@@ -1442,6 +1488,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.default_switch {
         return run_default_switch_main(engine_path);
+    }
+    if flags.safe_mode_fallback {
+        return run_safe_mode_fallback_main(engine_path);
     }
     let engine_stderr = std::env::temp_dir().join(format!(
         "fcitx5-real-engine-{}.stderr.log",

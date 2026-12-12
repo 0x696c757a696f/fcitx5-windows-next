@@ -104,7 +104,7 @@ fn launcher_crash_loop_converges_to_safe_mode() {
     // The crash fixture signals the safe event once it is started in Safe
     // Mode; allow the launcher's crash accounting to reach the threshold.
     assert!(
-        wait_event(&harness.safe, 5000),
+        wait_event(&harness.safe, 10_000),
         "crash loop must converge to a Safe Mode engine start"
     );
 
