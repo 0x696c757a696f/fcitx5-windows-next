@@ -406,8 +406,8 @@
     },
     {
       "name": "wind-ui-rust",
-      "version": "0.39.1+023c92ed",
-      "source": "https://github.com/huanfeng/wind-ui-rust/tree/023c92edaa9f8d1f285a945c3092f062ffa442e6",
+      "version": "0.40.0+48099f44",
+      "source": "https://github.com/huanfeng/wind-ui-rust/tree/48099f442f62ebebccf10fe88096c8815cfb2fad",
       "license": "MIT OR Apache-2.0"
     },
     {
