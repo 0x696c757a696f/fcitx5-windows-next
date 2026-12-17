@@ -99,7 +99,7 @@
     },
     {
       "name": "rust-crate-ahash",
-      "version": "0.8.16",
+      "version": "0.8.17",
       "source": "https://github.com/tkaitchuck/ahash",
       "license": "MIT OR Apache-2.0"
     },
@@ -195,7 +195,7 @@
     },
     {
       "name": "rust-crate-find-msvc-tools",
-      "version": "0.1.17",
+      "version": "0.1.18",
       "source": "https://github.com/rust-lang/cc-rs",
       "license": "MIT OR Apache-2.0"
     },
@@ -219,7 +219,7 @@
     },
     {
       "name": "rust-crate-indexmap",
-      "version": "2.14.2",
+      "version": "2.15.0",
       "source": "https://github.com/indexmap-rs/indexmap",
       "license": "Apache-2.0 OR MIT"
     },
@@ -640,19 +640,19 @@
     },
     {
       "name": "rust-crate-serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "source": "https://github.com/serde-rs/serde",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "source": "https://github.com/serde-rs/serde",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "source": "https://github.com/serde-rs/serde",
       "license": "MIT OR Apache-2.0"
     },
@@ -805,7 +805,7 @@
     },
     {
       "name": "rust-crate-autocfg",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "source": "https://github.com/cuviper/autocfg",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1211,13 +1211,13 @@
     },
     {
       "name": "rust-crate-tokio",
-      "version": "1.54.1",
+      "version": "1.54.2",
       "source": "https://github.com/tokio-rs/tokio",
       "license": "MIT"
     },
     {
       "name": "rust-crate-zlib-rs",
-      "version": "0.6.9",
+      "version": "0.6.10",
       "source": "https://github.com/trifectatechfoundation/zlib-rs",
       "license": "Zlib"
     },
@@ -1512,19 +1512,19 @@
     },
     {
       "name": "rust-crate-tracing",
-      "version": "0.1.44",
+      "version": "0.1.45",
       "source": "https://github.com/tokio-rs/tracing",
       "license": "MIT"
     },
     {
       "name": "rust-crate-tracing-attributes",
-      "version": "0.1.31",
+      "version": "0.1.32",
       "source": "https://github.com/tokio-rs/tracing",
       "license": "MIT"
     },
     {
       "name": "rust-crate-tracing-core",
-      "version": "0.1.36",
+      "version": "0.1.37",
       "source": "https://github.com/tokio-rs/tracing",
       "license": "MIT"
     },
@@ -1671,8 +1671,8 @@
       "crate": "windows-sys"
     },
     {
-      "name": "rust-crate-cpufeatures-0.3.1",
-      "version": "0.3.1",
+      "name": "rust-crate-cpufeatures-0.3.2",
+      "version": "0.3.2",
       "source": "https://github.com/RustCrypto/utils",
       "license": "MIT OR Apache-2.0",
       "crate": "cpufeatures"
