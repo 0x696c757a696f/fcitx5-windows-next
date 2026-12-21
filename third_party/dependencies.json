@@ -328,7 +328,7 @@
     },
     {
       "name": "rust-crate-toml-edit",
-      "version": "0.25.21+spec-1.1.0",
+      "version": "0.25.22+spec-1.1.0",
       "source": "https://github.com/toml-rs/toml",
       "license": "MIT OR Apache-2.0"
     },
@@ -490,7 +490,7 @@
     },
     {
       "name": "rust-crate-libc",
-      "version": "0.2.191",
+      "version": "0.2.192",
       "source": "https://github.com/rust-lang/libc",
       "license": "MIT OR Apache-2.0"
     },
@@ -1078,7 +1078,7 @@
     },
     {
       "name": "rust-crate-smallvec",
-      "version": "1.16.6",
+      "version": "1.16.7",
       "source": "https://github.com/servo/rust-smallvec",
       "license": "MIT OR Apache-2.0"
     },
@@ -1211,7 +1211,7 @@
     },
     {
       "name": "rust-crate-tokio",
-      "version": "1.54.2",
+      "version": "1.55.0",
       "source": "https://github.com/tokio-rs/tokio",
       "license": "MIT"
     },
@@ -1247,7 +1247,7 @@
     },
     {
       "name": "rust-crate-async-io",
-      "version": "2.6.0",
+      "version": "2.7.0",
       "source": "https://github.com/smol-rs/async-io",
       "license": "Apache-2.0 OR MIT"
     },
@@ -1428,7 +1428,7 @@
     },
     {
       "name": "rust-crate-ordered-stream",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "source": "https://github.com/danieldg/ordered-stream",
       "license": "MIT OR Apache-2.0"
     },
