@@ -42,20 +42,20 @@ foreach ($root in @($sources, $buildRoot, $stage)) {
 }
 
 $sourcePins = @(
-  @{ Name = 'fcitx5'; Url = 'https://github.com/fcitx/fcitx5.git'; Commit = '373a3ad4983ac07054d6ce3967a59c356af942ec' },
-  @{ Name = 'libime'; Url = 'https://github.com/fcitx/libime.git'; Commit = '53df6a248793f9a00c1769e658630de313f3e419' },
-  @{ Name = 'fcitx5-chinese-addons'; Url = 'https://github.com/fcitx/fcitx5-chinese-addons.git'; Commit = 'b3f3e7710f4a7f76361399833075c3a8f185590d' },
-  @{ Name = 'fcitx5-rime'; Url = 'https://github.com/fcitx/fcitx5-rime.git'; Commit = 'f5048611ea60e53955d5f013f608551e85d38f09' },
-  @{ Name = 'fcitx5-lua'; Url = 'https://github.com/fcitx/fcitx5-lua.git'; Commit = '9bf8d3dd2c6240d8e3e194d09547acbfa6a81204' },
-  @{ Name = 'fcitx5-unikey'; Url = 'https://github.com/fcitx/fcitx5-unikey.git'; Commit = 'e1bd21c2a7990bcb6ace8fd459b2445c2ba53e10' },
-  @{ Name = 'librime'; Url = 'https://github.com/rime/librime.git'; Commit = '64c3d4f4b4680358e105207a8bedb79f2d8a041d' },
+  @{ Name = 'fcitx5'; Url = 'https://github.com/fcitx/fcitx5.git'; Commit = '2ad804ce557cc65fdfc289ab3a1d1df3ff13b18e' },
+  @{ Name = 'libime'; Url = 'https://github.com/fcitx/libime.git'; Commit = '7bb7094b6eab4e716a33f0830a2975aa3c65fcff' },
+  @{ Name = 'fcitx5-chinese-addons'; Url = 'https://github.com/fcitx/fcitx5-chinese-addons.git'; Commit = 'eee44d8c55f6cc4ce01fdb1fda4b67a89bce289f' },
+  @{ Name = 'fcitx5-rime'; Url = 'https://github.com/fcitx/fcitx5-rime.git'; Commit = '6ba1fa41f281b89f8b2e5596816af5bba6171c3c' },
+  @{ Name = 'fcitx5-lua'; Url = 'https://github.com/fcitx/fcitx5-lua.git'; Commit = '89340b5b1aed638f3913e61bbf085b3d2b42c2c3' },
+  @{ Name = 'fcitx5-unikey'; Url = 'https://github.com/fcitx/fcitx5-unikey.git'; Commit = '47ddabc8672523b3bf8886218da31fea8981d3e9' },
+  @{ Name = 'librime'; Url = 'https://github.com/rime/librime.git'; Commit = '6ad1df9ba881d73a145a8ceeec89858d927febc5' },
   @{ Name = 'librime-lua'; Url = 'https://github.com/hchunhui/librime-lua.git'; Commit = 'e4f42df4b6fe12c448926cf6d0a46fe594d92d9f' },
   @{ Name = 'librime-octagram'; Url = 'https://github.com/lotem/librime-octagram.git'; Commit = '57d18b9f58e5284bd891d559f6bdd16cf60341e9' },
   @{ Name = 'librime-proto'; Url = 'https://github.com/lotem/librime-proto.git'; Commit = '657a923cd4c333e681dc943e6894e6f6d42d25b4' },
   @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' },
   # The Rime data shipped with the program: 白霜拼音, whose default.yaml makes
   # it Rime's default scheme. Other schemes are downloaded from Settings.
-  @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = '23b6894fc9ff0f3800be4cbc7ca7f60c9b38217e' }
+  @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = 'c3618f22c208846f9f73ef145e9659be29f0d9b4' }
 )
 
 $patchPins = @(
