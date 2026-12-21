@@ -384,6 +384,55 @@ impl Offscreen {
     }
 }
 
+/// 按字找控件之前，先等上一步引起的过渡收敛：切标签、开浮层都带淡入淡出，刚点完的
+/// 那一帧里新旧两页的字同时画着，按字找会点到正在消失的旧内容上。永续动画（不定
+/// 进度条）由时限兜底。
+fn settle_for_lookup(
+    handler: &mut Box<dyn AppHandler>,
+    off: &mut Offscreen,
+    size: Size,
+    bg: Color,
+) {
+    let t0 = std::time::Instant::now();
+    while handler.wants_animation() && t0.elapsed().as_millis() < 1500 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        off.frame(handler, size, bg);
+    }
+}
+
+/// `--click-on <文字>` 落到哪个逻辑坐标：在当下界面画出的字里找（规则见
+/// [`find_text`](crate::app::inspect::find_text)）。
+///
+/// 找不到时打印界面上现有的字并跳过这次点击——与 `--click` 落空同理，不说一声的话
+/// 截图跟没点一样，分不清是字写错了还是框架丢了点击。
+fn resolve_click_on(handler: &mut dyn AppHandler, want: &str) -> Option<(i32, i32)> {
+    let texts = handler.drawn_texts();
+    match crate::app::inspect::find_text(&texts, want) {
+        Some((t, n)) => {
+            let p = t.click_point();
+            if n > 1 {
+                eprintln!(
+                    "[windui] --click-on {want:?} 有 {n} 处匹配，点最上层（最后画）的那处 {:?} @ ({},{})",
+                    t.text, p.x, p.y
+                );
+            }
+            Some((p.x, p.y))
+        }
+        None => {
+            let mut seen: Vec<&str> = texts
+                .iter()
+                .filter(|t| !t.visible.is_empty() && t.reachable)
+                .map(|t| t.text.as_str())
+                .collect();
+            seen.dedup();
+            eprintln!(
+                "[windui] --click-on {want:?} 在界面上找不到，已跳过。当前可见的字：{seen:?}"
+            );
+            None
+        }
+    }
+}
+
 /// 报告一次合成点击的命中结果。
 ///
 /// **落空时总是打印**，即使没开 `WINDUI_HITS`：合成点击不命中任何节点是完全无声的
@@ -394,26 +443,30 @@ impl Offscreen {
 ///
 /// 命中且被消费是常态，只在 `WINDUI_HITS=1` 时打印——想确认"到底点到了哪个节点"时用，
 /// 例如内容重建改变了布局、旧坐标已经指向别的控件。
-fn report_hit(handler: &dyn AppHandler, logical: (i32, i32), trace: bool) {
+fn report_hit(handler: &dyn AppHandler, click: &ScreenshotClick, logical: (i32, i32), trace: bool) {
     let Some(hit) = handler.last_pointer_hit() else {
         return;
     };
     let (x, y) = logical;
+    let arg = match click {
+        ScreenshotClick::At(..) => format!("--click {x} {y}"),
+        ScreenshotClick::On(t) => format!("--click-on {t:?} @ ({x},{y})"),
+    };
     match hit.node {
         None => {
-            eprintln!("[windui] --click {x} {y} 未命中任何节点（该坐标处是空白）——截图将与没点一样")
+            eprintln!("[windui] {arg} 未命中任何节点（该坐标处是空白）——截图将与没点一样")
         }
         Some(id) if !hit.consumed => {
             let b = hit.bounds;
             eprintln!(
-                "[windui] --click {x} {y} 命中 {id:?} bounds=({},{} {}×{})，但无人消费——点在了非交互区域上",
+                "[windui] {arg} 命中 {id:?} bounds=({},{} {}×{})，但无人消费——点在了非交互区域上",
                 b.x, b.y, b.w, b.h
             );
         }
         Some(id) if trace => {
             let b = hit.bounds;
             eprintln!(
-                "[windui] --click {x} {y} → {id:?} bounds=({},{} {}×{}) consumed",
+                "[windui] {arg} → {id:?} bounds=({},{} {}×{}) consumed",
                 b.x, b.y, b.w, b.h
             );
         }
@@ -483,7 +536,17 @@ pub(crate) fn run_offscreen(cfg: &WindowConfig, handler: &mut Box<dyn AppHandler
     // 可选：依次合成左键单击（Down+Up），捕获下拉展开等。多个 `--click` 按序回放，
     // 用于验证需要连续点击才能到达的状态（如复选菜单连点多个开关而菜单不关）。
     let trace_hits = std::env::var("WINDUI_HITS").is_ok_and(|v| v != "0");
-    for &(lx, ly) in &cfg.screenshot_clicks {
+    for click in &cfg.screenshot_clicks {
+        let (lx, ly) = match click {
+            ScreenshotClick::At(x, y) => (*x, *y),
+            ScreenshotClick::On(want) => {
+                settle_for_lookup(handler, &mut off, size, cfg.bg);
+                match resolve_click_on(handler.as_mut(), want) {
+                    Some(p) => p,
+                    None => continue,
+                }
+            }
+        };
         let pos = Point::new(
             (lx as f32 * s).round() as i32,
             (ly as f32 * s).round() as i32,
@@ -493,7 +556,7 @@ pub(crate) fn run_offscreen(cfg: &WindowConfig, handler: &mut Box<dyn AppHandler
             pos,
             MouseButton::Left,
         ));
-        report_hit(handler.as_ref(), (lx, ly), trace_hits);
+        report_hit(handler.as_ref(), click, (lx, ly), trace_hits);
         handler.on_pointer(PointerEvent::single(
             PointerKind::Up,
             pos,
@@ -604,6 +667,11 @@ pub(crate) fn run_offscreen(cfg: &WindowConfig, handler: &mut Box<dyn AppHandler
             n
         );
     }
+    // 控件树转储放在截图那一帧之后：与 PNG 里看到的是同一个界面状态。走标准输出，
+    // 其余日志都在标准错误，`> tree.txt` 即可单独取出。
+    if cfg.screenshot_dump_tree {
+        print!("{}", handler.dump_tree());
+    }
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -686,6 +754,10 @@ fn child_screenshot_path(base: &Path, idx: usize) -> PathBuf {
 pub struct HotkeyBinding {
     pub hotkey: crate::event::Hotkey,
     pub callback: Box<dyn FnMut(&mut crate::event::HotkeyCtx)>,
+    /// 给用户看的用途说明（[`App::hotkey_named`](crate::app::App::hotkey_named)）。
+    /// 只有原生 Wayland 用到：GNOME / KDE 的授权框与系统设置页按它列出热键；`None`
+    /// 时用组合键文字代替。其它平台忽略。
+    pub description: Option<String>,
 }
 
 /// 窗口配置（平台无关）。由 `App` 构建器组装，交各平台后端的 `run` 消费。
@@ -702,6 +774,16 @@ pub struct PointerHit {
     pub bounds: crate::geometry::Rect,
     /// 事件是否被某个控件**消费**。命中了节点但未消费，说明点在了非交互区域上。
     pub consumed: bool,
+}
+
+/// 截屏前合成的一次左键单击的目标。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScreenshotClick {
+    /// 逻辑坐标（`--click X Y`）。
+    At(i32, i32),
+    /// 画着这段字的地方（`--click-on <文字>`）：回放到这一步时按当下界面上画出的字找，
+    /// 故前面的点击展开的浮层、切过去的页面都算数。
+    On(String),
 }
 
 /// 截屏前合成的一次键盘输入。
@@ -745,7 +827,9 @@ pub struct WindowConfig {
     pub screenshot_rclick: Option<(i32, i32)>,
     /// 截屏前依次回放的左键单击（逻辑坐标，各合成 Down+Up），用于验证下拉展开等交互视觉。
     /// 多个点按序回放，可捕获需连续点击才能到达的状态（如复选菜单连点多个开关）。
-    pub screenshot_clicks: Vec<(i32, i32)>,
+    pub screenshot_clicks: Vec<ScreenshotClick>,
+    /// 截屏完成后把控件树（类型、矩形、状态、画出的字）打印到标准输出（`--dump-tree`）。
+    pub screenshot_dump_tree: bool,
     /// 截屏前合成一次悬停（逻辑坐标 Move）并等待超过提示延时，用于验证 tooltip 等悬停视觉。
     pub screenshot_hover: Option<(i32, i32)>,
     /// 截屏前合成一次左键拖拽 `(x0, y0, x1, y1)`（逻辑坐标 Down→Move→Up），用于验证
@@ -762,6 +846,12 @@ pub struct WindowConfig {
     pub tray: Option<Tray>,
     /// 全局热键绑定（空=不注册）。窗口创建后注册，窗口销毁时自动注销。
     pub hotkeys: Vec<HotkeyBinding>,
+    /// 应用标识（反向域名，如 `io.github.me.App`，见 [`App::app_id`](crate::app::App::app_id)）。
+    /// `None` 时平台层用可执行文件名。
+    pub app_id: Option<String>,
+    /// 启动时若找不到 `<app_id>.desktop` 就写一个最小的（仅 Linux，见
+    /// [`App::install_desktop_entry`](crate::app::App::install_desktop_entry)）。
+    pub install_desktop_entry: bool,
     /// 启动即隐藏：窗口创建后不显示，交由托盘或全局热键唤起。
     ///
     /// 无托盘图标也无热键时启用此项，用户将**永远看不到窗口**——故 `App::start_hidden`
@@ -1003,11 +1093,14 @@ impl Default for WindowConfig {
             screenshot_scale: 1.0,
             screenshot_rclick: None,
             screenshot_clicks: Vec::new(),
+            screenshot_dump_tree: false,
             screenshot_hover: None,
             screenshot_drag: None,
             screenshot_keys: Vec::new(),
             tray: None,
             hotkeys: Vec::new(),
+            app_id: None,
+            install_desktop_entry: false,
             start_hidden: false,
             resident: false,
             frameless: false,
@@ -1255,6 +1348,17 @@ pub trait AppHandler {
     /// `None`，故非 `UiHost` 的 handler（如 `RenderOnly`）无需关心。
     fn last_pointer_hit(&self) -> Option<PointerHit> {
         None
+    }
+
+    /// 此刻画在界面上的字与位置（逻辑坐标），供离屏截图路径的 `--click-on` 按文字找点击
+    /// 位置。默认空：非 `UiHost` 的 handler 没有控件树可录。
+    fn drawn_texts(&mut self) -> Vec<crate::app::inspect::DrawnText> {
+        Vec::new()
+    }
+
+    /// 控件树的文本转储（`--dump-tree`）。默认空。
+    fn dump_tree(&mut self) -> String {
+        String::new()
     }
 
     /// 当前清屏色。`None` = 沿用 [`WindowConfig::bg`]（窗口创建时那份）。
@@ -1573,6 +1677,10 @@ pub enum NewWindow {
 ///
 /// 接收方（资源管理器等）对文件列表**自己完成**复制 / 移动，本方不必再动文件；
 /// 返回值只用于事后刷新或统计。`None` = 没落到任何地方、按了 Esc、或平台不支持。
+///
+/// 返回值是接收方收尾时报的动作，不一定是最终结果：KDE 的 Dolphin 松手就按复制收尾、之后
+/// 才弹「移动 / 复制 / 链接」菜单，这里拿到的总是 `Copy`。允许移动时要知道原件还在不在，
+/// 去查文件本身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragEffect {
     None,

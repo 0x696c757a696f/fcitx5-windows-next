@@ -48,6 +48,7 @@ mod focus;
 mod hint;
 #[cfg(test)]
 mod hint_tests;
+pub mod inspect;
 #[cfg(test)]
 mod key_damage_tests;
 #[cfg(test)]
@@ -71,6 +72,8 @@ mod switch_tests;
 mod tab_scroll_tests;
 mod toast;
 mod tooltip;
+#[cfg(test)]
+mod work_budget_tests;
 
 use damage::DamageState;
 use fling::ScrollState;
@@ -809,9 +812,12 @@ fn build_decoration(
         let title_sig = crate::signal::signal(title.to_string());
         let fg = crate::signal::signal(Role::Text);
         let button = |k| Element::window_button(k).fg_role_signal(fg);
-        let mut buttons = Element::row().child(button(K::Minimize));
+        // 合成器不支持的操作不给按钮（Wayland `wm_capabilities`，平台层推来的窗口状态里）。
+        let ws = crate::event::window_state;
+        let mut buttons =
+            Element::row().child(button(K::Minimize).visible_when(move || ws().minimizable));
         if maximizable {
-            buttons = buttons.child(button(K::Maximize));
+            buttons = buttons.child(button(K::Maximize).visible_when(move || ws().maximizable));
         }
         buttons = buttons.child(button(K::Close));
         let bar = Element::stack()
@@ -1177,6 +1183,7 @@ fn merge_screenshot_cfg(mut win: WindowConfig, app: &WindowConfig) -> WindowConf
     win.screenshot_scale = app.screenshot_scale;
     win.screenshot_rclick = app.screenshot_rclick;
     win.screenshot_clicks = app.screenshot_clicks.clone();
+    win.screenshot_dump_tree = app.screenshot_dump_tree;
     win.screenshot_hover = app.screenshot_hover;
     win.screenshot_drag = app.screenshot_drag;
     win.screenshot_keys = app.screenshot_keys.clone();
@@ -1259,11 +1266,14 @@ impl App {
                 screenshot_scale: 1.0,
                 screenshot_rclick: None,
                 screenshot_clicks: Vec::new(),
+                screenshot_dump_tree: false,
                 screenshot_hover: None,
                 screenshot_drag: None,
                 screenshot_keys: Vec::new(),
                 tray: None,
                 hotkeys: Vec::new(),
+                app_id: None,
+                install_desktop_entry: false,
                 start_hidden: false,
                 resident: false,
                 frameless: false,
@@ -1371,12 +1381,17 @@ impl App {
 
     /// 窗口/应用图标。
     ///
-    /// 两平台都只写这一行，但落点不同——这是系统模型的差异，不是实现偷懒：
+    /// 各平台都只写这一行，但落点不同——这是系统模型的差异，不是实现偷懒：
     /// - **Windows**：`WM_SETICON` 设到窗口上，标题栏、Alt-Tab、任务栏各自取所需尺寸。
     ///   窗口类本身还会从 exe 资源里加载图标（打包工具注入的 `MAINICON`，或 `.rc` 烙入的
     ///   占位图），本方法覆盖它。
     /// - **macOS**：NSWindow 没有"窗口图标"这个概念，落到**应用级** Dock 图标上；
     ///   多窗口时最后设置的那个生效。
+    /// - **Linux X11**：`_NET_WM_ICON` 设到窗口上。
+    /// - **Linux 原生 Wayland**：合成器有 `xdg-toplevel-icon-v1`（KDE Plasma 6.1+ 等）时交给它；
+    ///   没有时（GNOME、Deepin Treeland）任务栏与 Alt-Tab 只认与 [`Self::app_id`] 同名的
+    ///   `.desktop` 里的 `Icon=`——由安装包装，或打开 [`Self::install_desktop_entry`] 让 windui
+    ///   连图标一起写出。
     ///
     /// **尺寸由平台决定，不由调用方定死**：系统在不同场合要不同像素数（150% 缩放下
     /// 标题栏要 24、任务栏要 48；200% 下要 32 与 64），窗口在显示器之间拖动导致 DPI
@@ -1827,18 +1842,37 @@ impl App {
                 self.cfg.screenshot_rclick = Some((x, y));
             }
         }
-        // --click X Y：截屏前合成左键单击，验证下拉展开等交互视觉。
-        // 可重复出现，按序回放（如展开复选菜单后连点两个开关，验证菜单不关）。
+        // --click X Y / --click-on <文字>：截屏前合成左键单击，验证下拉展开等交互视觉。
+        // 可重复出现、两种写法可混用，按写的顺序回放（如展开复选菜单后连点两个开关，
+        // 验证菜单不关）。`--click-on` 按回放到那一步时界面上画着的字找位置，不用量坐标，
+        // 内容重排后也不会指错控件。
         for (i, a) in args.iter().enumerate() {
-            if a != "--click" {
-                continue;
+            match a.as_str() {
+                "--click" => {
+                    if let (Some(x), Some(y)) = (
+                        args.get(i + 1).and_then(|s| s.parse::<i32>().ok()),
+                        args.get(i + 2).and_then(|s| s.parse::<i32>().ok()),
+                    ) {
+                        self.cfg
+                            .screenshot_clicks
+                            .push(platform::ScreenshotClick::At(x, y));
+                    }
+                }
+                "--click-on" => match args.get(i + 1) {
+                    Some(t) if !t.trim().is_empty() => self
+                        .cfg
+                        .screenshot_clicks
+                        .push(platform::ScreenshotClick::On(t.clone())),
+                    _ => {
+                        eprintln!("[windui] --click-on 需要一段文字（如 --click-on 保存），已忽略")
+                    }
+                },
+                _ => {}
             }
-            if let (Some(x), Some(y)) = (
-                args.get(i + 1).and_then(|s| s.parse::<i32>().ok()),
-                args.get(i + 2).and_then(|s| s.parse::<i32>().ok()),
-            ) {
-                self.cfg.screenshot_clicks.push((x, y));
-            }
+        }
+        // --dump-tree：截屏后把控件树打印到标准输出，查「现在界面上有什么、在哪」。
+        if args.iter().any(|a| a == "--dump-tree") {
+            self.cfg.screenshot_dump_tree = true;
         }
         // --drag X0 Y0 X1 Y1：截屏前合成一次左键拖拽，验证划选高亮这类拖出才成立的视觉。
         if let Some(i) = args.iter().position(|a| a == "--drag") {
@@ -1986,7 +2020,19 @@ impl App {
     ///
     /// **平台**：Windows 走 `RegisterHotKey`，macOS 走 Carbon `RegisterEventHotKey`
     /// （两者都不需要用户授权）。语义一致：全局生效、组合被占用则该热键静默失效、
-    /// 运行期可经 [`HotkeyHandle`] 改绑与启停。
+    /// 运行期可经 [`HotkeyHandle`] 改绑与启停。Linux X11 后端走根窗口 `GrabKey`。
+    ///
+    /// **原生 Wayland**（`WINDUI_BACKEND=wayland`）协议不许应用抓全局按键，走
+    /// xdg-desktop-portal 的 GlobalShortcuts，语义有三处不同：
+    /// - 需要 [`App::app_id`] 且系统里装有 `<app_id>.desktop`（门户凭它认应用，没有就拒绝；
+    ///   可用 [`App::install_desktop_entry`] 让 windui 补一个），否则热键不注册并打印原因。
+    /// - 首次启动时桌面弹授权框列出各热键，用户批准后才生效、此后记住。这里给的组合只是
+    ///   **建议**，最终用哪个组合由用户定（系统设置里可改）；描述文字用
+    ///   [`App::hotkey_named`] 给。
+    /// - [`HotkeyHandle::set`] 改不了组合（打印提示），`set_enabled(false)` 只是不再调用回调。
+    ///
+    /// 门户按注册顺序给各热键编号（`hotkey-0`、`hotkey-1`…）记住用户的选择，**调整注册顺序
+    /// 会让已保存的组合对错热键**——增加热键请加在末尾。
     pub fn hotkey(
         mut self,
         hotkey: crate::event::Hotkey,
@@ -1995,6 +2041,25 @@ impl App {
         self.cfg.hotkeys.push(platform::HotkeyBinding {
             hotkey,
             callback: Box::new(callback),
+            description: None,
+        });
+        self
+    }
+
+    /// 同 [`Self::hotkey`]，另带一段给用户看的用途说明（如「显示 / 隐藏主窗口」）。
+    ///
+    /// 只有原生 Wayland 用得上：GNOME / KDE 的授权框与系统设置页按它列出热键，不给时
+    /// 显示组合键文字。其它平台忽略描述，行为与 `hotkey` 完全相同。
+    pub fn hotkey_named(
+        mut self,
+        description: impl Into<String>,
+        hotkey: crate::event::Hotkey,
+        callback: impl FnMut(&mut crate::event::HotkeyCtx) + 'static,
+    ) -> Self {
+        self.cfg.hotkeys.push(platform::HotkeyBinding {
+            hotkey,
+            callback: Box::new(callback),
+            description: Some(description.into()),
         });
         self
     }
@@ -2014,10 +2079,30 @@ impl App {
         hotkey: crate::event::Hotkey,
         callback: impl FnMut(&mut crate::event::HotkeyCtx) + 'static,
     ) -> HotkeyHandle {
+        self.push_hotkey_handle(None, hotkey, Box::new(callback))
+    }
+
+    /// 同 [`Self::hotkey_handle`]，另带用途说明（见 [`Self::hotkey_named`]）。
+    pub fn hotkey_handle_named(
+        &mut self,
+        description: impl Into<String>,
+        hotkey: crate::event::Hotkey,
+        callback: impl FnMut(&mut crate::event::HotkeyCtx) + 'static,
+    ) -> HotkeyHandle {
+        self.push_hotkey_handle(Some(description.into()), hotkey, Box::new(callback))
+    }
+
+    fn push_hotkey_handle(
+        &mut self,
+        description: Option<String>,
+        hotkey: crate::event::Hotkey,
+        callback: Box<dyn FnMut(&mut crate::event::HotkeyCtx)>,
+    ) -> HotkeyHandle {
         let id = self.cfg.hotkeys.len();
         self.cfg.hotkeys.push(platform::HotkeyBinding {
             hotkey,
-            callback: Box::new(callback),
+            callback,
+            description,
         });
         HotkeyHandle {
             id,
@@ -2138,6 +2223,35 @@ impl App {
     /// 只管右键菜单（输入框编辑菜单、`on_context_menu`、标题栏系统菜单）。
     pub fn context_menu_trigger(mut self, t: crate::event::ContextMenuTrigger) -> Self {
         self.cfg.menu_trigger = t;
+        self
+    }
+
+    /// 应用标识，反向域名形式（如 `"io.github.me.MyApp"`），应与应用安装的 `.desktop`
+    /// 文件同名（不含扩展名）。不设时用可执行文件名。
+    ///
+    /// 目前只有 Linux 用到：原生 Wayland 下作窗口的 `app_id`（桌面据此把窗口对上
+    /// `.desktop`，任务栏 / Dock 显示应用名与图标），也是全局热键门户认应用的凭据
+    /// （见 [`Self::hotkey`]）。与 [`Self::single_instance`] 的 id 互不相干。
+    pub fn app_id(mut self, id: impl Into<String>) -> Self {
+        self.cfg.app_id = Some(id.into());
+        self
+    }
+
+    /// 启动时若系统里找不到 `<app_id>.desktop`，在 `~/.local/share/applications/` 写一个
+    /// 最小的（`NoDisplay=true`，不进应用菜单；`Exec` 指向当前可执行文件）。设了 [`Self::icon`]
+    /// 时把它画成 256 像素的 PNG 存到 `~/.local/share/windui/icons/<app_id>.png`，并写进 `Icon=`。
+    /// 仅 Linux，其它平台什么都不做。
+    ///
+    /// **别人的不碰**：应用自己装的、系统目录里的、或用户目录里不是 windui 写的同名文件，一律
+    /// 原样保留。windui 写的条目带 `X-Windui-Generated=true`，之后启动时内容有变（可执行文件
+    /// 挪了位置、换了图标）会重写。
+    ///
+    /// 原生 Wayland 下全局热键需要这个文件（见 [`Self::hotkey`]）；没有 `xdg-toplevel-icon-v1`
+    /// 的桌面（GNOME、Deepin Treeland）上窗口图标也靠它。正式发行的应用应由安装包
+    /// 装 `.desktop`（带图标与本地化名称）；这个开关给免安装运行的程序与开发期用——它会在
+    /// 用户目录留下一个文件，故默认关闭、须显式打开。
+    pub fn install_desktop_entry(mut self) -> Self {
+        self.cfg.install_desktop_entry = true;
         self
     }
 
@@ -2510,7 +2624,7 @@ impl App {
     ///
     /// # 平台
     ///
-    /// Windows 与 Linux（X11 后端，Wayland 会话经 XWayland）可用。Linux 上托盘经
+    /// Windows 与 Linux（X11 与原生 Wayland 后端）可用。Linux 上托盘经
     /// StatusNotifierItem 显示，**没有托盘宿主时进程照常运行、通知照常发出**，宿主之后
     /// 出现图标随即登记（可用性变化见
     /// [`Tray::on_availability_changed`](crate::platform::Tray::on_availability_changed)）。
@@ -3919,6 +4033,7 @@ fn prof_frame(
     renderer: crate::platform::ActiveRenderer,
     size: Size,
     why: &str,
+    work: crate::core::WorkStats,
 ) {
     use std::cell::Cell;
     thread_local! { static LAST: Cell<Option<std::time::Instant>> = const { Cell::new(None) }; }
@@ -3928,10 +4043,15 @@ fn prof_frame(
             .map(|p| frame_t0.duration_since(p).as_secs_f64() * 1000.0);
         let gap = gap.map_or_else(|| "-".to_string(), |g| format!("{g:.1}"));
         crate::render::prof::log(&format!(
-            "[prof] {kind} {:.2}ms gap={gap}ms {renderer:?} {}x{} {why}  {}",
+            "[prof] {kind} {:.2}ms gap={gap}ms {renderer:?} {}x{} {why}  work: layout={} measure={} arrange={} paint={} text={}  {}",
             frame_t0.elapsed().as_secs_f64() * 1000.0,
             size.w,
             size.h,
+            work.layouts,
+            work.measured,
+            work.arranged,
+            work.painted,
+            work.text_measures,
             crate::render::prof::take_summary()
         ));
     }
@@ -3944,6 +4064,8 @@ impl AppHandler for UiHost {
     fn render(&mut self, target: &mut dyn crate::render::RenderTarget, size: Size) {
         // 帧耗时计时（WINDUI_FPS=1 时在左上角显示，用于排查渲染开销）。
         let frame_t0 = std::time::Instant::now();
+        // 本帧工作量的起点（`WINDUI_PROF` 画像里与耗时并列打印）。
+        let work0 = self.tree.work_stats();
         self.begin_frame();
         // 动画：清上一帧请求/脏区并刷新帧时钟，绘制中控件可重新请求。
         crate::anim::reset_request();
@@ -3998,7 +4120,15 @@ impl AppHandler for UiHost {
                     std::mem::take(&mut self.damage.last_why_input),
                     self.damage.last_why
                 );
-                prof_frame("partial", frame_t0, self.tree.active_renderer, size, &why);
+                let work = self.tree.work_stats().since(work0);
+                prof_frame(
+                    "partial",
+                    frame_t0,
+                    self.tree.active_renderer,
+                    size,
+                    &why,
+                    work,
+                );
             }
             return;
         }
@@ -4055,7 +4185,15 @@ impl AppHandler for UiHost {
                 std::mem::take(&mut self.damage.last_why_input),
                 self.damage.last_why
             );
-            prof_frame("full", frame_t0, self.tree.active_renderer, size, &why);
+            let work = self.tree.work_stats().since(work0);
+            prof_frame(
+                "full",
+                frame_t0,
+                self.tree.active_renderer,
+                size,
+                &why,
+                work,
+            );
         }
     }
 
@@ -4320,6 +4458,32 @@ impl AppHandler for UiHost {
 
     fn last_pointer_hit(&self) -> Option<crate::platform::PointerHit> {
         self.last_hit
+    }
+
+    fn drawn_texts(&mut self) -> Vec<inspect::DrawnText> {
+        self.enter();
+        // 录一遍「控件树 + 宿主菜单」的绘制。提示与 toast 不录：它们的 paint 会推进自身
+        // 状态（显隐标记、过期计时），检视不该改变界面；它们上面也没有要点的东西。
+        let mut canvas =
+            inspect::RecordingCanvas::new(&mut self.engine, self.scale, Some(&self.tree.painting));
+        self.tree.paint_for_inspection(&mut canvas);
+        let mut texts = canvas.texts;
+        let mut canvas = inspect::RecordingCanvas::new(&mut self.engine, self.scale, None);
+        self.menu.paint(&mut canvas, &self.theme);
+        texts.append(&mut canvas.texts);
+        // 被遮住的字点不到：对话框开着时底下页面的字照样画了（在遮罩之下），按字找到它、
+        // 点下去落在遮罩上。逐个过一遍真实命中测试（菜单的字没有节点，恒算点得到）。
+        for t in &mut texts {
+            if !t.visible.is_empty() {
+                t.reachable = inspect::reachable(&self.tree, t);
+            }
+        }
+        texts
+    }
+
+    fn dump_tree(&mut self) -> String {
+        let texts = self.drawn_texts();
+        inspect::dump_tree(&self.tree, &texts)
     }
 
     fn on_key(&mut self, ev: crate::event::KeyEvent) -> bool {
@@ -5010,6 +5174,73 @@ mod tests {
         );
         drop(content);
         crate::sync::reset_pumps();
+    }
+
+    /// 客户端装饰标题栏跟平台推来的窗口状态走：已最大化时最大化键画「还原」，合成器不支持
+    /// 的操作（Wayland `wm_capabilities`）不给按钮、让出位置。
+    #[test]
+    fn decoration_follows_window_state_restore_glyph_and_capabilities() {
+        use crate::event::WindowState;
+        use crate::platform::AppHandler;
+        use crate::render::PixmapTarget;
+        use tiny_skia::Pixmap;
+
+        const W: i32 = 400;
+        let theme_src = ThemeHandle::new(Rc::new(Theme::default()));
+        let ops: HotkeyOpQueue = Rc::new(RefCell::new(Vec::new()));
+        let mut d = build_decoration(&theme_src, &ops, "标题", true);
+        let h = d.handler.as_mut();
+        h.set_scale(1.0);
+        let mut pm = Pixmap::new(W as u32, DECORATION_HEIGHT as u32).unwrap();
+        let state = |maximized, maximizable, minimizable| WindowState {
+            maximized,
+            minimized: false,
+            visible: true,
+            maximizable,
+            minimizable,
+            fullscreen: false,
+        };
+        // 平台层推完状态后安排整条重画（wayland `Win::push_state`）。
+        let frame = |h: &mut dyn AppHandler, pm: &mut Pixmap, st: WindowState| {
+            h.on_window_state(st);
+            h.request_full_frame();
+            h.render(
+                &mut PixmapTarget { pixmap: pm },
+                Size::new(W, DECORATION_HEIGHT),
+            );
+        };
+        // 最大化键所在的 46×32 格子的像素。
+        let max_cell = |pm: &Pixmap| -> Vec<u8> {
+            let mut v = Vec::new();
+            for y in 0..32u32 {
+                for x in (W - 92) as u32..(W - 46) as u32 {
+                    v.push(pm.pixel(x, y).unwrap().red());
+                }
+            }
+            v
+        };
+        let y = 16;
+        let (max, min) = (W - 46 - 23, W - 92 - 23);
+
+        frame(h, &mut pm, state(false, true, true));
+        let normal = max_cell(&pm);
+        frame(h, &mut pm, state(true, true, true));
+        let restored = max_cell(&pm);
+        assert_ne!(normal, restored, "已最大化时最大化键换成还原图标");
+        frame(h, &mut pm, state(false, true, true));
+        assert_eq!(max_cell(&pm), normal, "还原后图标换回来");
+
+        // 合成器不支持最大化：最大化键让位，最小化键挪到它原来的位置。
+        frame(h, &mut pm, state(false, false, true));
+        assert!(h.interactive_at(Point::new(max, y)), "最小化键补到这里");
+        assert!(
+            h.window_drag_at(Point::new(min, y)),
+            "原最小化键的位置成了拖动区"
+        );
+        // 两样都不支持：只剩关闭键。
+        frame(h, &mut pm, state(false, false, false));
+        assert!(h.window_drag_at(Point::new(max, y)));
+        assert!(h.interactive_at(Point::new(W - 23, y)), "关闭键恒在");
     }
 
     /// 客户端装饰标题栏：按钮发对应窗口操作、空白处是拖动区，视觉跟主题与激活态走。
@@ -5998,7 +6229,7 @@ mod tests {
             height: 0,
             screenshot: Some(PathBuf::from("out.png")),
             screenshot_scale: 2.0,
-            screenshot_clicks: vec![(28, 596)],
+            screenshot_clicks: vec![platform::ScreenshotClick::At(28, 596)],
             renderer: Renderer::Gpu,
             ..WindowConfig::default()
         };
@@ -6012,7 +6243,10 @@ mod tests {
             Some(std::path::Path::new("out.png"))
         );
         assert_eq!(got.screenshot_scale, 2.0);
-        assert_eq!(got.screenshot_clicks, vec![(28, 596)]);
+        assert_eq!(
+            got.screenshot_clicks,
+            vec![platform::ScreenshotClick::At(28, 596)]
+        );
         assert_eq!(got.renderer, Renderer::Gpu, "--renderer 该压过窗口那份");
 
         let sized = merge_screenshot_cfg(
@@ -8561,6 +8795,39 @@ mod tests {
             })
             .collect();
         assert_eq!(got, vec!["T:ab", "K:Enter", "T:c"]);
+    }
+
+    /// `--click` 与 `--click-on` 混写时按写的顺序回放；`--dump-tree` 开关被认出。
+    ///
+    /// 没有它时错在哪：两者若各扫一遍参数分别入列，「先点标签切页、再按坐标点页内控件」
+    /// 会被重排成先点坐标——点在切页之前的旧页面上。
+    #[test]
+    fn click_and_click_on_args_keep_source_order() {
+        use crate::platform::ScreenshotClick;
+        let args: Vec<String> = [
+            "app",
+            "--click-on",
+            "Data",
+            "--click",
+            "10",
+            "20",
+            "--click-on",
+            "OK",
+            "--dump-tree",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let app = App::new("t", 60, 60).screenshot_args(&args);
+        assert_eq!(
+            app.cfg.screenshot_clicks,
+            vec![
+                ScreenshotClick::On("Data".into()),
+                ScreenshotClick::At(10, 20),
+                ScreenshotClick::On("OK".into()),
+            ]
+        );
+        assert!(app.cfg.screenshot_dump_tree);
     }
 
     /// 键名解析：具名键、修饰前缀、Ctrl+字母，以及无法识别时不入列。

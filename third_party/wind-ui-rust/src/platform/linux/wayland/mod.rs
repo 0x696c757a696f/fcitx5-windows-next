@@ -6,7 +6,7 @@
 //! - `events.rs`：各协议对象的事件分发（xdg 外壳、输出、表面、指针、键盘、缓冲、回调）。
 //! - `shm.rs`：`wl_shm` 缓冲的簿记与写入。`scale.rs`：HiDPI 换算。`input.rs`：按键重复、
 //!   滚轮聚合等纯逻辑。`xkb.rs`：libxkbcommon 封装。`cursor.rs`：光标。`data.rs`：剪贴板与
-//!   文件拖入（`wl_data_device`）。`ime.rs`：输入法（text-input-v3），状态机在 `text_input.rs`。
+//!   文件拖入（`wl_data_device`），`drag_out.rs`：文件拖出（`start_drag`，嵌套循环）。`ime.rs`：输入法（text-input-v3），状态机在 `text_input.rs`。
 //!   `decor.rs`：窗口装饰协商与客户端标题栏，几何在 `csd.rs`。
 //!
 //! # 当前范围
@@ -17,8 +17,7 @@
 //! 拖动 / 边缘缩放 / 双击最大化；剪贴板（文本）与文件拖入；输入法（合成串内联绘制）；窗口
 //! 装饰（服务端装饰协商，合成器不画时自绘标题栏）与模态对话框登记（`xdg-dialog-v1`）。
 //!
-//! 尚无（入口空操作，必要处记日志，不 panic）：文件拖出、primary selection、窗口图标、
-//! 全局热键（启动时 stderr 提示一次）、唤起已有窗口、横向滚轮
+//! 尚无（入口空操作，必要处记日志，不 panic）：primary selection、窗口图标、横向滚轮
 //! （框架没有横向滚动事件，与 X11 / win32 后端一致丢弃）。协议本身不允许的：应用自定窗口
 //! 坐标（`centered` / `position` 无效）、查询是否最小化、不进任务栏（`skip_taskbar` 无效）。
 //!
@@ -38,12 +37,14 @@ mod csd;
 mod cursor;
 mod data;
 mod decor;
+mod drag_out;
 mod events;
 mod ime;
 mod input;
 mod scale;
 mod shm;
 mod text_input;
+mod toplevel_icon;
 mod xkb;
 
 use std::os::fd::AsRawFd;
@@ -66,11 +67,16 @@ use wayland_protocols::wp::viewporter::client::{
     wp_viewport::WpViewport, wp_viewporter::WpViewporter,
 };
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
+use wayland_protocols::xdg::xdg_output::zv1::client::{
+    zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::ZxdgOutputV1,
+};
 
 use super::host::{self, ClickTracker, Intervals, LinuxWake, Requests};
+use super::portal_hotkeys::PortalHotkeys;
+use super::tray_sni::{Bus, TrayHost};
 use crate::event::{CursorShape, WindowOp};
 use crate::geometry::{Color, Rect};
-use crate::platform::{AppHandler, NewWindow, WindowConfig};
+use crate::platform::{AppHandler, NewWindow, TrayAction, WindowConfig};
 use cursor::{Cursor, Look};
 use input::{KeyRepeat, WheelFrame};
 use scale::Scale;
@@ -78,8 +84,10 @@ use shm::{create_buffer, write_pixels, Damage, ShmBuffer, ShmSlots};
 use xkb::Xkb;
 
 pub(super) use data::{
-    active as clipboard_active, get_text as clipboard_get, set_text as clipboard_set,
+    get_image as clipboard_get_image, get_text as clipboard_get, set_image as clipboard_set_image,
+    set_text as clipboard_set,
 };
+pub(super) use drag_out::{active as drag_active, drag_files_with};
 
 /// 动画帧之间至少隔多久（ms）。刷新率由 `frame` 回调配速——回调本就按显示器的节拍来，
 /// 再叠一道 `host::FRAME_MS` 会让「回调到了但还差一点点到 16ms」错过一个垂直同步、
@@ -126,6 +134,10 @@ struct Globals {
     dialog: Option<wayland_protocols::xdg::dialog::v1::client::xdg_wm_dialog_v1::XdgWmDialogV1>,
     /// 剪贴板与拖入（`data.rs`）；启动时交给 `data::init`。
     data_manager: Option<wl_data_device_manager::WlDataDeviceManager>,
+    /// 输出的逻辑位置与大小（`xdg-output`）；没有时 `monitors()` 退回 `wl_output` 的信息。
+    xdg_output: Option<ZxdgOutputManagerV1>,
+    /// 窗口图标（`xdg-toplevel-icon-v1`，KDE 6.1+ 等）；没有时图标只能靠 `.desktop`。
+    toplevel_icon: Option<wayland_protocols::xdg::toplevel_icon::v1::client::xdg_toplevel_icon_manager_v1::XdgToplevelIconManagerV1>,
     outputs: Vec<Output>,
 }
 
@@ -134,6 +146,31 @@ struct Output {
     name: u32,
     obj: wl_output::WlOutput,
     scale: i32,
+    /// 与 `obj` 配对的 `xdg_output`（要保活到输出消失）。
+    xdg: Option<ZxdgOutputV1>,
+    /// `monitors()` 要的几何信息，随事件逐项填。
+    geo: super::screen::OutputGeometry,
+}
+
+impl Output {
+    /// 绑定 `wl_output`（及配对的 `xdg_output`）。事件到 `Dispatch` 里按 `name` 找回本项。
+    fn bind(
+        registry: &wayland_client::protocol::wl_registry::WlRegistry,
+        name: u32,
+        version: u32,
+        xdg: Option<&ZxdgOutputManagerV1>,
+        qh: &QueueHandle<Wl>,
+    ) -> Self {
+        let obj: wl_output::WlOutput = registry.bind(name, version.min(4), qh, name);
+        let xdg = xdg.map(|m| m.get_xdg_output(&obj, qh, name));
+        Output {
+            name,
+            obj,
+            scale: 1,
+            xdg,
+            geo: Default::default(),
+        }
+    }
 }
 
 /// 连接合成器（`WAYLAND_DISPLAY` / `WAYLAND_SOCKET`）并绑定全局对象。
@@ -158,7 +195,7 @@ pub(super) fn connect() -> Result<Session, String> {
     // v8 起有 axis_value120（高精度滚轮）；v5 起有 pointer frame。
     let seat = globals.bind(&qh, 1..=8, ()).ok();
     // 诊断开关：`WINDUI_WAYLAND_DISABLE=viewporter,fractional-scale,cursor-shape,text-input,
-    // xdg-decoration,xdg-dialog,xdg-activation`（逗号分隔）
+    // xdg-decoration,xdg-dialog,xdg-activation,xdg-output,xdg-toplevel-icon`（逗号分隔）
     // 假装合成器没有这些协议，在新合成器上也能走一遍回退路径（GNOME 42 就没有前三个）。
     let disabled = std::env::var("WINDUI_WAYLAND_DISABLE").unwrap_or_default();
     let off = |name: &str| disabled.split(',').any(|d| d.trim() == name);
@@ -193,15 +230,19 @@ pub(super) fn connect() -> Result<Session, String> {
         .filter(|_| !off("text-input"));
     // v3 起有拖放动作协商（set_actions / finish）。
     let data_manager = globals.bind(&qh, 1..=3, ()).ok();
+    let toplevel_icon = globals
+        .bind(&qh, 1..=1, toplevel_icon::IconSizes::default())
+        .ok()
+        .filter(|_| !off("xdg-toplevel-icon"));
     let registry = globals.registry().clone();
+    let xdg_output = globals
+        .bind(&qh, 1..=3, ())
+        .ok()
+        .filter(|_| !off("xdg-output"));
     let outputs = globals.contents().with_list(|list| {
         list.iter()
             .filter(|g| g.interface == wl_output::WlOutput::interface().name)
-            .map(|g| Output {
-                name: g.name,
-                obj: registry.bind(g.name, g.version.min(4), &qh, g.name),
-                scale: 1,
-            })
+            .map(|g| Output::bind(&registry, g.name, g.version, xdg_output.as_ref(), &qh))
             .collect()
     });
     Ok(Session {
@@ -220,6 +261,8 @@ pub(super) fn connect() -> Result<Session, String> {
             decoration,
             dialog,
             activation,
+            xdg_output,
+            toplevel_icon,
             outputs,
         },
     })
@@ -238,18 +281,11 @@ pub(super) fn run_windowed(
         mut queue,
         globals,
     } = session;
-    if cfg.tray.is_some() {
-        log::warn!("Linux 后端暂不支持系统托盘，托盘配置被忽略");
-    }
     if cfg.renderer.requires_gpu() {
         eprintln!("[windui] Renderer::Gpu 在 Linux 后端尚不可用，改用软件渲染");
     }
-    if !std::mem::take(&mut cfg.hotkeys).is_empty() {
-        eprintln!(
-            "[windui] Wayland 不允许应用抓取全局按键，全局热键未注册；可在桌面设置里把快捷键绑到 \
-             `应用 --参数`，经单实例转发送达（见 docs/LINUX_PORTING.md）"
-        );
-    }
+    // 全局热键走桌面门户（`portal_hotkeys`）：Wayland 不许应用自己抓全局按键。
+    let hotkey_bindings = std::mem::take(&mut cfg.hotkeys);
     let forced_scale = std::env::var("WINDUI_SCALE")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
@@ -263,7 +299,7 @@ pub(super) fn run_windowed(
         next_key: 1,
         main: 0,
         upload_buf: Vec::new(),
-        hotkey_warned: false,
+        hotkeys: None,
         pointer: None,
         keyboard: None,
         alt_down: false,
@@ -273,13 +309,32 @@ pub(super) fn run_windowed(
         activation: None,
         activation_warned: false,
         last_input: None,
+        resident: cfg.resident,
+        tray: None,
+        app_intervals: Intervals::new(Vec::new(), Instant::now()),
+        quit: false,
+        ext_token: None,
     };
+    if let Some(t) = cfg.tray.take() {
+        wl.tray = Some(TrayHost::install(t, &Bus::Session));
+    }
+    if !hotkey_bindings.is_empty() {
+        wl.hotkeys = Some(PortalHotkeys::install(host::app_id(), hotkey_bindings));
+    }
+    if cfg.resident {
+        wl.app_intervals = Intervals::new(crate::app::app_interval_durations(), Instant::now());
+    }
     wl.activation = wl.g.activation.take().map(activation::Activation::new);
     // 桌面启动器给本进程的启动 id（激活令牌，没有就 `DESKTOP_STARTUP_ID`，见 `startup`）：用它
     // 激活主窗口——既把窗口提到前台（合成器的防抢焦点据此放行），也是启动器停止转圈的信号。
     // 用完从环境里删掉（`startup::take`，前提同 GTK）。`start_hidden` 时用不上：令牌很快过期，
     // 等到首次显示多半已失效，照样删掉（启动器会转到超时，见 LINUX_PORTING §8.3）。
-    let startup_token = super::startup::take(true);
+    // 常驻模式没有首窗，令牌无处可用，留在环境里也无害（不会传给日后开的窗）。
+    let startup_token = if cfg.resident {
+        None
+    } else {
+        super::startup::take(true)
+    };
     wl.ime = match (wl.g.text_input.as_ref(), wl.g.seat.as_ref()) {
         (Some(m), Some(seat)) => Some(ime::Ime::new(m, seat, &wl.qh)),
         _ => {
@@ -288,21 +343,33 @@ pub(super) fn run_windowed(
             None
         }
     };
-    data::init(
+    let data_manager = wl.g.data_manager.take();
+    drag_out::init(
         &wl.conn,
-        &wl.qh,
-        wl.g.data_manager.take(),
+        data_manager.clone(),
         wl.g.seat.as_ref(),
+        &wl.g.compositor,
+        &wl.g.shm,
+        data::process_token(),
     );
+    data::init(&wl.conn, &wl.qh, data_manager, wl.g.seat.as_ref());
     // 先把输出的 scale 事件收进来，首帧就能按正确缩放画（少一次重排）。
     let _ = queue.roundtrip(&mut wl);
-    let main = wl.create_window(&cfg, handler, None);
-    wl.main = main;
-    if cfg.start_hidden {
+    // 常驻模式不建主窗（`main` 恒为 0，即「没有」；窗口号从 1 起），窗口日后由托盘 /
+    // 热键回调按需建出。`handler` 是 `App` 给的空壳，随之丢弃，与 X11 后端一致。
+    let main = if cfg.resident {
+        drop(handler);
+        0
+    } else {
+        let main = wl.create_window(&cfg, handler, None);
+        wl.main = main;
+        main
+    };
+    if main != 0 && cfg.start_hidden {
         if let Some(i) = wl.idx(main) {
             wl.windows[i].hidden = true;
         }
-    } else {
+    } else if main != 0 {
         wl.show(main);
         if let Some(t) = startup_token {
             wl.activate(main, Some(t));
@@ -314,6 +381,10 @@ pub(super) fn run_windowed(
     if let Some(si) = single {
         crate::single_instance::install_listener(&si.app_id, main as isize, si.on_second);
     }
+    // 常驻模式的「启动即开窗」（`App::start_window`）：请求已排在旁路队列上，进循环前取走建出来。
+    if cfg.resident {
+        wl.run_callback_window_requests(0);
+    }
     wl.run_loop(&mut queue);
     // 没读完的拖入：销毁 offer，源端收到 `cancelled` 即知结束（进程若还不退出，不至于让文件
     // 管理器一直等着）。
@@ -322,6 +393,7 @@ pub(super) fn run_windowed(
     }
     let _ = queue.flush();
     data::shutdown();
+    drag_out::shutdown();
 }
 
 // ── 窗口 ─────────────────────────────────────────────────────────────────
@@ -336,6 +408,8 @@ struct Role {
     deco: Option<wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1>,
     /// 模态子窗的 `xdg_dialog_v1`（有协议时）：同样先于 `top` 销毁。
     dialog: Option<wayland_protocols::xdg::dialog::v1::client::xdg_dialog_v1::XdgDialogV1>,
+    /// 已交给合成器的窗口图标：首个 configure 后销毁（`toplevel_icon.rs`）。
+    icon: Option<toplevel_icon::Pending>,
 }
 
 impl Role {
@@ -345,6 +419,9 @@ impl Role {
         }
         if let Some(d) = self.dialog {
             d.destroy();
+        }
+        if let Some(i) = self.icon {
+            i.destroy();
         }
         self.top.destroy();
         self.xdg.destroy();
@@ -396,6 +473,8 @@ struct Win {
     role: Option<Role>,
     /// 当前标题：重建角色时要重设。
     title: String,
+    /// 窗口图标：每次建角色时交给合成器（有 `xdg-toplevel-icon-v1` 时）。
+    icon: Option<crate::icon::IconSource>,
     /// 尺寸约束（逻辑像素），重建角色时重设。
     min_size: Option<(i32, i32)>,
     max_size: Option<(i32, i32)>,
@@ -497,6 +576,18 @@ impl Win {
             fullscreen: self.state.fullscreen,
         }
     }
+
+    /// 把窗口状态推给宿主，有客户端标题栏的也推给它：最大化按钮画「还原」、合成器不支持的
+    /// 按钮（`wm_capabilities`）不显示，都读这份状态。
+    fn push_state(&mut self) {
+        let st = self.window_state();
+        self.handler.on_window_state(st);
+        if let Some(d) = self.deco.as_mut() {
+            d.host.handler.on_window_state(st);
+            d.needs_paint = true;
+            d.fresh = true;
+        }
+    }
 }
 
 /// 指针设备及其跨事件状态。
@@ -538,7 +629,8 @@ struct Wl {
     main: u32,
     /// 上屏转换缓冲（复用，容量有上限，见 `shm.rs`）。
     upload_buf: Vec<u8>,
-    hotkey_warned: bool,
+    /// 全局热键（桌面门户）；没注册热键时为 `None`。
+    hotkeys: Option<PortalHotkeys>,
     pointer: Option<Ptr>,
     keyboard: Option<Kbd>,
     /// Alt 是否已按着（`host::translate_key` 用）。
@@ -554,9 +646,37 @@ struct Wl {
     activation_warned: bool,
     /// 最近一次输入事件的（serial，所在窗口）：申请激活令牌时带上，合成器据此认定是用户操作。
     last_input: Option<(u32, u32)>,
+    /// 零窗口常驻模式：没有主窗，窗口全关也不退出（见 `WindowConfig::resident`）。
+    resident: bool,
+    /// 系统托盘（未配置为 `None`；总线 / Watcher 不可用时内部降级，见 `tray_sni`）。
+    /// SNI 走 D-Bus，与显示协议无关，故与 X11 后端共用同一份实现。
+    tray: Option<TrayHost>,
+    /// 应用级周期回调（常驻模式才有；窗口模式下由主窗宿主自己跑）。
+    app_intervals: Intervals,
+    /// 托盘「退出」/ `TrayHandle::quit` 已请求退出。
+    quit: bool,
+    /// 处理一批托盘事件 / 一次热键期间可用的激活令牌（托盘宿主随点击交来，见 `tray_sni`；
+    /// 热键门户随 `Activated` 给出，见 `portal_hotkeys`）：回调里唤起已显示的窗口时用它，
+    /// 合成器才肯给焦点。处理完即清。
+    ext_token: Option<String>,
 }
 
 impl Wl {
+    /// 把当前各输出的几何信息折成 `Monitor` 列表交给 `screen`（`event::monitors()` 读它）。
+    /// 信息还不全的输出先不报；没有主屏概念，第一块当主屏。
+    fn publish_monitors(&self) {
+        let mut list: Vec<_> = self
+            .g
+            .outputs
+            .iter()
+            .filter_map(|o| super::screen::monitor_from_output(&o.geo, false))
+            .collect();
+        if let Some(first) = list.first_mut() {
+            first.primary = true;
+        }
+        super::screen::set_wayland_monitors(list);
+    }
+
     fn idx(&self, key: u32) -> Option<usize> {
         self.windows.iter().position(|w| w.key == key)
     }
@@ -587,9 +707,6 @@ impl Wl {
         // xdg_toplevel.set_max_size 里某轴为 0 即「该轴不限」，与 `size_limits` 同口径。
         let limits = cfg.size_limits();
         let (min_size, max_size) = (limits.min, limits.max);
-        if cfg.icon.is_some() {
-            log::debug!("Wayland 后端尚未接窗口图标（xdg-toplevel-icon），图标被忽略");
-        }
         // 首帧的缩放只能猜：强制值，否则只有一块屏时用它的 scale，都没有按 1。
         // 进了输出 / 收到首选缩放后按实际值重排（`update_scale`）。
         let guess = scale::pick(scale::Sources {
@@ -606,6 +723,7 @@ impl Wl {
             surface,
             role: None,
             title: cfg.title.clone(),
+            icon: cfg.icon.clone(),
             min_size,
             max_size,
             logical,
@@ -724,14 +842,15 @@ impl Wl {
             w.needs_paint = true;
         }
         if w.role.is_some() {
-            // 已显示：提到前台（`activation.rs`，异步）。
-            self.activate(key, None);
+            // 已显示：提到前台（`activation.rs`，异步）。托盘点击 / 热键带来的令牌优先。
+            let token = self.ext_token.take();
+            self.activate(key, token);
             return;
         }
         let xdg = self.g.wm_base.get_xdg_surface(&w.surface, &self.qh, key);
         let top = xdg.get_toplevel(&self.qh, key);
         top.set_title(w.title.clone());
-        top.set_app_id(host::exe_name());
+        top.set_app_id(host::app_id());
         if let Some(p) = &parent {
             top.set_parent(Some(p));
         }
@@ -745,6 +864,17 @@ impl Wl {
                 d.set_modal();
                 Some(d)
             }
+            _ => None,
+        };
+        let icon = match (&self.g.toplevel_icon, &self.windows[i].icon) {
+            (Some(m), Some(src)) => toplevel_icon::apply(
+                m,
+                &self.g.shm,
+                &self.qh,
+                &top,
+                src,
+                self.windows[i].scale.factor,
+            ),
             _ => None,
         };
         let bar = self.bar_logical(i);
@@ -777,6 +907,7 @@ impl Wl {
             top,
             deco,
             dialog,
+            icon,
         });
     }
 
@@ -895,6 +1026,208 @@ impl Wl {
         }
     }
 
+    /// 把一个开窗请求落成真窗口（单例命中则前置已有的）。窗口事件回调与托盘 / 热键回调共用。
+    fn realize_callback_window(&mut self, item: NewWindow, owner: u32) {
+        match item {
+            NewWindow::Focus(k) => {
+                if let Some(w) = self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(&k))
+                {
+                    let wk = w.key;
+                    self.show(wk);
+                }
+            }
+            NewWindow::Create(cfg, handler) => {
+                // 主人可能刚被关闭请求关掉（或常驻模式根本没有主窗）：此时新窗不挂主人。
+                let o = (cfg.owned || cfg.modal)
+                    .then_some(owner)
+                    .filter(|o| self.idx(*o).is_some());
+                let modal = cfg.modal;
+                let nk = self.create_window(&cfg, handler, o);
+                self.show(nk);
+                // 模态子窗挡住了主人：指针还停在主人缩放边上的话当场收掉缩放光标。
+                if let (true, Some(o)) = (modal, o) {
+                    if self.pointer.as_ref().is_some_and(|p| p.focus == Some(o)) {
+                        self.update_edge_hover();
+                    }
+                }
+            }
+        }
+    }
+
+    /// 托盘 / 热键 / 应用级回调排队的关窗、开窗请求（`TrayCtx::open_window` 等）。
+    fn run_callback_window_requests(&mut self, owner: u32) {
+        let closed = self.run_callback_closes();
+        let open: Vec<String> = self
+            .windows
+            .iter()
+            .filter_map(|w| w.single.clone())
+            .collect();
+        let items = crate::app::take_callback_windows(&|k| open.iter().any(|o| o == k));
+        let opened = !items.is_empty();
+        for item in items {
+            self.realize_callback_window(item, owner);
+        }
+        self.run_targeted_ops();
+        if closed || opened {
+            self.ime_resync_focus();
+        }
+    }
+
+    /// 落地**应用级**回调（通道、周期、托盘）产生的副作用：运行期托盘意图、关窗与开窗请求、
+    /// 跨窗口脏标记。对应 X11 后端的同名函数。
+    fn apply_app_effects(&mut self, repaint: bool) {
+        self.apply_tray_ops();
+        let ops = crate::app::take_app_hotkey_ops();
+        if let Some(hk) = &mut self.hotkeys {
+            for (id, op) in ops {
+                hk.apply(id, op);
+            }
+        }
+        let main = self.main;
+        self.run_callback_window_requests(main);
+        let dirty = crate::signal::take_cross_window_dirty();
+        if repaint || dirty {
+            for w in &mut self.windows {
+                if dirty {
+                    // 光标脏区会让下一帧走局部重绘、不重排，见 `on_shared_state_changed`。
+                    w.handler.on_shared_state_changed();
+                }
+                w.needs_paint = true;
+            }
+        }
+    }
+
+    /// 把运行期托盘意图（`TrayHandle`）交给托盘；没装托盘就丢弃（与 Windows / X11 一致）。
+    fn apply_tray_ops(&mut self) {
+        // 在 `Quit` 处切开：退出不依赖托盘，其后的意图丢弃。
+        let (ops, quit) =
+            crate::platform::tray::split_at_quit(crate::platform::tray::take_tray_ops());
+        if let Some(t) = &mut self.tray {
+            for op in ops {
+                t.apply_op(op);
+            }
+        }
+        if quit {
+            self.quit_all();
+        }
+    }
+
+    /// 退出应用：截断旁路队列、销毁全部窗口、置退出标志。托盘「退出」与 `TrayHandle::quit`
+    /// 共用。托盘图标随 `self.tray` 的 Drop 移除。
+    fn quit_all(&mut self) {
+        let _ = crate::event::take_callback_windows();
+        let _ = crate::event::take_callback_closes();
+        let _ = crate::event::take_targeted_ops();
+        let keys: Vec<u32> = self.windows.iter().map(|w| w.key).collect();
+        for k in keys {
+            self.close_window(k);
+        }
+        self.quit = true;
+    }
+
+    /// 跑命中的全局热键回调：窗口意图落到主窗，开 / 关窗请求照常消费（同 X11 的
+    /// `on_hotkey`）。门户给的激活令牌在这一次回调期间可用，热键唤起已显示的窗口时拿它换焦点。
+    fn process_hotkeys(&mut self) {
+        let Some(hk) = &mut self.hotkeys else { return };
+        let fired = hk.take_fired();
+        if fired.is_empty() {
+            return;
+        }
+        let main = self.main;
+        for a in fired {
+            self.ext_token = a.token;
+            if let Some(op) = a.op {
+                self.apply_window_op(main, op);
+            }
+            self.run_callback_window_requests(main);
+            self.ext_token = None;
+        }
+        self.apply_app_effects(false);
+    }
+
+    /// 跑托盘 / 菜单事件的回调并执行它们排的意图。
+    fn process_tray(&mut self) {
+        let Some(t) = &mut self.tray else { return };
+        let token = t.take_activation_token();
+        let actions = t.poll_actions();
+        if actions.is_empty() {
+            return;
+        }
+        self.ext_token = token;
+        for a in actions {
+            if !self.run_tray_action(a) {
+                break;
+            }
+        }
+        if !self.quit {
+            self.apply_app_effects(false);
+        }
+        // 没用上的令牌不留到下一次：它属于这一次点击。
+        self.ext_token = None;
+    }
+
+    /// 执行一条托盘意图；返回 false 表示应丢弃其后的意图（退出）。
+    fn run_tray_action(&mut self, action: TrayAction) -> bool {
+        let main = self.main;
+        if main == 0
+            && matches!(
+                action,
+                TrayAction::Show | TrayAction::Hide | TrayAction::Toggle
+            )
+        {
+            log::debug!("托盘意图 {action:?} 被忽略：常驻模式没有主窗（唤起界面请用 open_window）");
+        }
+        match action {
+            TrayAction::Show => self.apply_window_op(main, WindowOp::Show),
+            TrayAction::Hide => self.apply_window_op(main, WindowOp::Hide),
+            TrayAction::Toggle => {
+                let visible = self.idx(main).is_some_and(|i| self.windows[i].visible());
+                let op = if visible {
+                    WindowOp::Hide
+                } else {
+                    WindowOp::Show
+                };
+                self.apply_window_op(main, op);
+            }
+            TrayAction::OpenWindow => {
+                let open: Vec<String> = self
+                    .windows
+                    .iter()
+                    .filter_map(|w| w.single.clone())
+                    .collect();
+                if let Some(item) =
+                    crate::app::take_callback_window(&|k| open.iter().any(|o| o == k))
+                {
+                    self.realize_callback_window(item, main);
+                }
+            }
+            TrayAction::CloseWindow(key) => {
+                if let Some(k) = self
+                    .windows
+                    .iter()
+                    .find(|w| w.single.as_deref() == Some(key.as_str()))
+                    .map(|w| w.key)
+                {
+                    self.request_close(k);
+                }
+            }
+            TrayAction::Notify { title, body, tag } => {
+                if let Some(t) = &mut self.tray {
+                    t.notify(&title, &body, tag.as_deref());
+                }
+            }
+            // 刻意绕过 `hide_on_close` 与各窗口的关闭确认：托盘「退出」是常驻应用唯一的出口。
+            TrayAction::Quit => {
+                self.quit_all();
+                return false;
+            }
+        }
+        true
+    }
+
     fn request_close(&mut self, key: u32) {
         let Some(i) = self.idx(key) else { return };
         // 模态子窗开着：owner 的关闭不生效（理由同 X11 后端）。
@@ -1000,7 +1333,7 @@ impl Wl {
             if !w.state.maximized && !w.state.fullscreen {
                 w.floating.1 = csd::rebar(w.floating.1, old_bar, bar);
             }
-            w.handler.on_window_state(w.window_state());
+            w.push_state();
         }
         // 只认当前角色：隐藏再显示换过一套角色对象，旧的那套在队列里残留的事件要丢掉，
         // 拿新角色去 ack 旧 serial 是协议错误。
@@ -1009,6 +1342,10 @@ impl Wl {
         };
         role.xdg.ack_configure(serial);
         let first = !std::mem::replace(&mut w.configured, true);
+        // 合成器回 configure 时已处理过带 `set_icon` 的那次提交：图标对象与缓冲可以放了。
+        if let Some(i) = w.role.as_mut().and_then(|r| r.icon.take()) {
+            i.destroy();
+        }
         w.must_commit = true;
         w.needs_paint = true;
         let Some(((lw, lh), st)) = w.pending.take() else {
@@ -1029,7 +1366,7 @@ impl Wl {
         }
         let old = std::mem::replace(&mut w.state, st);
         if old.maximized != st.maximized || old.fullscreen != st.fullscreen || first {
-            w.handler.on_window_state(w.window_state());
+            w.push_state();
         }
         if old.activated != st.activated {
             if st.activated {
@@ -1085,14 +1422,33 @@ impl Wl {
                 for w in &mut self.windows {
                     w.needs_paint = true;
                 }
+                // 常驻模式没有窗口出帧就没人排空 `App::channel`：一个都没有能出帧的窗口时走
+                // 应用级路径（有窗口时通道随帧由持消费权的宿主排空，这里再排会消费两遍）。
+                if self.resident && !self.windows.iter().any(|w| w.visible()) {
+                    let repaint = crate::app::drain_app_channels();
+                    self.apply_app_effects(repaint);
+                }
+                // 托盘 / 菜单事件与全局热键：D-Bus 线程写完事件才写唤醒管道，到这里必能取到。
+                self.process_tray();
+                self.process_hotkeys();
+            }
+            if self.quit {
+                let _ = queue.flush();
+                return;
             }
             // 剪贴板应答：接着写上一轮没写完的（对方读得慢时分多轮写完，不卡界面）。
             data::pump_sends();
-            // 拖入：接着读已放下的 uri-list，读完的交给窗口。
+            // 拖入：接着读已放下的 uri-list，读完的交给窗口；拖出放回了本程序窗口的也在此交付。
             self.pump_drops();
+            self.deliver_local_drops();
             let timeout = self.tick_timers();
             self.paint_dirty();
-            if self.windows.is_empty() {
+            // 本轮里任何回调排的托盘意图（改提示 / 换图标 / 通知 / 退出）与菜单状态变化在此落地。
+            self.apply_tray_ops();
+            if let Some(t) = &mut self.tray {
+                t.refresh_menu();
+            }
+            if self.quit || (self.windows.is_empty() && !self.resident) {
                 let _ = queue.flush();
                 return;
             }
@@ -1122,7 +1478,7 @@ impl Wl {
             });
             let (mut writable, send_deadline) = data::pending_sends();
             let (drop_fds, drop_deadline) = self.pending_drops();
-            let timeout = if any_dirty {
+            let timeout = if any_dirty || drag_out::has_local_drops() {
                 Some(Duration::ZERO)
             } else {
                 [send_deadline, drop_deadline]
@@ -1170,8 +1526,17 @@ impl Wl {
                     .map(|idx| (key, idx)),
             );
         }
+        // 应用级周期回调（常驻模式）：与窗口定时器同一条截止线，睡眠时长一并收拢。
+        let app_fired = self.app_intervals.fire_due(now, &mut iv_next);
         if let Some(t) = iv_next {
             at(t);
+        }
+        if !app_fired.is_empty() {
+            let mut repaint = false;
+            for idx in app_fired {
+                repaint |= crate::app::dispatch_app_interval(idx);
+            }
+            self.apply_app_effects(repaint);
         }
         for (key, idx) in fired {
             let Some(wi) = self.idx(key) else { continue };
@@ -1448,8 +1813,6 @@ impl Wl {
 
     /// 事件分发后的收尾：窗口操作、标题、光标、对话框、开窗、关窗、跨窗口脏。
     fn after_event(&mut self, key: u32) {
-        // Wayland 后端尚无托盘：取走运行期托盘意图丢弃，以免队列无限增长。
-        let _ = crate::platform::tray::take_tray_ops();
         let Some(i) = self.idx(key) else { return };
         let open: Vec<String> = self
             .windows
@@ -1482,8 +1845,10 @@ impl Wl {
             self.apply_cursor();
         }
         self.ime_update(key, ime_caret);
-        if !hotkey_ops.is_empty() && !std::mem::replace(&mut self.hotkey_warned, true) {
-            eprintln!("[windui] Wayland 下全局热键不可用，运行期热键增删被忽略");
+        if let Some(hk) = &mut self.hotkeys {
+            for (id, op) in hotkey_ops {
+                hk.apply(id, op);
+            }
         }
         if let Some(op) = op {
             self.apply_window_op(key, op);
@@ -1493,6 +1858,8 @@ impl Wl {
             // 已知缺口：阻塞期间不分发事件，也就不回 `xdg_wm_base.ping`，对话框开久了合成器
             // 可能把本应用标成「无响应」（X11 后端同样不处理 _NET_WM_PING）。
             let _ = self.conn.flush();
+            // 闭包里可能发起文件拖出：拖动期间主循环不转，先把「哪些窗口能接」登记好。
+            drag_out::set_targets(self.local_drop_targets());
             req.run();
             if let Some(i) = self.idx(key) {
                 self.windows[i].needs_paint = true;
@@ -1502,31 +1869,7 @@ impl Wl {
         let closed_by_key = self.run_callback_closes();
         let opened = !new_windows.is_empty();
         for item in new_windows {
-            match item {
-                NewWindow::Focus(k) => {
-                    if let Some(w) = self
-                        .windows
-                        .iter()
-                        .find(|w| w.single.as_deref() == Some(&k))
-                    {
-                        let wk = w.key;
-                        self.show(wk);
-                    }
-                }
-                NewWindow::Create(cfg, handler) => {
-                    // 本窗可能刚被上面的关闭请求关掉：此时新窗不挂主人。
-                    let owner = (cfg.owned || cfg.modal)
-                        .then_some(key)
-                        .filter(|o| self.idx(*o).is_some());
-                    let modal = cfg.modal;
-                    let nk = self.create_window(&cfg, handler, owner);
-                    self.show(nk);
-                    // 模态子窗挡住了本窗：指针还停在本窗缩放边上的话当场收掉缩放光标。
-                    if modal && self.pointer.as_ref().is_some_and(|p| p.focus == Some(key)) {
-                        self.update_edge_hover();
-                    }
-                }
-            }
+            self.realize_callback_window(item, key);
         }
         self.run_targeted_ops();
         // 开了或关了窗：模态子窗的开关会改变文本焦点窗口能否输入，事后补一次对账。
