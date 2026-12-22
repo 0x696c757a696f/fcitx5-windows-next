@@ -5,7 +5,12 @@ param(
   # Where the JSON report goes; the table is always printed.
   [string] $ReportPath = '',
   [int] $SettleSeconds = 20,
-  [int] $IdleSeconds = 30
+  [int] $IdleSeconds = 30,
+  # Budgets; 0 leaves a budget unchecked. A run over budget fails after the
+  # report is written.
+  [int] $MaxEngineThreads = 0,
+  [double] $MaxContextSwitchesPerSecond = 0,
+  [int] $MaxTotalPrivateMiB = 0
 )
 
 # Measures what the resident processes of a portable copy cost while nobody
@@ -104,6 +109,22 @@ try {
   if ($ReportPath) {
     $total | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ReportPath -Encoding utf8
   }
+  $over = @()
+  $engineRow = $rows | Where-Object process -eq 'fcitx5-engine.exe' | Select-Object -First 1
+  if ($MaxEngineThreads -gt 0 -and $engineRow -and $engineRow.threads -gt $MaxEngineThreads) {
+    $over += "engine threads $($engineRow.threads) > $MaxEngineThreads"
+  }
+  if ($MaxContextSwitchesPerSecond -gt 0) {
+    foreach ($row in $rows) {
+      if ($row.idle_context_switches_per_second -gt $MaxContextSwitchesPerSecond) {
+        $over += "$($row.process) idle context switches $($row.idle_context_switches_per_second)/s > $MaxContextSwitchesPerSecond/s"
+      }
+    }
+  }
+  if ($MaxTotalPrivateMiB -gt 0 -and $total.total_private_kib / 1024 -gt $MaxTotalPrivateMiB) {
+    $over += ('total private memory {0:N1} MiB > {1} MiB' -f ($total.total_private_kib / 1024), $MaxTotalPrivateMiB)
+  }
+  if ($over.Count -gt 0) { throw ('Idle footprint is over budget: ' + ($over -join '; ')) }
 } finally {
   if ($started) {
     Get-PortableProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
