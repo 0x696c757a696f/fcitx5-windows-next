@@ -185,7 +185,7 @@ fn windui_brand_logo(size: i32) -> WindUiElement {
         .size(size, size)
 }
 
-fn windui_settings_shell_wrap(subtitle: &str, body: WindUiElement) -> WindUiElement {
+fn windui_settings_shell_wrap(title: &str, body: WindUiElement) -> WindUiElement {
     let titlebar = WindUiElement::row()
         .width_match()
         .height(TITLEBAR_HEIGHT)
@@ -196,25 +196,10 @@ fn windui_settings_shell_wrap(subtitle: &str, body: WindUiElement) -> WindUiElem
         .window_drag()
         .child(windui_brand_logo(24))
         .child(
-            WindUiElement::row()
-                .cross(WindUiAlign::Center)
-                .spacing(SPACE_XS)
-                .child(
-                    WindUiElement::label("Fcitx5")
-                        .font_size(TEXT_SM)
-                        .font_weight(WEIGHT_SEMIBOLD)
-                        .fg_role(WindUiRole::Text),
-                )
-                .child(
-                    WindUiElement::label("·")
-                        .font_size(TEXT_SM)
-                        .fg_role(WindUiRole::TextDisabled),
-                )
-                .child(
-                    WindUiElement::label(subtitle)
-                        .font_size(TEXT_SM)
-                        .fg_role(WindUiRole::TextMuted),
-                ),
+            WindUiElement::label(title)
+                .font_size(TEXT_SM)
+                .font_weight(WEIGHT_SEMIBOLD)
+                .fg_role(WindUiRole::Text),
         )
         .child(WindUiElement::leaf().weight(1.0))
         .child(
