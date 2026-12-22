@@ -135,7 +135,8 @@ background = "#222222FF"
     assert_eq!(snapshot.candidate().orientation(), "horizontal");
     assert_eq!(snapshot.candidate().page_size(), 7);
     assert_eq!(snapshot.candidate().label().sequence(), ["一", "二", "三"]);
-    assert_eq!(snapshot.fonts().candidate().size_dip(), 20.0);
+    // Text size is the user's setting; the theme's size_dip is ignored.
+    assert_eq!(snapshot.fonts().candidate().size_dip(), 18.0);
     assert_eq!(snapshot.fonts().candidate().weight(), 500);
     assert_eq!(
         snapshot.candidate().colors().get("background"),
