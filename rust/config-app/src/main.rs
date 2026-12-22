@@ -1800,13 +1800,17 @@ fn windui_settings_root(
     let fonts = candidate_font_choices(&locale, fcitx5_windows_common_core::system_font_families());
     let appearance = AppearanceControls::new();
     appearance.sync(candidate_adapter, &themes, &fonts);
+    let theme_problem = windui_signal(candidate_adapter.with(WindUiConfigAdapter::theme_problem));
     {
         let (themes, fonts, locale) = (themes.clone(), fonts.clone(), locale.clone());
         save_on_change(
             move || appearance.version(),
             SETTINGS_SAVE_DELAY,
             move |ctx| match appearance.save(candidate_adapter, &themes, &fonts) {
-                Ok(true) => candidate_status.set(locale.text("settings.saved")),
+                Ok(true) => {
+                    theme_problem.set(candidate_adapter.with(WindUiConfigAdapter::theme_problem));
+                    candidate_status.set(locale.text("settings.saved"));
+                }
                 Ok(false) => {}
                 Err(error) => {
                     appearance.sync(candidate_adapter, &themes, &fonts);
@@ -1908,7 +1912,23 @@ fn windui_settings_root(
                         locale.text("settings.theme.choice"),
                         locale.text("settings.theme.choice_hint"),
                         WindUiElement::dropdown(theme_names, appearance.theme).width(220),
-                    )),
+                    ))
+                    .child(
+                        WindUiElement::col()
+                            .width_match()
+                            .spacing(SPACE_XS)
+                            .child(
+                                WindUiElement::label(locale.text("settings.theme.invalid"))
+                                    .font_size(TEXT_SM)
+                                    .fg_role(WindUiRole::Danger),
+                            )
+                            .child(
+                                WindUiElement::label_signal(theme_problem)
+                                    .font_size(TEXT_SM)
+                                    .fg_role(WindUiRole::TextMuted),
+                            )
+                            .visible_when(move || !theme_problem.with(String::is_empty)),
+                    ),
             ))
             .child(windui_settings_card(
                 WindUiElement::col()
@@ -2847,6 +2867,16 @@ impl WindUiConfigAdapter {
             .map_err(|error| error.to_string())?;
         fcitx5_windows_common_core::broadcast_visual_config_changed();
         Ok(())
+    }
+
+    /// Why the selected theme does not load, in the author's terms; empty when it does.
+    fn theme_problem(&self) -> String {
+        fcitx5_config_core::theme_problem(
+            &self.installation_root,
+            &self.data_root,
+            self.preview().appearance().theme(),
+        )
+        .unwrap_or_default()
     }
 
     fn theme_choices(&self) -> Vec<ThemeChoice> {
