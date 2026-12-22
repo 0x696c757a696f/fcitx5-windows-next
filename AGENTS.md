@@ -181,8 +181,9 @@ C++ (only `src/engine` and the build glue):
   for what is used.
 - C++ Core Guidelines for resource and lifetime rules: RAII for every handle, no owning raw
   pointers, no `new`/`delete`, `std::span`/`std::string_view` for non-owning views, no C casts.
-- Formatting comes from `.clang-format` (LLVM base, four spaces, 100 columns); naming follows the
-  Fcitx5 code the adapter talks to. Do not reformat lines a change does not touch.
+- Formatting comes from `.clang-format` (LLVM base, four spaces, 100 columns) as applied by the
+  pinned LLVM: `tools/check-cpp-format.ps1` checks it in CI and `-Fix` applies it. Naming follows
+  the Fcitx5 code the adapter talks to.
 
 Everywhere, from Google's engineering practices: small single-purpose changes, a description that
 says why, comments that explain intent instead of restating code, tests in the same change, and
