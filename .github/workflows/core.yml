@@ -91,6 +91,7 @@ jobs:
               ./tools/check-dependencies.ps1
               ./tools/check-locales.ps1
               ./tools/check-text-format.ps1
+              ./tools/check-cpp-format.ps1
             } else {
               ./tools/verify-product.ps1 pr -Architecture ${{ matrix.architecture }} -FastRelease:$fastRelease
             }

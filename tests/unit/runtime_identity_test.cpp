@@ -82,10 +82,9 @@ int main() {
         sidecar << "00000044\n";
     }
     const auto tsfModule = generationRoot / L"tsf" / L"x64" / L"fcitx5-tsf.dll";
-    const auto runtimeModule = generationRoot / L"runtime" / L"00000041" /
-                               L"fcitx5-engine.exe";
-    const auto runtimeBinModule = generationRoot / L"runtime" / L"00000041" / L"bin" /
-                                  L"fcitx5-engine.exe";
+    const auto runtimeModule = generationRoot / L"runtime" / L"00000041" / L"fcitx5-engine.exe";
+    const auto runtimeBinModule =
+        generationRoot / L"runtime" / L"00000041" / L"bin" / L"fcitx5-engine.exe";
     if (currentRuntimeGenerationFromInstallRoot(generationRoot.wstring()) != L"00000042" ||
         currentRuntimeGenerationForModule(tsfModule.wstring()) != L"00000044" ||
         currentRuntimeGenerationForModule(runtimeModule.wstring()) != L"00000041" ||
@@ -136,8 +135,8 @@ int main() {
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD revision = 0;
     LPWSTR rawSddl = nullptr;
-    if (!GetSecurityDescriptorControl(
-            security.attributes()->lpSecurityDescriptor, &control, &revision) ||
+    if (!GetSecurityDescriptorControl(security.attributes()->lpSecurityDescriptor, &control,
+                                      &revision) ||
         (control & SE_DACL_PROTECTED) == 0 || security.attributes()->bInheritHandle ||
         !ConvertSecurityDescriptorToStringSecurityDescriptorW(
             security.attributes()->lpSecurityDescriptor, SDDL_REVISION_1,
@@ -165,8 +164,8 @@ int main() {
         PACL dacl = nullptr;
         BOOL daclPresent = FALSE;
         BOOL daclDefaulted = FALSE;
-        if (!GetSecurityDescriptorDacl(security.attributes()->lpSecurityDescriptor,
-                                       &daclPresent, &dacl, &daclDefaulted) ||
+        if (!GetSecurityDescriptorDacl(security.attributes()->lpSecurityDescriptor, &daclPresent,
+                                       &dacl, &daclDefaulted) ||
             !daclPresent || !dacl) {
             std::cerr << "pipe security descriptor has no DACL\n";
             return 1;
@@ -184,7 +183,8 @@ int main() {
         bool userAceFound = false;
         for (DWORD index = 0; index < aclInfo.AceCount; ++index) {
             LPVOID ace = nullptr;
-            if (!GetAce(dacl, index, &ace)) continue;
+            if (!GetAce(dacl, index, &ace))
+                continue;
             const auto* header = static_cast<const ACE_HEADER*>(ace);
             if (header->AceType == ACCESS_ALLOWED_ACE_TYPE ||
                 header->AceType == ACCESS_ALLOWED_OBJECT_ACE_TYPE) {
@@ -213,9 +213,8 @@ int main() {
         std::cerr << "current executable identity comparison failed\n";
         return 1;
     }
-    const auto identityRoot =
-        std::filesystem::temp_directory_path() /
-        (L"fcitx5-peer-identity-" + std::to_wstring(GetCurrentProcessId()));
+    const auto identityRoot = std::filesystem::temp_directory_path() /
+                              (L"fcitx5-peer-identity-" + std::to_wstring(GetCurrentProcessId()));
     std::filesystem::remove_all(identityRoot, cleanupError);
     std::filesystem::create_directories(identityRoot);
     const auto original = identityRoot / L"peer.exe";
@@ -256,18 +255,16 @@ int main() {
         }
     }
 
-    const std::wstring peerPipeName =
-        L"\\\\.\\pipe\\Fcitx5WindowsNext.PeerIdentity.Unit." +
-        std::to_wstring(GetCurrentProcessId());
+    const std::wstring peerPipeName = L"\\\\.\\pipe\\Fcitx5WindowsNext.PeerIdentity.Unit." +
+                                      std::to_wstring(GetCurrentProcessId());
     HANDLE peerPipe = CreateNamedPipeW(peerPipeName.c_str(), PIPE_ACCESS_DUPLEX,
-                                       PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1,
-                                       4096, 4096, 0, nullptr);
-    HANDLE peerClient = CreateFileW(peerPipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
-                                    nullptr, OPEN_EXISTING, 0, nullptr);
+                                       PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096,
+                                       4096, 0, nullptr);
+    HANDLE peerClient = CreateFileW(peerPipeName.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                                    OPEN_EXISTING, 0, nullptr);
     const bool peerConnected =
         peerPipe != INVALID_HANDLE_VALUE && peerClient != INVALID_HANDLE_VALUE &&
-        (ConnectNamedPipe(peerPipe, nullptr) != FALSE ||
-         GetLastError() == ERROR_PIPE_CONNECTED);
+        (ConnectNamedPipe(peerPipe, nullptr) != FALSE || GetLastError() == ERROR_PIPE_CONNECTED);
     const auto executableCopy = identityRoot / L"runtime-identity-copy.exe";
     std::filesystem::copy_file(identity.executablePath, executableCopy,
                                std::filesystem::copy_options::overwrite_existing);
@@ -279,13 +276,11 @@ int main() {
     const bool exactPeerAccepted =
         peerConnected &&
         fcitx::windows::ipc::verifyPipeServer(
-            peerClient, identity,
-            fcitx::windows::ipc::PeerPolicy::exact(identity.executablePath));
+            peerClient, identity, fcitx::windows::ipc::PeerPolicy::exact(identity.executablePath));
     const bool copyPeerAccepted =
         peerConnected &&
         fcitx::windows::ipc::verifyPipeServer(
-            peerClient, identity,
-            fcitx::windows::ipc::PeerPolicy::exact(executableCopy.wstring()));
+            peerClient, identity, fcitx::windows::ipc::PeerPolicy::exact(executableCopy.wstring()));
     const bool symlinkPeerAccepted =
         executableSymlinkCreated && peerConnected &&
         fcitx::windows::ipc::verifyPipeServer(
@@ -306,8 +301,7 @@ int main() {
         DisconnectNamedPipe(peerPipe);
         CloseHandle(peerPipe);
     }
-    if (!exactPeerAccepted || copyPeerAccepted || symlinkPeerAccepted ||
-        hardlinkPeerAccepted) {
+    if (!exactPeerAccepted || copyPeerAccepted || symlinkPeerAccepted || hardlinkPeerAccepted) {
         std::filesystem::remove_all(identityRoot, cleanupError);
         std::cerr << "REG-PEER-ID-001 exact peer executable verification failed\n";
         return 1;

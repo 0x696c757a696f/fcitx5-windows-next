@@ -14,11 +14,9 @@
 static_assert(fcitx::windows::tsf::kInputProfiles.size() == 1);
 static_assert(fcitx::windows::tsf::kInputProfiles[0].language ==
               MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED));
-static_assert(fcitx::windows::tsf::profileForGuid(
-                  fcitx::windows::tsf::kInputProfiles[0].guid)
+static_assert(fcitx::windows::tsf::profileForGuid(fcitx::windows::tsf::kInputProfiles[0].guid)
                   ->id == std::string_view("zh-cn-fcitx5"));
-static_assert(std::wstring_view(fcitx::windows::tsf::kInputProfiles[0].description) ==
-              L"Fcitx5");
+static_assert(std::wstring_view(fcitx::windows::tsf::kInputProfiles[0].description) == L"Fcitx5");
 static_assert(fcitx::windows::tsf::profileForGuid(GUID{}) == nullptr);
 static_assert(fcitx::windows::tsf::kObsoleteInputProfiles.size() == 3);
 static_assert(fcitx::windows::tsf::kObsoleteInputProfiles[0].language ==
@@ -43,11 +41,9 @@ Function resolveProcAddress(HMODULE module, const char* name) noexcept {
 
 int wmain(int argc, wchar_t** argv) {
     const GUID retiredRime = fcitx::windows::tsf::deterministicProfileGuid("zh-cn-rime-addon");
-    const GUID retiredRimeAgain =
-        fcitx::windows::tsf::deterministicProfileGuid("zh-cn-rime-addon");
+    const GUID retiredRimeAgain = fcitx::windows::tsf::deterministicProfileGuid("zh-cn-rime-addon");
     if (!fcitx::windows::tsf::equalGuid(retiredRime, retiredRimeAgain) ||
-        fcitx::windows::tsf::equalGuid(retiredRime,
-                                       fcitx::windows::tsf::kInputProfiles[0].guid)) {
+        fcitx::windows::tsf::equalGuid(retiredRime, fcitx::windows::tsf::kInputProfiles[0].guid)) {
         std::cerr << "retired TSF profile GUID contract failed\n";
         return 1;
     }
@@ -110,8 +106,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     const auto defaultRegistrable = fcitx::windows::tsf::loadRegistrableInputProfiles();
     if (defaultRegistrable.size() != 1U || defaultRegistrable[0].id != "zh-cn-fcitx5" ||
-        defaultRegistrable[0].engine != "" ||
-        defaultRegistrable[0].description != L"Fcitx5") {
+        defaultRegistrable[0].engine != "" || defaultRegistrable[0].description != L"Fcitx5") {
         std::cerr << "TSF registration should expose one product profile\n";
         return 1;
     }
@@ -147,10 +142,8 @@ int wmain(int argc, wchar_t** argv) {
                 "default = \"mozc\"\n";
     }
     const auto nonChineseRegistrable = fcitx::windows::tsf::loadRegistrableInputProfiles();
-    if (nonChineseRegistrable.size() != 1U ||
-        nonChineseRegistrable[0].id != "zh-cn-fcitx5" ||
-        nonChineseRegistrable[0].language !=
-            MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED) ||
+    if (nonChineseRegistrable.size() != 1U || nonChineseRegistrable[0].id != "zh-cn-fcitx5" ||
+        nonChineseRegistrable[0].language != MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED) ||
         nonChineseRegistrable[0].description != L"Fcitx5") {
         std::cerr << "non-Chinese engines should remain internal metadata under one TSF profile\n";
         return 1;
@@ -165,8 +158,8 @@ int wmain(int argc, wchar_t** argv) {
         std::cerr << "TSF DLL argument required\n";
         return 1;
     }
-    HMODULE module = LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                          LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE module = LoadLibraryExW(
+        argv[1], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
         std::cerr << "LoadLibraryExW failed: " << GetLastError() << '\n';
         return 1;

@@ -60,15 +60,14 @@ struct TsfSessionActivation {
             return false;
         comInitialized = true;
         if (FAILED(CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER,
-                                    IID_ITfThreadMgr,
-                                    reinterpret_cast<void**>(&threadManager))) ||
+                                    IID_ITfThreadMgr, reinterpret_cast<void**>(&threadManager))) ||
             FAILED(threadManager->Activate(&clientId)))
             return false;
-        if (FAILED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr,
-                                    CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr,
+        if (FAILED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_ITfInputProcessorProfileMgr,
                                     reinterpret_cast<void**>(&profileManager))) ||
-            FAILED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr,
-                                    CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfiles,
+            FAILED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_ITfInputProcessorProfiles,
                                     reinterpret_cast<void**>(&profiles))))
             return false;
 
@@ -79,10 +78,10 @@ struct TsfSessionActivation {
         }
         for (const auto& expectedProfile : registrableProfiles) {
             TF_INPUTPROCESSORPROFILE registered{};
-            if (FAILED(profileManager->GetProfile(
-                    TF_PROFILETYPE_INPUTPROCESSOR, expectedProfile.language,
-                    fcitx::windows::tsf::kTextServiceClsid, expectedProfile.guid,
-                    nullptr, &registered))) {
+            if (FAILED(profileManager->GetProfile(TF_PROFILETYPE_INPUTPROCESSOR,
+                                                  expectedProfile.language,
+                                                  fcitx::windows::tsf::kTextServiceClsid,
+                                                  expectedProfile.guid, nullptr, &registered))) {
                 std::cerr << "registered TSF profile was not enumerated\n";
                 return false;
             }
@@ -95,10 +94,10 @@ struct TsfSessionActivation {
             std::cerr << "TSF current language could not switch to zh-CN\n";
             return false;
         }
-        const HRESULT result = profileManager->ActivateProfile(
-            TF_PROFILETYPE_INPUTPROCESSOR, expected.language,
-            fcitx::windows::tsf::kTextServiceClsid, expected.guid, nullptr,
-            TF_IPPMF_FORSESSION | TF_IPPMF_ENABLEPROFILE);
+        const HRESULT result =
+            profileManager->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR, expected.language,
+                                            fcitx::windows::tsf::kTextServiceClsid, expected.guid,
+                                            nullptr, TF_IPPMF_FORSESSION | TF_IPPMF_ENABLEPROFILE);
         if (result != S_OK) {
             std::cerr << "TSF profile activation failed: 0x" << std::hex << result << '\n';
             return false;
@@ -120,7 +119,8 @@ BOOL CALLBACK findWindow(HWND window, LPARAM parameter) {
     auto& search = *reinterpret_cast<WindowSearch*>(parameter);
     DWORD processId = 0;
     GetWindowThreadProcessId(window, &processId);
-    if (processId == search.processId && IsWindowVisible(window) && GetWindow(window, GW_OWNER) == nullptr) {
+    if (processId == search.processId && IsWindowVisible(window) &&
+        GetWindow(window, GW_OWNER) == nullptr) {
         search.window = window;
         return FALSE;
     }
@@ -185,18 +185,15 @@ bool focusWindow(HWND window) {
         DWORD foregroundProcess = 0;
         const DWORD foregroundThread =
             foreground ? GetWindowThreadProcessId(foreground, &foregroundProcess) : 0;
-        const bool attachTarget =
-            targetThread != 0 && targetThread != currentThread &&
-            AttachThreadInput(currentThread, targetThread, TRUE) != FALSE;
+        const bool attachTarget = targetThread != 0 && targetThread != currentThread &&
+                                  AttachThreadInput(currentThread, targetThread, TRUE) != FALSE;
         const bool attachForeground =
             foregroundThread != 0 && foregroundThread != currentThread &&
             foregroundThread != targetThread &&
             AttachThreadInput(currentThread, foregroundThread, TRUE) != FALSE;
         unlockForegroundActivation();
-        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-        SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
         BringWindowToTop(window);
         SetForegroundWindow(window);
         SetFocus(window);
@@ -229,8 +226,8 @@ bool waitCandidateWindowVisible() {
 
 void holdCandidateWindowForEvidence() {
     wchar_t value[32]{};
-    const DWORD length = GetEnvironmentVariableW(
-        L"FCITX5_CANDIDATE_WINDOW_HOLD_MS", value, static_cast<DWORD>(std::size(value)));
+    const DWORD length = GetEnvironmentVariableW(L"FCITX5_CANDIDATE_WINDOW_HOLD_MS", value,
+                                                 static_cast<DWORD>(std::size(value)));
     if (length == 0 || length >= std::size(value))
         return;
     const unsigned long requested = std::wcstoul(value, nullptr, 10);
@@ -267,7 +264,8 @@ bool clearClipboardText() {
 
 bool processHasModule(DWORD processId, std::wstring_view moduleName) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
-    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return false;
     MODULEENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     bool found = false;
@@ -285,7 +283,8 @@ bool processHasModule(DWORD processId, std::wstring_view moduleName) {
 
 std::wstring processModulePath(DWORD processId, std::wstring_view moduleName) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
-    if (snapshot == INVALID_HANDLE_VALUE) return {};
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return {};
     MODULEENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     std::wstring path;
@@ -304,18 +303,15 @@ std::wstring processModulePath(DWORD processId, std::wstring_view moduleName) {
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    const bool passthrough =
-        argc >= 2 && std::wstring_view(argv[1]) == L"--passthrough";
-    const bool rawHarness =
-        argc >= 2 && std::wstring_view(argv[1]) == L"--raw-harness";
-    const bool sampleMode =
-        argc >= 2 && std::wstring_view(argv[1]) == L"--sample";
+    const bool passthrough = argc >= 2 && std::wstring_view(argv[1]) == L"--passthrough";
+    const bool rawHarness = argc >= 2 && std::wstring_view(argv[1]) == L"--raw-harness";
+    const bool sampleMode = argc >= 2 && std::wstring_view(argv[1]) == L"--sample";
     const bool candidateWindowMode =
         argc >= 2 && std::wstring_view(argv[1]) == L"--candidate-window";
     const bool candidateBackspaceMode =
         argc >= 2 && std::wstring_view(argv[1]) == L"--candidate-backspace";
-    if (argc < 1 || argc > 5 || (passthrough && argc > 2) ||
-        (rawHarness && argc > 2) || (sampleMode && argc != 5) ||
+    if (argc < 1 || argc > 5 || (passthrough && argc > 2) || (rawHarness && argc > 2) ||
+        (sampleMode && argc != 5) ||
         ((candidateWindowMode || candidateBackspaceMode) && argc != 3) ||
         (!passthrough && !rawHarness && !sampleMode && !candidateWindowMode &&
          !candidateBackspaceMode && argc > 2))
@@ -328,12 +324,11 @@ int wmain(int argc, wchar_t** argv) {
     // the fail-open path when no engine is available.
     if (!passthrough && !rawHarness &&
         (sampleMode || candidateWindowMode || candidateBackspaceMode || argc == 2)) {
-        const std::wstring enginePath(sampleMode       ? argv[4]
-                                      : (candidateWindowMode || candidateBackspaceMode)
-                                          ? argv[2]
-                                          : argv[1]);
-        if (enginePath.empty() || !SetEnvironmentVariableW(L"FCITX5_TEST_ENGINE_PATH",
-                                                           enginePath.c_str()))
+        const std::wstring enginePath(sampleMode                                        ? argv[4]
+                                      : (candidateWindowMode || candidateBackspaceMode) ? argv[2]
+                                                                                        : argv[1]);
+        if (enginePath.empty() ||
+            !SetEnvironmentVariableW(L"FCITX5_TEST_ENGINE_PATH", enginePath.c_str()))
             return 1;
     }
     TsfSessionActivation activation;
@@ -343,8 +338,8 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t command[] = L"notepad.exe";
     STARTUPINFOW startup{sizeof(startup)};
     PROCESS_INFORMATION process{};
-    if (!CreateProcessW(nullptr, command, nullptr, nullptr, FALSE, 0, nullptr, nullptr,
-                        &startup, &process)) {
+    if (!CreateProcessW(nullptr, command, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
+                        &process)) {
         std::cerr << "Notepad could not start: " << GetLastError() << '\n';
         return 6;
     }
@@ -432,22 +427,20 @@ int wmain(int argc, wchar_t** argv) {
         return 8;
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     const std::wstring text = clipboardText();
-    const std::wstring expected = (passthrough || rawHarness) ? L"abc" :
-                                  sampleMode ? std::wstring(argv[3]) :
-                                               L"\x4f60";
+    const std::wstring expected = (passthrough || rawHarness) ? L"abc"
+                                  : sampleMode                ? std::wstring(argv[3])
+                                                              : L"\x4f60";
     if (text != expected) {
         const bool tsfLoaded = processHasModule(process.dwProcessId, L"fcitx5-tsf.dll");
-        std::cerr << "Notepad did not receive the exact expected text; length="
-                  << text.size() << " first=U+" << std::hex
+        std::cerr << "Notepad did not receive the exact expected text; length=" << text.size()
+                  << " first=U+" << std::hex
                   << (text.empty() ? 0U : static_cast<unsigned>(text.front()))
                   << " fcitx5_tsf_loaded=" << (tsfLoaded ? "yes" : "no") << '\n';
         return 9;
     }
-    std::cout << (rawHarness
-                      ? "Notepad raw keyboard harness passed: abc\n"
-                      : passthrough
-                      ? "Notepad TSF engine-unavailable fallback passed: abc\n"
-                      : sampleMode ? "Notepad TSF sample typing smoke passed\n"
-                      : "Notepad TSF typing smoke passed: U+4F60\n");
+    std::cout << (rawHarness    ? "Notepad raw keyboard harness passed: abc\n"
+                  : passthrough ? "Notepad TSF engine-unavailable fallback passed: abc\n"
+                  : sampleMode  ? "Notepad TSF sample typing smoke passed\n"
+                                : "Notepad TSF typing smoke passed: U+4F60\n");
     return 0;
 }

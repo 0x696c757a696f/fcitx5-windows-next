@@ -3,6 +3,7 @@
 #include "protocol_ffi.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -106,6 +107,8 @@ class FcitxRuntime final {
     // Applies config.toml again when Settings saved it since the last read,
     // so enabled input methods, the default and candidate options take
     // effect without restarting the engine.
+    // Directory that holds the engine's config.toml; empty when it cannot be resolved.
+    [[nodiscard]] static std::filesystem::path configDirectory();
     void reloadConfigIfChanged();
     // Saves what the input methods learned (user words, history) once typing
     // has paused for a few seconds, so a crash or restart does not lose it.

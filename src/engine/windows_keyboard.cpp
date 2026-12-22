@@ -30,5 +30,4 @@ class WindowsKeyboardEngineFactory final : public AddonFactory {
 
 } // namespace fcitx::windows::engine
 
-FCITX_ADDON_FACTORY_V2(windowskeyboard,
-                       fcitx::windows::engine::WindowsKeyboardEngineFactory);
+FCITX_ADDON_FACTORY_V2(windowskeyboard, fcitx::windows::engine::WindowsKeyboardEngineFactory);

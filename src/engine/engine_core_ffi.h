@@ -25,8 +25,7 @@ void* fcitx5_engine_core_presentation_publisher_create(const std::uint16_t* pipe
                                                        std::size_t pipeNameLength,
                                                        const std::uint16_t* uiExecutable,
                                                        std::size_t uiExecutableLength);
-int fcitx5_engine_core_presentation_publisher_publish(void* publisher,
-                                                      const std::uint8_t* frame,
+int fcitx5_engine_core_presentation_publisher_publish(void* publisher, const std::uint8_t* frame,
                                                       std::size_t frameLength);
 void fcitx5_engine_core_presentation_publisher_destroy(void* publisher);
 
@@ -66,23 +65,19 @@ void fcitx5_engine_core_ledger_forget(void* ledger, const FcitxEngineContextKeyC
 // Validates a key request against current ledger state (mirrors the C++
 // `processKey` stale check). Returns OK or STALE.
 int fcitx5_engine_core_ledger_begin_key(void* ledger, const FcitxEngineContextKeyC* key,
-                                        std::uint64_t revision,
-                                        std::uint64_t compositionId);
+                                        std::uint64_t revision, std::uint64_t compositionId);
 
 // Validates a candidate-selection request (mirrors the C++ `selectCandidate`
 // stale check). Returns OK, STALE, or INVALID_CANDIDATE.
-int fcitx5_engine_core_ledger_select_candidate(void* ledger,
-                                               const FcitxEngineContextKeyC* key,
-                                               std::uint64_t revision,
-                                               std::uint64_t compositionId,
+int fcitx5_engine_core_ledger_select_candidate(void* ledger, const FcitxEngineContextKeyC* key,
+                                               std::uint64_t revision, std::uint64_t compositionId,
                                                std::uint64_t candidateId);
 
 // Applies the end-of-result composition lifecycle and revision bump. Writes
 // the new (compositionId, revision) through the output pointers. Returns OK
 // or STALE (failed closed).
 int fcitx5_engine_core_ledger_end_result(void* ledger, const FcitxEngineContextKeyC* key,
-                                         int hasContent,
-                                         std::uint64_t* outCompositionId,
+                                         int hasContent, std::uint64_t* outCompositionId,
                                          std::uint64_t* outRevision);
 
 // Per-context product state (E2 extension). Setter functions return
@@ -105,11 +100,9 @@ int fcitx5_engine_core_clear_selected_override(void* ledger, const FcitxEngineCo
 int fcitx5_engine_core_selected_override(void* ledger, const FcitxEngineContextKeyC* key,
                                          std::uint32_t* outValue);
 
-int fcitx5_engine_core_set_input_method_overridden(void* ledger,
-                                                   const FcitxEngineContextKeyC* key,
+int fcitx5_engine_core_set_input_method_overridden(void* ledger, const FcitxEngineContextKeyC* key,
                                                    int overridden);
-int fcitx5_engine_core_input_method_overridden(void* ledger,
-                                               const FcitxEngineContextKeyC* key,
+int fcitx5_engine_core_input_method_overridden(void* ledger, const FcitxEngineContextKeyC* key,
                                                int* outOverridden);
 
 // E3 Event → Action: input-method switch hotkey decision. Returns 1 and
@@ -124,10 +117,8 @@ enum FcitxEngineCoreImActionC {
 };
 
 int fcitx5_engine_core_classify_input_method_switch(int ctrl, int shift, int alt,
-                                                    std::uint32_t keySym,
-                                                    const char* hotkeyToggle,
-                                                    const char* hotkeyNext,
-                                                    int* outAction);
+                                                    std::uint32_t keySym, const char* hotkeyToggle,
+                                                    const char* hotkeyNext, int* outAction);
 
 // E3-2 Event → Action: candidate navigation decision. The C++ adapter
 // flattens the Fcitx candidate list + config into `FcitxCandidateViewC` /
@@ -168,8 +159,8 @@ struct FcitxCandidateDecisionC {
 
 int fcitx5_engine_core_decide_candidate_action(std::uint32_t keySym, int plainShortcut,
                                                const FcitxCandidateViewC* view,
-                                               const FcitxCandidateConfigC* config,
-                                               int hasOverride, std::uint32_t overrideValue,
+                                               const FcitxCandidateConfigC* config, int hasOverride,
+                                               std::uint32_t overrideValue,
                                                FcitxCandidateDecisionC* outDecision);
 
 // E3-3 Event → Action: surrounding-text and input-method-selection decisions.
@@ -242,15 +233,13 @@ int fcitx5_engine_core_handle_key_event(const FcitxEngineKeyEventC* event,
 // 100ns-since-1601 value (mirrors GetSystemTimeAsFileTime); the engine calls
 // it once at startup and `validate_engine_epoch` rejects mismatched frames.
 std::uint64_t fcitx5_engine_core_generate_engine_epoch(void);
-int fcitx5_engine_core_validate_engine_epoch(std::uint64_t frameEpoch,
-                                             std::uint64_t processEpoch);
+int fcitx5_engine_core_validate_engine_epoch(std::uint64_t frameEpoch, std::uint64_t processEpoch);
 
 // E4-2: request-sequence and deadline policy. `accept_frame_sequence`
 // rejects stale/duplicate request ids on a connection;
 // `key_request_timeout_ms` returns the dispatcher deadline (7500 ms for a
 // cold context with revision 0, 250 ms for warm keys).
-int fcitx5_engine_core_accept_frame_sequence(std::uint64_t requestId,
-                                             std::uint64_t lastRequestId);
+int fcitx5_engine_core_accept_frame_sequence(std::uint64_t requestId, std::uint64_t lastRequestId);
 std::uint32_t fcitx5_engine_core_key_request_timeout_ms(std::uint64_t revision);
 
 // E4-3: per-connection session state. The engine server creates one opaque
@@ -272,11 +261,9 @@ int fcitx5_engine_core_session_begin_hello(void* session, std::uint64_t requestI
                                            std::uint32_t clientProcessId);
 int fcitx5_engine_core_session_accept_frame(void* session, std::uint64_t requestId,
                                             std::uint64_t frameSessionId,
-                                            std::uint64_t clientSessionId,
-                                            std::uint64_t frameEpoch,
+                                            std::uint64_t clientSessionId, std::uint64_t frameEpoch,
                                             std::uint64_t engineEpoch);
-int fcitx5_engine_core_session_complete_request(void* session,
-                                                std::uint64_t requestId);
+int fcitx5_engine_core_session_complete_request(void* session, std::uint64_t requestId);
 
 // E5-1: snapshot/status canonicalization. `content_locale_for_input_method`
 // maps an input-method id to the canonical content-locale code;
@@ -291,10 +278,8 @@ enum FcitxEngineCoreContentLocaleC {
 };
 
 int fcitx5_engine_core_content_locale_for_input_method(const char* inputMethodId);
-std::size_t fcitx5_engine_core_status_short_label(const std::uint8_t* text,
-                                                  std::size_t textLength,
-                                                  std::uint8_t* out,
-                                                  std::size_t outCapacity);
+std::size_t fcitx5_engine_core_status_short_label(const std::uint8_t* text, std::size_t textLength,
+                                                  std::uint8_t* out, std::size_t outCapacity);
 
 // E5-2: typed EngineSnapshot DTO limits validation. `validate_snapshot`
 // checks the payload budgets (commit/preedit 16 KiB, candidates 128, each
@@ -388,19 +373,18 @@ struct Fcitx5EngineSnapshotFlatC {
     std::size_t candidateCount;
 };
 
-int fcitx5_engine_core_snapshot_store_put_flat(
-    void* ledger, const FcitxEngineContextKeyC* key, std::uint64_t revision,
-    const Fcitx5EngineSnapshotFlatC* snapshot);
-const Fcitx5EngineSnapshotFlatC* fcitx5_engine_core_snapshot_store_take_flat(
-    void* ledger, const FcitxEngineContextKeyC* key, std::uint64_t requestRevision);
+int fcitx5_engine_core_snapshot_store_put_flat(void* ledger, const FcitxEngineContextKeyC* key,
+                                               std::uint64_t revision,
+                                               const Fcitx5EngineSnapshotFlatC* snapshot);
+const Fcitx5EngineSnapshotFlatC*
+fcitx5_engine_core_snapshot_store_take_flat(void* ledger, const FcitxEngineContextKeyC* key,
+                                            std::uint64_t requestRevision);
 
 // E6: scroll-mode candidate label offset (mirrors the C++
 // `columnSelectionRow`/`rowSelectionColumn` choice). Returns 1 and writes
 // `outOffset` when the candidate index shares the cursor row/column.
-int fcitx5_engine_core_scroll_label_offset(int vertical, std::uint32_t cursor,
-                                           std::uint32_t index,
-                                           std::uint32_t dimension,
-                                           std::uint32_t size,
+int fcitx5_engine_core_scroll_label_offset(int vertical, std::uint32_t cursor, std::uint32_t index,
+                                           std::uint32_t dimension, std::uint32_t size,
                                            std::uint32_t* outOffset);
 
 } // extern "C"

@@ -201,67 +201,78 @@ struct FcitxLauncherResponseC {
     FcitxBytesC currentInputMethodShortLabel;
 };
 
-std::uint8_t fcitx5_protocol_core_decode_header(
-    const std::uint8_t* bytes, std::size_t length, std::uint16_t* outType,
-    std::uint32_t* outBodySize, FcitxMetadataC* outMetadata);
+std::uint8_t fcitx5_protocol_core_decode_header(const std::uint8_t* bytes, std::size_t length,
+                                                std::uint16_t* outType, std::uint32_t* outBodySize,
+                                                FcitxMetadataC* outMetadata);
 
-std::uint8_t fcitx5_protocol_core_encode_hello_request(
-    const FcitxHelloRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_hello_response(
-    const FcitxHelloResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_key_request(
-    const FcitxKeyRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_key_response(
-    const FcitxKeyResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_candidate_select_request(
-    const FcitxCandidateSelectRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_candidate_select_response(
-    const FcitxCandidateSelectResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_state_request(
-    const FcitxStateRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_engine_status_request(
-    const FcitxEngineStatusRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_engine_status_response(
-    const FcitxEngineStatusResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_status_area_response(
-    const FcitxStatusAreaResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_config_response(
-    const FcitxConfigResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_launcher_request(
-    const FcitxLauncherRequestC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
-std::uint8_t fcitx5_protocol_core_encode_launcher_response(
-    const FcitxLauncherResponseC* message, std::uint8_t* out, std::size_t outCapacity,
-    std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_hello_request(const FcitxHelloRequestC* message,
+                                                       std::uint8_t* out, std::size_t outCapacity,
+                                                       std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_hello_response(const FcitxHelloResponseC* message,
+                                                        std::uint8_t* out, std::size_t outCapacity,
+                                                        std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_key_request(const FcitxKeyRequestC* message,
+                                                     std::uint8_t* out, std::size_t outCapacity,
+                                                     std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_key_response(const FcitxKeyResponseC* message,
+                                                      std::uint8_t* out, std::size_t outCapacity,
+                                                      std::size_t* outLength);
+std::uint8_t
+fcitx5_protocol_core_encode_candidate_select_request(const FcitxCandidateSelectRequestC* message,
+                                                     std::uint8_t* out, std::size_t outCapacity,
+                                                     std::size_t* outLength);
+std::uint8_t
+fcitx5_protocol_core_encode_candidate_select_response(const FcitxCandidateSelectResponseC* message,
+                                                      std::uint8_t* out, std::size_t outCapacity,
+                                                      std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_state_request(const FcitxStateRequestC* message,
+                                                       std::uint8_t* out, std::size_t outCapacity,
+                                                       std::size_t* outLength);
+std::uint8_t
+fcitx5_protocol_core_encode_engine_status_request(const FcitxEngineStatusRequestC* message,
+                                                  std::uint8_t* out, std::size_t outCapacity,
+                                                  std::size_t* outLength);
+std::uint8_t
+fcitx5_protocol_core_encode_engine_status_response(const FcitxEngineStatusResponseC* message,
+                                                   std::uint8_t* out, std::size_t outCapacity,
+                                                   std::size_t* outLength);
+std::uint8_t
+fcitx5_protocol_core_encode_status_area_response(const FcitxStatusAreaResponseC* message,
+                                                 std::uint8_t* out, std::size_t outCapacity,
+                                                 std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_config_response(const FcitxConfigResponseC* message,
+                                                         std::uint8_t* out, std::size_t outCapacity,
+                                                         std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_launcher_request(const FcitxLauncherRequestC* message,
+                                                          std::uint8_t* out,
+                                                          std::size_t outCapacity,
+                                                          std::size_t* outLength);
+std::uint8_t fcitx5_protocol_core_encode_launcher_response(const FcitxLauncherResponseC* message,
+                                                           std::uint8_t* out,
+                                                           std::size_t outCapacity,
+                                                           std::size_t* outLength);
 
-std::uint8_t fcitx5_protocol_core_decode_hello_request(
-    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
-    FcitxHelloRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded);
-std::uint8_t fcitx5_protocol_core_decode_hello_response(
-    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
-    FcitxHelloResponseC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded);
-std::uint8_t fcitx5_protocol_core_decode_key_request(
-    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
-    FcitxKeyRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded);
+std::uint8_t
+fcitx5_protocol_core_decode_hello_request(const FcitxMetadataC* metadata, const std::uint8_t* body,
+                                          std::size_t bodyLength, FcitxHelloRequestC* out,
+                                          std::uint8_t* strings, std::size_t stringsCapacity,
+                                          std::size_t* stringsNeeded);
+std::uint8_t
+fcitx5_protocol_core_decode_hello_response(const FcitxMetadataC* metadata, const std::uint8_t* body,
+                                           std::size_t bodyLength, FcitxHelloResponseC* out,
+                                           std::uint8_t* strings, std::size_t stringsCapacity,
+                                           std::size_t* stringsNeeded);
+std::uint8_t fcitx5_protocol_core_decode_key_request(const FcitxMetadataC* metadata,
+                                                     const std::uint8_t* body,
+                                                     std::size_t bodyLength, FcitxKeyRequestC* out,
+                                                     std::uint8_t* strings,
+                                                     std::size_t stringsCapacity,
+                                                     std::size_t* stringsNeeded);
 std::uint8_t fcitx5_protocol_core_decode_key_response(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxKeyResponseC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded, FcitxCandidateRecordC* candidates,
-    std::size_t candidatesCapacity, std::size_t* candidatesNeeded);
+    std::size_t* stringsNeeded, FcitxCandidateRecordC* candidates, std::size_t candidatesCapacity,
+    std::size_t* candidatesNeeded);
 std::uint8_t fcitx5_protocol_core_decode_candidate_select_request(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxCandidateSelectRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
@@ -270,10 +281,11 @@ std::uint8_t fcitx5_protocol_core_decode_candidate_select_response(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxCandidateSelectResponseC* out, std::uint8_t* strings, std::size_t stringsCapacity,
     std::size_t* stringsNeeded);
-std::uint8_t fcitx5_protocol_core_decode_state_request(
-    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
-    FcitxStateRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded);
+std::uint8_t
+fcitx5_protocol_core_decode_state_request(const FcitxMetadataC* metadata, const std::uint8_t* body,
+                                          std::size_t bodyLength, FcitxStateRequestC* out,
+                                          std::uint8_t* strings, std::size_t stringsCapacity,
+                                          std::size_t* stringsNeeded);
 std::uint8_t fcitx5_protocol_core_decode_engine_status_request(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxEngineStatusRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
@@ -286,10 +298,11 @@ std::uint8_t fcitx5_protocol_core_decode_status_area_request(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxStatusAreaRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
     std::size_t* stringsNeeded);
-std::uint8_t fcitx5_protocol_core_decode_config_request(
-    const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
-    FcitxConfigRequestC* out, std::uint8_t* strings, std::size_t stringsCapacity,
-    std::size_t* stringsNeeded);
+std::uint8_t
+fcitx5_protocol_core_decode_config_request(const FcitxMetadataC* metadata, const std::uint8_t* body,
+                                           std::size_t bodyLength, FcitxConfigRequestC* out,
+                                           std::uint8_t* strings, std::size_t stringsCapacity,
+                                           std::size_t* stringsNeeded);
 std::uint8_t fcitx5_protocol_core_decode_engine_status_response(
     const FcitxMetadataC* metadata, const std::uint8_t* body, std::size_t bodyLength,
     FcitxEngineStatusResponseC* out, std::uint8_t* strings, std::size_t stringsCapacity,

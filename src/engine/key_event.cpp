@@ -119,55 +119,55 @@ Key keyFromRequest(const FcitxKeyRequestC& request) {
         return Key(FcitxKey_KP_Divide, states, static_cast<int>(request.scanCode));
     case VK_OEM_PLUS:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_plus
-                                                                     : FcitxKey_equal,
+                                                                            : FcitxKey_equal,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_MINUS:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_underscore
-                                                                     : FcitxKey_minus,
+                                                                            : FcitxKey_minus,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_COMMA:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_less
-                                                                     : FcitxKey_comma,
+                                                                            : FcitxKey_comma,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_PERIOD:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_greater
-                                                                     : FcitxKey_period,
+                                                                            : FcitxKey_period,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_1:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_colon
-                                                                     : FcitxKey_semicolon,
+                                                                            : FcitxKey_semicolon,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_7:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_quotedbl
-                                                                     : FcitxKey_apostrophe,
+                                                                            : FcitxKey_apostrophe,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_4:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_braceleft
-                                                                     : FcitxKey_bracketleft,
+                                                                            : FcitxKey_bracketleft,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_6:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_braceright
-                                                                     : FcitxKey_bracketright,
+                                                                            : FcitxKey_bracketright,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_2:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_question
-                                                                     : FcitxKey_slash,
+                                                                            : FcitxKey_slash,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_3:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_asciitilde
-                                                                     : FcitxKey_grave,
+                                                                            : FcitxKey_grave,
                    states, static_cast<int>(request.scanCode));
     case VK_OEM_5:
         return Key((request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0 ? FcitxKey_bar
-                                                                     : FcitxKey_backslash,
+                                                                            : FcitxKey_backslash,
                    states, static_cast<int>(request.scanCode));
     default:
         break;
     }
     if (vk >= 'A' && vk <= 'Z') {
         const bool shifted = (request.keyFlags & FCITX5_PROTOCOL_KEY_FLAG_SHIFT) != 0;
-        return Key(static_cast<KeySym>((shifted ? FcitxKey_A : FcitxKey_a) + (vk - 'A')),
-                   states, static_cast<int>(request.scanCode));
+        return Key(static_cast<KeySym>((shifted ? FcitxKey_A : FcitxKey_a) + (vk - 'A')), states,
+                   static_cast<int>(request.scanCode));
     }
     if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
         return Key(static_cast<KeySym>(FcitxKey_KP_0 + (vk - VK_NUMPAD0)), states,

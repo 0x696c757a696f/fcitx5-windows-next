@@ -4,10 +4,8 @@
 
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <thread>
 
@@ -70,9 +68,13 @@ class FcitxDispatcher final {
 
     std::thread thread_;
     std::thread watchdog_;
-    std::mutex watchdogMutex_;
-    std::condition_variable watchdogWake_;
+    struct HandleCloser {
+        void operator()(void* handle) const noexcept;
+    };
+    // Signaled by stop(); the watchdog sleeps on it and on the config change notification.
+    std::unique_ptr<void, HandleCloser> watchdogStop_;
     std::atomic<bool> stopping_{};
+    std::atomic<bool> configRetry_{};
     std::atomic<std::int64_t> lastHeartbeatMs_{};
     std::unique_ptr<FcitxRuntime> runtime_;
     std::unique_ptr<::fcitx::EventDispatcher> dispatcher_;

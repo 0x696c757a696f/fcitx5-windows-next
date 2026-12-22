@@ -11,15 +11,15 @@
 namespace {
 
 uint16_t readU16(const std::vector<uint8_t>& image, size_t offset) {
-    if (offset + 2 > image.size()) throw std::runtime_error("truncated u16");
-    return static_cast<uint16_t>(image[offset]) |
-           (static_cast<uint16_t>(image[offset + 1]) << 8);
+    if (offset + 2 > image.size())
+        throw std::runtime_error("truncated u16");
+    return static_cast<uint16_t>(image[offset]) | (static_cast<uint16_t>(image[offset + 1]) << 8);
 }
 
 uint32_t readU32(const std::vector<uint8_t>& image, size_t offset) {
-    if (offset + 4 > image.size()) throw std::runtime_error("truncated u32");
-    return static_cast<uint32_t>(image[offset]) |
-           (static_cast<uint32_t>(image[offset + 1]) << 8) |
+    if (offset + 4 > image.size())
+        throw std::runtime_error("truncated u32");
+    return static_cast<uint32_t>(image[offset]) | (static_cast<uint32_t>(image[offset + 1]) << 8) |
            (static_cast<uint32_t>(image[offset + 2]) << 16) |
            (static_cast<uint32_t>(image[offset + 3]) << 24);
 }
@@ -29,10 +29,10 @@ std::string readCString(const std::vector<uint8_t>& image, size_t offset) {
     while (offset < image.size() && image[offset] != 0) {
         value.push_back(static_cast<char>(image[offset++]));
     }
-    if (offset >= image.size()) throw std::runtime_error("unterminated string");
-    std::ranges::transform(value, value.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
+    if (offset >= image.size())
+        throw std::runtime_error("unterminated string");
+    std::ranges::transform(value, value.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return value;
 }
 
@@ -98,13 +98,15 @@ PeAudit parsePe(const std::vector<uint8_t>& image) {
             readU32(image, offset + 16),
         });
     }
-    if (importRva == 0) return audit;
+    if (importRva == 0)
+        return audit;
     size_t descriptorOffset = rvaToOffset(importRva, sections);
     for (;;) {
         const uint32_t originalFirstThunk = readU32(image, descriptorOffset);
         const uint32_t nameRva = readU32(image, descriptorOffset + 12);
         const uint32_t firstThunk = readU32(image, descriptorOffset + 16);
-        if (originalFirstThunk == 0 && nameRva == 0 && firstThunk == 0) break;
+        if (originalFirstThunk == 0 && nameRva == 0 && firstThunk == 0)
+            break;
         audit.imports.push_back(readCString(image, rvaToOffset(nameRva, sections)));
         descriptorOffset += 20;
     }

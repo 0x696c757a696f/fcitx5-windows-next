@@ -38,19 +38,20 @@ Resources resources() {
 }
 
 bool exercise(const wchar_t* path) {
-    HMODULE module = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                      LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) return false;
+    HMODULE module = LoadLibraryExW(
+        path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+        return false;
     using GetClassObject = HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
     using CanUnloadNow = HRESULT(STDAPICALLTYPE*)();
     const auto getClassObject = resolveProcAddress<GetClassObject>(module, "DllGetClassObject");
     const auto canUnload = resolveProcAddress<CanUnloadNow>(module, "DllCanUnloadNow");
     Microsoft::WRL::ComPtr<IClassFactory> factory;
     Microsoft::WRL::ComPtr<ITfTextInputProcessorEx> service;
-    bool okay = getClassObject && canUnload &&
-                SUCCEEDED(getClassObject(fcitx::windows::tsf::kTextServiceClsid,
-                                         IID_PPV_ARGS(&factory))) &&
-                SUCCEEDED(factory->CreateInstance(nullptr, IID_PPV_ARGS(&service)));
+    bool okay =
+        getClassObject && canUnload &&
+        SUCCEEDED(getClassObject(fcitx::windows::tsf::kTextServiceClsid, IID_PPV_ARGS(&factory))) &&
+        SUCCEEDED(factory->CreateInstance(nullptr, IID_PPV_ARGS(&service)));
     service.Reset();
     factory.Reset();
     okay = okay && canUnload() == S_OK;
@@ -60,9 +61,11 @@ bool exercise(const wchar_t* path) {
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 2) return 1;
+    if (argc != 2)
+        return 1;
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(initialized)) return 1;
+    if (FAILED(initialized))
+        return 1;
     constexpr std::uint64_t iterations = 10'000;
     if (!exercise(argv[1])) {
         CoUninitialize();
@@ -80,8 +83,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto handleDelta = static_cast<std::int64_t>(after.handles) - before.handles;
     const auto gdiDelta = static_cast<std::int64_t>(after.gdi) - before.gdi;
     const auto userDelta = static_cast<std::int64_t>(after.user) - before.user;
-    std::cout << "handle-leak-soak iterations=" << iterations
-              << " handle-delta=" << handleDelta << " gdi-delta=" << gdiDelta
-              << " user-delta=" << userDelta << '\n';
+    std::cout << "handle-leak-soak iterations=" << iterations << " handle-delta=" << handleDelta
+              << " gdi-delta=" << gdiDelta << " user-delta=" << userDelta << '\n';
     return handleDelta > 2 || gdiDelta > 2 || userDelta > 2 ? 1 : 0;
 }

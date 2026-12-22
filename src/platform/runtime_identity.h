@@ -63,13 +63,11 @@ struct RuntimeIdentity : ProcessIdentity {
 [[nodiscard]] std::wstring makeLocalObjectName(const RuntimeIdentity& identity,
                                                std::wstring_view generation,
                                                std::wstring_view channel);
-[[nodiscard]] bool queryExecutableFileIdentity(
-    std::wstring_view path, ExecutableFileIdentity& output) noexcept;
+[[nodiscard]] bool queryExecutableFileIdentity(std::wstring_view path,
+                                               ExecutableFileIdentity& output) noexcept;
 [[nodiscard]] bool executableFilesMatch(const ExecutableFileIdentity& left,
                                         const ExecutableFileIdentity& right) noexcept;
-[[nodiscard]] bool executablePathsMatch(std::wstring_view left,
-                                        std::wstring_view right) noexcept;
-[[nodiscard]] bool pathsReferToSameFile(std::wstring_view left,
-                                       std::wstring_view right) noexcept;
+[[nodiscard]] bool executablePathsMatch(std::wstring_view left, std::wstring_view right) noexcept;
+[[nodiscard]] bool pathsReferToSameFile(std::wstring_view left, std::wstring_view right) noexcept;
 
 } // namespace fcitx::windows::platform
