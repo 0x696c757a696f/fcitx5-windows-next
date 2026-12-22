@@ -3893,7 +3893,7 @@ pub mod update {
         Ok(())
     }
 
-    fn get_required_string(object: &[(String, JsonValue)], key: &str) -> Result<String, String> {
+    fn required_string(object: &[(String, JsonValue)], key: &str) -> Result<String, String> {
         object
             .iter()
             .find(|(candidate, _)| candidate == key)
@@ -3902,7 +3902,7 @@ pub mod update {
             .ok_or_else(|| "deployment state schema is invalid".to_owned())
     }
 
-    fn get_required_bool(object: &[(String, JsonValue)], key: &str) -> Result<bool, String> {
+    fn required_bool(object: &[(String, JsonValue)], key: &str) -> Result<bool, String> {
         match object
             .iter()
             .find(|(candidate, _)| candidate == key)
@@ -3914,7 +3914,7 @@ pub mod update {
         }
     }
 
-    fn get_required_number(object: &[(String, JsonValue)], key: &str) -> Result<u64, String> {
+    fn required_number(object: &[(String, JsonValue)], key: &str) -> Result<u64, String> {
         object
             .iter()
             .find(|(candidate, _)| candidate == key)
@@ -3930,12 +3930,12 @@ pub mod update {
             .as_object()
             .ok_or_else(|| "update owner schema is invalid".to_owned())?;
         if object.len() != 2
-            || get_required_number(object, "format_version")? != 1
+            || required_number(object, "format_version")? != 1
             || !object.iter().any(|(key, _)| key == "update_owner")
         {
             return Err("update owner schema is invalid".to_owned());
         }
-        let owner = get_required_string(object, "update_owner")?;
+        let owner = required_string(object, "update_owner")?;
         parse_owner(&owner).ok_or_else(|| "unknown update owner".to_owned())
     }
 
@@ -4002,16 +4002,16 @@ pub mod update {
                 return Err("deployment state schema is invalid".to_owned());
             }
         }
-        if get_required_number(object, "format_version")? != 1 {
+        if required_number(object, "format_version")? != 1 {
             return Err("deployment state schema is invalid".to_owned());
         }
-        let channel_value = get_required_string(object, "channel")?;
-        let owner_value = parse_owner(&get_required_string(object, "update_owner")?)
+        let channel_value = required_string(object, "channel")?;
+        let owner_value = parse_owner(&required_string(object, "update_owner")?)
             .ok_or_else(|| "deployment state schema is invalid".to_owned())?;
-        let current = get_required_string(object, "current")?;
-        let previous = get_required_string(object, "previous")?;
-        let pending = get_required_string(object, "pending")?;
-        let healthy = get_required_bool(object, "healthy")?;
+        let current = required_string(object, "current")?;
+        let previous = required_string(object, "previous")?;
+        let pending = required_string(object, "pending")?;
+        let healthy = required_bool(object, "healthy")?;
         if channel_value != channel
             || (!current.is_empty() && !token(&current))
             || (!previous.is_empty() && !token(&previous))
@@ -4966,12 +4966,12 @@ pub mod update {
                 return Err("runtime generation schema is invalid".to_owned());
             }
         }
-        if get_required_number(object, "format_version")? != 1 {
+        if required_number(object, "format_version")? != 1 {
             return Err("runtime generation schema is invalid".to_owned());
         }
-        let current_generation = get_required_string(object, "current_generation")?;
-        let previous_generation = get_required_string(object, "previous_generation")?;
-        let build_id = get_required_string(object, "build_id")?;
+        let current_generation = required_string(object, "current_generation")?;
+        let previous_generation = required_string(object, "previous_generation")?;
+        let build_id = required_string(object, "build_id")?;
         if (!current_generation.is_empty() && !generation_token(&current_generation))
             || (!previous_generation.is_empty() && !generation_token(&previous_generation))
             || (!build_id.is_empty() && !token(&build_id))

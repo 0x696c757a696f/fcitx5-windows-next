@@ -292,8 +292,9 @@ impl ContextLedger {
     ) -> Option<*const snapshot::Fcitx5EngineSnapshotFlatC> {
         let snapshot = self.snapshot_store.take(key, request_revision)?;
         let (arena, flat) = snapshot::FlatSnapshotArena::build(&snapshot);
-        self.flat_take = Some(Box::new(snapshot::FlatTake { arena, flat }));
-        let boxed = self.flat_take.as_ref().expect("just stored");
+        let boxed = self
+            .flat_take
+            .insert(Box::new(snapshot::FlatTake { arena, flat }));
         Some(&boxed.flat as *const snapshot::Fcitx5EngineSnapshotFlatC)
     }
 

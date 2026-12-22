@@ -20,6 +20,27 @@ const NAMES: &[(&str, &str, &str, &str, &str)] = &[
         "執行 Lua 寫的輸入法擴充",
     ),
     (
+        "fcitx5-chinese-addons",
+        "拼音与双拼",
+        "内置的拼音、双拼输入法和标点、云拼音等中文功能",
+        "拼音與雙拼",
+        "內建的拼音、雙拼輸入法和標點、雲端拼音等中文功能",
+    ),
+    (
+        "fcitx5-chttrans",
+        "简繁转换",
+        "在简体和繁体中文之间转换输出",
+        "簡繁轉換",
+        "在簡體和繁體中文之間轉換輸出",
+    ),
+    (
+        "librime-lua",
+        "Rime Lua 扩展",
+        "让中州韵方案使用 Lua 脚本",
+        "Rime Lua 擴充",
+        "讓中州韻方案使用 Lua 指令碼",
+    ),
+    (
         "fcitx5-unikey",
         "Unikey 越南语",
         "越南语输入法",
@@ -403,6 +424,9 @@ mod tests {
                 let id = package["id"].as_str().unwrap();
                 assert!(entry(id).is_some(), "{id} has no Chinese name");
             }
+        }
+        for id in ["fcitx5-chinese-addons", "fcitx5-chttrans", "librime-lua"] {
+            assert!(entry(id).is_some(), "bundled {id} has no Chinese name");
         }
         let mut ids: Vec<_> = NAMES.iter().map(|entry| entry.0).collect();
         ids.sort_unstable();

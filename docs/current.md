@@ -8,12 +8,12 @@ Status: current. Refresh this file from source and same-lineage evidence; do not
 - Rust owns new product semantics. The durable C++ boundary is direct Fcitx5 core/addon object adaptation; narrowly necessary Win32/COM/ABI/renderer host code is an adapter, not product authority.
 - TSF is a Rust shipping component. Its real Windows-host matrix remains external evidence.
 - Candidate semantics, model and layout are Rust-owned; Fcitx remains the semantic input authority. Candidate presentation must not add a second, divergent preview renderer.
-- Settings use typed Current/Draft/Defaults state, explicit Apply/Cancel, atomic persistence and real visible controls. A native host can exist only as a thin adapter while the Rust-owned contract is preserved.
+- Settings use typed Current/Draft/Defaults state, save and apply every change immediately, persist atomically and show only real controls. A native host can exist only as a thin adapter while the Rust-owned contract is preserved.
 - Package and plugin operations keep repository verification, network and signature handling outside Settings. Activation is transactional and rollback-capable.
 
 ## Current work
 
-The only active task is [tasks/current.md](tasks/current.md). It defines a bounded product task; do not infer a release, host, accessibility, visual, signing, or online-package result from an automated check alone.
+Requirements, decisions and the prioritized backlog are in [requirements.md](requirements.md); do not infer a release, host, accessibility, visual, signing, or online-package result from an automated check alone.
 
 ## Known evidence boundaries
 

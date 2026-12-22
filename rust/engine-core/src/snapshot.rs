@@ -138,9 +138,11 @@ impl FlatSnapshotArena {
     }
 
     fn push_bytes(&mut self, bytes: &[u8]) -> (*const u8, usize) {
-        self.buffers.push(bytes.to_vec());
-        let buffer = self.buffers.last().expect("just pushed");
-        (buffer.as_ptr(), buffer.len())
+        // The heap block keeps its address when the vector moves into the arena.
+        let buffer = bytes.to_vec();
+        let view = (buffer.as_ptr(), buffer.len());
+        self.buffers.push(buffer);
+        view
     }
 
     /// Builds an arena plus the flat projection of `snapshot`. All returned

@@ -763,6 +763,16 @@ impl Host {
                 fcitx5_candidate_window_set_corner_region(window, region.0, region.1, region.2);
                 self.corner_region = Some(region);
             }
+            // The focus watch only runs while the window shows, so a hidden
+            // candidate window never wakes the process.
+            if IsWindowVisible(window) == 0 {
+                SetTimer(
+                    window,
+                    K_FOCUS_WATCH_TIMER,
+                    K_FOCUS_WATCH_INTERVAL_MS,
+                    ptr::null_mut(),
+                );
+            }
             SetWindowPos(
                 window,
                 HWND_TOPMOST,
@@ -822,6 +832,7 @@ impl Host {
                 ReleaseCapture();
             }
             KillTimer(window, K_CLICK_GUARD_TIMER);
+            KillTimer(window, K_FOCUS_WATCH_TIMER);
         }
         self.pointer.clear();
         self.click_guard.clear();
@@ -1277,12 +1288,14 @@ fn host_message_callback(
             0
         }
         WM_TIMER => {
-            if wparam == K_FOCUS_WATCH_TIMER
+            if wparam == K_FOCUS_WATCH_TIMER {
                 // SAFETY: window is the HWND dispatched by the host message thunk.
-                && unsafe { IsWindowVisible(window) } != 0
-                && !host.foreground_target_is_valid()
-            {
-                host.dismiss_presentation();
+                if unsafe { IsWindowVisible(window) } == 0 {
+                    // SAFETY: window is valid; the next show starts the timer again.
+                    unsafe { KillTimer(window, K_FOCUS_WATCH_TIMER) };
+                } else if !host.foreground_target_is_valid() {
+                    host.dismiss_presentation();
+                }
             } else if wparam == K_CLICK_GUARD_TIMER && host.click_guard.expire() {
                 // SAFETY: window is valid.
                 unsafe { KillTimer(window, K_CLICK_GUARD_TIMER) };
@@ -1465,7 +1478,7 @@ impl Host {
 }
 
 #[inline]
-fn get_window_long_ptr(window: *mut c_void, index: i32) -> isize {
+fn window_long_ptr(window: *mut c_void, index: i32) -> isize {
     #[cfg(target_pointer_width = "64")]
     {
         // SAFETY: plain Win32 style query.
@@ -1521,20 +1534,19 @@ fn create_host_window(host: &mut Host, instance: *mut c_void, visible: bool) -> 
     host.window = window;
     // SAFETY: window is the freshly created HWND.
     unsafe {
-        if SetTimer(
-            window,
-            K_FOCUS_WATCH_TIMER,
-            K_FOCUS_WATCH_INTERVAL_MS,
-            ptr::null_mut(),
-        ) == 0
+        if visible
+            && SetTimer(
+                window,
+                K_FOCUS_WATCH_TIMER,
+                K_FOCUS_WATCH_INTERVAL_MS,
+                ptr::null_mut(),
+            ) == 0
         {
             return false;
         }
     }
     enable_native_window_effects(window);
-    // SAFETY: window is a valid HWND.
-    #[allow(unused_unsafe)]
-    let styles = unsafe { get_window_long_ptr(window, GWL_EXSTYLE) };
+    let styles = window_long_ptr(window, GWL_EXSTYLE);
     if (styles & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
         || (styles & WS_EX_APPWINDOW) != 0
     {

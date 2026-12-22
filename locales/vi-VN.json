@@ -1,105 +1,28 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "Trạng thái và chẩn đoán",
-  "action.refresh": "Làm mới",
-  "action.restart": "Khởi động lại bộ máy nhập",
-  "action.reset_config": "Đặt lại cài đặt",
-  "language.hint": "Khởi động với --lang=zh-CN hoặc --lang=en-US để đổi ngôn ngữ.",
-  "error.control_missing": "Không tìm thấy fcitx5-control.exe. Hãy chạy Sửa chữa từ trình cài đặt.",
-  "error.command": "Thao tác thất bại. Bạn vẫn có thể nhập liệu.",
   "nav.general": "Bộ gõ",
   "nav.appearance": "Giao diện",
-  "nav.theme": "Phím tắt",
-  "nav.diagnostics": "Cập nhật",
-  "nav.repair": "Chẩn đoán và sửa chữa",
-  "general.startup": "Khởi động sau khi đăng nhập Windows",
-  "general.input_method": "Bộ gõ",
-  "input.pinyin": "Pinyin (hiện tại)",
   "appearance.mode": "Chế độ giao diện",
   "mode.system": "Dùng cài đặt hệ thống",
   "mode.light": "Sáng",
   "mode.dark": "Tối",
-  "theme.label": "Chủ đề khung ứng viên",
   "theme.default": "Chủ đề mặc định",
-  "theme.library": "Thư viện chủ đề",
-  "theme.source.builtin": "Tích hợp sẵn",
-  "theme.source.user": "Người dùng",
-  "theme.source.package": "Gói",
-  "theme.detail.source": "Nguồn",
-  "theme.detail.version": "Phiên bản",
-  "theme.detail.license": "Giấy phép",
-  "theme.detail.branches": "Nhánh",
-  "theme.detail.light": "sáng",
-  "theme.detail.dark": "tối",
-  "theme.detail.no_light": "không có sáng",
-  "theme.detail.no_dark": "không có tối",
-  "theme.detail.editable_fields": "Trường có thể sửa",
-  "theme.detail.security": "Bảo mật",
-  "theme.security.script_allowed": "cho phép móc lệnh",
-  "theme.security.script_blocked": "không có móc lệnh",
-  "theme.security.network_allowed": "cho phép tài nguyên mạng",
-  "theme.security.network_blocked": "không có tài nguyên mạng",
-  "theme.security.path_scope": "Phạm vi đường dẫn",
-  "theme.security.path_scope.theme_directory": "chỉ thư mục chủ đề",
-  "theme.security.path_scope.package_directory": "chỉ thư mục gói",
-  "theme.security.path_scope.none": "không có đường dẫn ngoài",
-  "theme.action.duplicate": "Nhân bản",
-  "theme.action.import": "Nhập",
-  "theme.action.export": "Xuất",
-  "theme.action.delete": "Xóa",
-  "theme.operation.delete_readonly": "Chủ đề tích hợp sẵn và chủ đề gói chỉ đọc. Hãy nhân bản trước khi chỉnh sửa.",
-  "theme.operation.duplicated": "Đã nhân bản chủ đề.",
-  "theme.operation.imported": "Đã nhập chủ đề.",
-  "theme.operation.exported": "Đã xuất chủ đề.",
-  "theme.operation.deleted": "Đã xóa chủ đề.",
-  "theme.dialog.import.title": "Nhập chủ đề",
-  "theme.dialog.export.title": "Xuất chủ đề",
-  "theme.dialog.delete.title": "Xóa chủ đề",
-  "theme.dialog.delete.body": "Xóa chủ đề người dùng này? Chủ đề tích hợp sẵn và chủ đề gói sẽ vẫn chỉ đọc.",
-  "theme.detail_limited": "Không có siêu dữ liệu chủ đề chi tiết.",
-  "font.label": "Phông chữ ứng viên",
   "candidate.layout": "Bố cục ứng viên",
   "candidate.automatic": "Tự động",
   "candidate.vertical": "Dọc",
   "candidate.horizontal": "Ngang",
-  "candidate.scroll": "Chế độ cuộn (lưới mở rộng)",
+  "candidate.scroll": "Cuộn",
   "candidate.page_size": "Ứng viên mỗi hàng/cột",
-  "candidate.max_width": "Chiều rộng tối đa của cửa sổ ứng viên",
-  "candidate.scroll_cell_width": "Chiều rộng ô cuộn",
-  "candidate.font_size": "Cỡ chữ ứng viên",
-  "candidate.corner_radius": "Bo góc cửa sổ ứng viên",
   "candidate.opacity": "Độ mờ cửa sổ ứng viên",
   "candidate.preedit_mode": "Hiển thị tiền soạn thảo",
-  "preedit.inline": "Trong ứng dụng (nội tuyến)",
-  "preedit.panel": "Trên đầu cửa sổ ứng viên",
-  "candidate.shadow": "Hiện bóng cửa sổ ứng viên",
   "action.apply": "Áp dụng",
-  "action.preview": "Xem trước ứng viên",
-  "action.reset_appearance": "Đặt lại giao diện",
-  "appearance.more": "Thêm cài đặt giao diện",
-  "action.diagnostics": "Làm mới chẩn đoán",
-  "action.repair": "Sửa bộ gõ",
-  "shortcuts.placeholder": "Phím tắt hiện do bộ gõ đang hoạt động quản lý. Trang này giữ nguyên điều hướng bàn phím và tiêu điểm của tác vụ Cài đặt.",
-  "status.saved": "Đã lưu cài đặt an toàn.",
-  "status.unsaved": "Có thay đổi chưa áp dụng.",
-  "restart.done": "Đã khởi động lại bộ máy nhập.",
-  "repair.started": "Đã bắt đầu quy trình sửa chữa có quyền quản trị.",
   "nav.packages": "Phần bổ sung và tiện ích mở rộng",
-  "packages.title": "Phần bổ sung và tiện ích mở rộng",
-  "updates.title": "Cập nhật",
   "packages.refresh": "Làm mới trực tuyến",
-  "packages.install_update": "Cài đặt / Cập nhật",
-  "packages.enable_disable": "Bật / Tắt",
-  "packages.uninstall": "Gỡ cài đặt",
-  "packages.changed": "Đã áp dụng thay đổi phần bổ sung và khởi động lại bộ máy nhập.",
-  "packages.bundled": "(đi kèm)",
-  "packages.disabled": "(đã tắt)",
   "packages.state.bundled": "Đi kèm",
   "packages.state.disabled": "Đã tắt",
   "packages.state.enabled": "Đã bật",
   "packages.state.update_available": "Có bản cập nhật",
-  "packages.state.available_online": "Có trực tuyến",
   "packages.state.trust_failed": "Tin cậy thất bại",
   "packages.state.incompatible": "Không tương thích",
   "packages.state.pending_restart": "Cần khởi động lại",
@@ -110,88 +33,27 @@
   "packages.type.translation": "Bản dịch",
   "packages.type.core": "Lõi",
   "packages.type.component": "Thành phần",
-  "packages.detail.type": "Loại",
-  "packages.detail.repository": "Kho",
-  "packages.detail.available": "có sẵn",
-  "packages.detail.unavailable": "không có",
-  "packages.detail.available_version": "Khả dụng",
-  "packages.detail.installed_version": "Đã cài",
-  "packages.detail.state": "Trạng thái",
-  "packages.detail.permissions": "Quyền",
-  "packages.detail.dependencies": "Phụ thuộc",
-  "packages.detail.config_surface": "Bề mặt cấu hình",
-  "packages.detail.source_commit": "Bản ghi nguồn",
-  "packages.detail.manifest": "Manifest SHA-256",
-  "packages.detail.none": "không có",
-  "packages.detail_limited": "Không có siêu dữ liệu gói chi tiết.",
-  "packages.bundled_readonly": "Thành phần này đi kèm và được kiểm thử cùng toàn bộ sản phẩm; hãy quản lý qua bản cập nhật sản phẩm.",
-  "packages.online_unavailable": "Các thành phần đi kèm vẫn dùng được; khóa kho trực tuyến đáng tin cậy chưa được cung cấp.",
-  "packages.online_error": "Làm mới kho trực tuyến thất bại; các thành phần cục bộ vẫn được hiển thị.",
   "language.selector": "Ngôn ngữ",
   "language.option.system": "Mặc định hệ thống",
   "language.option.en-US": "English",
   "language.option.zh-CN": "Tiếng Trung giản thể",
   "language.restart_required": "Cài đặt sẽ mở lại bằng ngôn ngữ đã chọn, các trang tùy chọn của bộ gõ cũng đổi theo.",
-  "operation.status.idle": "Sẵn sàng",
-  "operation.status.running": "Đang xử lý…",
-  "operation.status.success": "Hoàn thành",
-  "operation.status.warning": "Cần chú ý",
-  "operation.status.failure": "Thất bại",
-  "operation.settings.operation_inventory": "Các thao tác Cài đặt đi qua ranh giới Control có kiểu và báo kết quả đã bản địa hóa.",
-  "operation.input_methods.refresh": "Làm mới các bộ gõ đã bật",
-  "operation.input_methods.set_default": "Đặt làm bộ gõ mặc định",
-  "operation.appearance.apply": "Áp dụng giao diện",
-  "operation.appearance.reset": "Đặt lại giao diện",
-  "operation.packages.refresh_local": "Làm mới thành phần cục bộ",
-  "operation.packages.refresh_online": "Làm mới kho trực tuyến đáng tin cậy",
-  "operation.packages.install_update": "Cài đặt hoặc cập nhật thành phần đã chọn",
-  "operation.packages.enable_disable": "Bật hoặc tắt thành phần đã chọn",
-  "operation.packages.remove": "Gỡ thành phần đã chọn",
-  "operation.diagnostics.recheck": "Kiểm tra lại chẩn đoán",
-  "operation.diagnostics.repair": "Bắt đầu sửa chữa",
-  "packages.official_unconfigured": "Kho phần bổ sung chính thức chưa được cấu hình. Các thành phần đi kèm vẫn dùng được.",
-  "packages.missing_key": "Thiếu hoặc không tin cậy khóa ký của kho chính thức; phần bổ sung trực tuyến vẫn bị ẩn.",
-  "packages.trust_failed": "Xác minh chữ ký kho hoặc gói thất bại.",
-  "packages.revoked_key": "Kho hoặc gói được ký bằng khóa đã thu hồi.",
-  "packages.rollback_blocked": "Bảo vệ chống quay lui của kho đã chặn siêu dữ liệu này.",
-  "dialog.reset_appearance.title": "Đặt lại giao diện",
-  "dialog.reset_appearance.body": "Khôi phục cài đặt giao diện ứng viên mặc định. Từ điển người dùng, bộ gõ và gói được giữ lại.",
-  "dialog.remove_package.title": "Gỡ thành phần",
-  "dialog.remove_package.body": "Gỡ gói phần bổ sung đã chọn. Từ điển người dùng và các gói không liên quan được giữ lại.",
-  "dialog.repair.title": "Sửa Fcitx5 for Windows Next",
-  "dialog.repair.body": "Đăng ký lại bộ gõ và khôi phục thành phần cần thiết. Từ điển người dùng và dữ liệu gói được giữ lại.",
-  "dialog.language_restart.title": "Khởi động lại Cài đặt",
-  "dialog.language_restart.body": "Khởi động lại Cài đặt để áp dụng ngôn ngữ đã chọn. Dữ liệu bộ gõ được giữ lại.",
-  "dialog.trust_failure.title": "Tin cậy kho thất bại",
-  "dialog.trust_failure.body": "Không thể xác minh chữ ký kho hoặc gói. Cài đặt và cập nhật bị chặn cho đến khi có siêu dữ liệu đáng tin cậy.",
-  "dialog.button.ok": "OK",
-  "dialog.button.cancel": "Hủy",
-  "dialog.button.continue": "Tiếp tục",
-  "settings.search": "Tìm kiếm cài đặt...",
   "settings.input.subtitle": "Bộ gõ, cửa sổ ứng viên và phím tắt",
   "settings.input.section": "Bộ gõ",
-  "settings.input.profile_hint": "Chuyển engine trong Fcitx và giữ một hồ sơ Fcitx5 duy nhất trên Windows",
   "settings.shortcuts.section": "Phím tắt",
-  "settings.shortcuts.remove": "Xóa {key}",
-  "settings.shortcuts.toggle_language": "Chuyển tiếng Trung và tiếng Anh",
-  "settings.shortcuts.toggle_script": "Chuyển chữ giản thể và phồn thể",
-  "settings.shortcuts.toggle_width": "Chuyển ký tự nửa chiều rộng và toàn chiều rộng",
-  "settings.shortcuts.toggle_punctuation": "Chuyển dấu câu",
   "settings.appearance.subtitle": "Chủ đề, kiểu chữ và bản xem trước ứng viên",
   "settings.theme.section": "Chủ đề",
   "settings.theme.choice": "Chủ đề cửa sổ ứng viên",
   "settings.theme.choice_hint": "Chủ đề tích hợp, của người dùng và từ plugin cho cửa sổ ứng viên",
   "settings.candidate.text_section": "Chữ ứng viên",
   "settings.candidate.font_size": "Cỡ chữ",
-  "settings.candidate.font_size_hint": "Kích thước chữ ứng viên, tính bằng pixel độc lập thiết bị",
+  "settings.candidate.font_size_hint": "Kích thước chữ ứng viên",
   "settings.candidate.font": "Phông chữ ứng viên",
   "settings.candidate.font_hint": "Chỉ áp dụng cho cửa sổ ứng viên, giao diện Cài đặt giữ phông riêng",
   "settings.candidate.font_theme": "Theo chủ đề",
   "settings.candidate.opacity": "Độ mờ đục",
   "settings.candidate.opacity_hint": "Mức độ mờ đục của cửa sổ ứng viên",
   "settings.saved": "Đã lưu cài đặt",
-  "settings.theme.toggle": "Chuyển chủ đề sáng/tối",
-  "settings.placeholder.description": "Trang này hiện chưa khả dụng.",
   "settings.candidate.section": "Cửa sổ ứng viên",
   "settings.candidate.layout_hint": "Tự động, dọc, ngang, cuộn hoặc chữ dọc",
   "settings.candidate.scroll_direction": "Hướng cuộn",
@@ -202,19 +64,7 @@
   "settings.candidate.column_direction_hint": "Chỉ dùng được với bố cục chữ dọc",
   "settings.candidate.right_to_left": "Từ phải sang trái",
   "settings.candidate.left_to_right": "Từ trái sang phải",
-  "settings.candidate.orientation.horizontal": "Ngang",
-  "settings.candidate.orientation.vertical": "Dọc",
-  "settings.candidate.orientation.horizontal_hint": "Sắp xếp ứng viên theo chiều ngang thành một hoặc nhiều hàng",
-  "settings.candidate.orientation.vertical_hint": "Sắp xếp ứng viên từ trên xuống dưới",
-  "settings.candidate.overflow.paging": "Phân trang",
-  "settings.candidate.overflow.scrolling": "Cuộn",
-  "settings.candidate.overflow.wrapping": "Tự động xuống dòng",
-  "settings.candidate.overflow_hint": "Cách xử lý ứng viên nằm ngoài vùng hiển thị",
-  "settings.candidate.writing.horizontal": "Chữ ngang",
-  "settings.candidate.writing.vertical_rl": "Chữ dọc, từ phải sang trái",
-  "settings.candidate.writing.vertical_lr": "Chữ dọc, từ trái sang phải",
-  "settings.candidate.writing_hint": "Hướng chữ ứng viên, độc lập với hướng bố cục",
-  "settings.candidate.page_size_hint": "Số ứng viên tối đa mỗi trang (1–9)",
+  "settings.candidate.page_size_hint": "Số ứng viên hiển thị mỗi trang",
   "settings.candidate.reset": "Đặt lại",
   "settings.candidate.draft_loaded": "Thay đổi được lưu và áp dụng ngay",
   "settings.candidate.draft_reset": "Đã khôi phục bố cục ứng viên mặc định",
@@ -223,8 +73,6 @@
   "settings.plugins.repository.ready": "Kho chính thức · Danh mục đã ký có sẵn",
   "settings.plugins.repository.unavailable": "Kho chính thức · Không khả dụng{detail}",
   "settings.plugins.repository.not_downloaded": "Kho chính thức · Chưa tải danh mục; hãy bấm Làm mới trực tuyến",
-  "settings.plugins.fallback_category": "Tiện ích bổ sung",
-  "settings.plugins.fallback_metadata": "Siêu dữ liệu do danh mục Control chính thức cung cấp",
   "settings.plugins.operation.list": "Liệt kê",
   "settings.plugins.operation.refresh": "Làm mới",
   "settings.plugins.operation.install": "Cài đặt",
@@ -236,194 +84,191 @@
   "settings.plugins.operation.running": "Đang {operation} {id}",
   "settings.plugins.operation.repairing": "Đang sửa trạng thái gói bổ trợ",
   "settings.plugins.catalog_count": "Danh mục bổ trợ · {count} mục",
-  "settings.plugins.reference_note": "Tham chiếu upstream: fcitx5-plugins@{commit}\nCác thao tác và phiên bản khả dụng chỉ lấy từ danh mục Control đã xác minh."
-  ,"settings.plugins.refresh_signed": "Đang làm mới danh mục bổ trợ đã ký",
+  "settings.plugins.refresh_signed": "Đang làm mới danh mục bổ trợ đã ký",
   "settings.plugins.control_reading": "Đang đọc trạng thái bổ trợ qua fcitx5-control.exe",
   "settings.plugins.choose_operation": "Chọn một bổ trợ để thực hiện thao tác gói đáng tin cậy",
   "settings.plugins.completed": "Đã {operation}; đọc {count} trạng thái gói Windows từ Control",
   "settings.plugins.operation_failed": "Thao tác bổ trợ {operation} thất bại",
   "settings.candidate.draft_updated": "Đã lưu và áp dụng {control}",
-  "settings.input.engine.wubi": "Wubi",
-  "settings.input.engine.pinyin": "Pinyin",
-  "settings.input.engine.rime": "Rime",
-  "settings.input.engine.mozc": "Mozc",
   "settings.appearance.mode_hint": "Mặc định theo chế độ Sáng/Tối của Windows; ưu tiên Độ tương phản cao",
   "settings.candidate.mode.vertical_text": "Chữ dọc",
   "settings.plugins.error.invalid_id": "ID gói trình cắm không hợp lệ: {id}",
   "settings.plugins.error.catalog_too_large": "Danh mục trình cắm vượt quá giới hạn kích thước",
   "settings.plugins.error.catalog_version_invalid": "Phiên bản hoặc số mục trong danh mục trình cắm không hợp lệ",
   "settings.plugins.error.catalog_fields_invalid": "Danh mục trình cắm có trường không hợp lệ",
-  "settings.plugins.error.control_unavailable": "Dịch vụ trình cắm hiện không khả dụng"
-  ,"settings.plugins.error.repository_invalid": "Kho trình cắm không vượt qua kiểm tra (có thể đã hết hạn). Hãy thử lại sau hoặc cập nhật Fcitx5"
-  ,"settings.plugins.error.control_failed": "Dịch vụ trình cắm gặp lỗi: {detail}"
-  ,"settings.input.list_hint": "Các bộ gõ đang bật. Phím tắt chuyển bộ gõ tiếp theo sẽ xoay vòng theo thứ tự này."
-  ,"settings.input.default": "Mặc định"
-  ,"settings.input.make_default": "Đặt làm mặc định"
-  ,"settings.input.unavailable": "Chưa cài đặt"
-  ,"settings.input.move_up": "Lên trên"
-  ,"settings.input.remove": "Gỡ"
-  ,"settings.input.add": "Thêm"
-  ,"settings.input.add_hint": "Bộ gõ từ các plugin đã cài cũng được liệt kê ở đây."
-  ,"settings.input.applied": "Đã lưu. Bộ máy gõ đang khởi động lại."
-  ,"settings.input.restart_failed": "Đã lưu, nhưng không thể khởi động lại bộ máy gõ: {error}"
-  ,"settings.shortcuts.toggle_input_method": "Chuyển giữa bàn phím và bộ gõ mặc định"
-  ,"settings.shortcuts.next_input_method": "Bộ gõ tiếp theo"
-  ,"settings.shortcuts.same": "Hai phím tắt phải khác nhau."
-  ,"settings.startup.section": "Khởi động"
-  ,"settings.startup.sign_in": "Khởi động khi đăng nhập"
-  ,"settings.startup.sign_in_hint": "Cho phép gõ trong ứng dụng Store (UWP) ngay sau khi đăng nhập."
-  ,"theme.builtin.ink": "Mực tàu"
-  ,"theme.builtin.azure": "Xanh thẳm"
-  ,"theme.builtin.sakura": "Hoa anh đào"
-  ,"theme.builtin.nord": "Bắc Âu"
-  ,"theme.builtin.amber": "Hổ phách"
-  ,"nav.fcitx": "Nâng cao"
-  ,"settings.fcitx.subtitle": "Tùy chọn Fcitx và cài đặt thành phần"
-  ,"settings.fcitx.global": "Tùy chọn chung"
-  ,"settings.fcitx.global_hint": "Hành vi và phím tắt của chính Fcitx"
-  ,"settings.fcitx.addons": "Thành phần"
-  ,"settings.fcitx.addons_hint": "Các bộ gõ và thành phần có tùy chọn. Plugin bạn cài cũng hiện ở đây."
-  ,"settings.fcitx.open": "Tùy chọn"
-  ,"settings.fcitx.back": "Quay lại"
-  ,"settings.fcitx.undo": "Hoàn tác"
-  ,"settings.fcitx.reset": "Khôi phục mặc định"
-  ,"settings.fcitx.reset_all": "Khôi phục tất cả"
-  ,"settings.fcitx.loading": "Đang đọc tùy chọn…"
-  ,"settings.fcitx.saved": "Đã lưu và áp dụng"
-  ,"settings.fcitx.save_failed": "Không lưu được: {error}"
-  ,"settings.fcitx.load_failed": "Không đọc được tùy chọn: {error}"
-  ,"settings.fcitx.unsupported": "Chưa sửa được ở đây"
-  ,"settings.fcitx.keys_hint": "Các phím cách nhau bằng dấu cách"
-  ,"settings.fcitx.lines_hint": "Mỗi dòng một mục"
-  ,"settings.fcitx.empty": "Không có thành phần nào. Hãy chắc rằng bộ gõ đang chạy rồi đọc lại."
-  ,"settings.fcitx.retry": "Đọc lại"
-  ,"settings.fcitx.error.engine_unavailable": "bộ máy gõ không chạy"
-  ,"settings.fcitx.error.no_response": "bộ máy gõ không phản hồi"
-  ,"settings.fcitx.error.invalid": "bộ máy gửi tùy chọn không đọc được"
-  ,"settings.input.options": "Tùy chọn"
-  ,"settings.excluded_apps.section": "Ứng dụng không dùng bộ gõ"
-  ,"settings.excluded_apps.hint": "Mỗi dòng một tên chương trình, ví dụ game.exe. Phím trong các ứng dụng này gõ chữ thường, phù hợp với trò chơi xung đột với bộ gõ. Áp dụng cho ứng dụng mở sau đó."
-  ,"settings.excluded_apps.save_failed": "Không thể lưu danh sách ứng dụng: {error}"
-  ,"language.relaunch_failed": "Đã lưu ngôn ngữ. Mở lại Cài đặt để xem."
-  ,"nav.rime": "Rime"
-  ,"rime.subtitle": "Chọn, nhập và tải lược đồ"
-  ,"rime.status.loading": "Đang đọc thư mục của Rime…"
-  ,"rime.status.engine_failed": "Không kết nối được bộ máy nhập: {error}"
-  ,"rime.status.no_shared": "Không tìm thấy lược đồ có sẵn của Rime; chỉ liệt kê lược đồ đã nhập."
-  ,"rime.status.deploying": "Đang triển khai lại Rime…"
-  ,"rime.status.deployed": "Đã lưu. Rime đang triển khai, vài giây nữa sẽ có hiệu lực."
-  ,"rime.status.deploy_failed": "Đã lưu nhưng không yêu cầu Rime triển khai được: {error}"
-  ,"rime.status.importing": "Đang nhập…"
-  ,"rime.status.downloading": "Đang tải {repository}…"
-  ,"rime.status.installed": "Đã cài {files} tệp ({schemes} lược đồ mới). Bật chúng trong danh sách lược đồ."
-  ,"rime.status.nothing_imported": "Không có gì để nhập: không tìm thấy tệp lược đồ Rime."
-  ,"rime.error.engine": "bộ máy trả về dữ liệu không hợp lệ"
-  ,"rime.error.keep_one": "Cần bật ít nhất một lược đồ."
-  ,"rime.error.save": "Không lưu được danh sách lược đồ: {error}"
-  ,"rime.error.import": "Nhập thất bại: {error}"
-  ,"rime.error.download": "Tải xuống thất bại: {error}"
-  ,"rime.error.repository": "Nhập kho GitHub, ví dụ iDvel/rime-ice."
-  ,"rime.schemes.section": "Lược đồ"
-  ,"rime.schemes.hint": "Lược đồ đang bật sẽ có trong bộ chuyển lược đồ (F4 hoặc Ctrl+`). Lược đồ đầu tiên là mặc định."
-  ,"rime.schemes.empty": "Chưa có lược đồ. Tải xuống bên dưới hoặc nhập tệp lược đồ."
-  ,"rime.schemes.default": "Mặc định"
-  ,"rime.schemes.make_default": "Đặt mặc định"
-  ,"rime.schemes.user": "đã nhập"
-  ,"rime.plum.section": "Lấy kiểu gõ"
-  ,"rime.plum.hint": "Giống plum của Rime: tải kho lược đồ từ GitHub vào thư mục Rime của bạn."
-  ,"rime.plum.install": "Cài đặt"
-  ,"rime.plum.custom_hint": "Kho khác, ví dụ owner/rime-xxx"
-  ,"rime.recipe.ice": "Rime Ice (雾凇拼音)"
-  ,"rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included"
-  ,"rime.import.section": "Nhập từ máy này"
-  ,"rime.import.hint": "Chọn tệp .schema.yaml / .dict.yaml, tệp ZIP của kho lược đồ hoặc cả thư mục; chúng được chép vào thư mục Rime."
-  ,"rime.import.files": "Nhập tệp…"
-  ,"rime.import.folder": "Nhập thư mục…"
-  ,"rime.import.title": "Nhập lược đồ Rime"
-  ,"rime.import.filter": "Tệp lược đồ Rime"
-  ,"rime.folder.section": "Dữ liệu người dùng"
-  ,"rime.folder.open": "Mở thư mục"
-  ,"rime.deploy": "Triển khai lại"
-  ,"settings.plugins.installed": "Đã cài"
-  ,"settings.plugins.available": "Có thể cài"
-  ,"settings.plugins.repair_hint": "Kiểm tra plugin đã cài và khôi phục tệp hỏng"
-  ,"settings.fcitx.group.input_methods": "Bộ gõ"
-  ,"settings.fcitx.group.modules": "Tính năng"
-  ,"settings.fcitx.group.system": "Hệ thống"
-  ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
-  ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
-  ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)"
-  ,"rime.plum.download": "Tải xuống"
-  ,"rime.plum.update": "Cập nhật"
-  ,"rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on."
-  ,"rime.recipe.moran": "Moran"
-  ,"rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)"
-  ,"rime.recipe.onion": "Onion schemes"
-  ,"rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese"
-  ,"rime.recipe.keytao": "KeyTao"
-  ,"rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)"
-  ,"rime.recipe.wubi06": "New Century Wubi"
-  ,"rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese"
-  ,"rime.recipe.wubi": "Rime Wubi"
-  ,"rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup"
-  ,"rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)"
-  ,"rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing"
-  ,"rime.recipe.yuhao_xingchen": "Yuhao Xingchen"
-  ,"rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)"
-  ,"rime.recipe.yuhao_guanghua": "Yuhao Guanghua"
-  ,"rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition"
-  ,"rime.recipe.yuhao_qingyun": "Yuhao Qingyun"
-  ,"rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition"
-  ,"rime.recipe.yuhao_riyue": "Yuhao Riyue"
-  ,"rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition"
-  ,"rime.recipe.yuhao_lingming": "Yuhao Lingming"
-  ,"rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition"
-  ,"rime.recipe.xmjd6": "Xingmao Jiandao"
-  ,"rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often"
-  ,"rime.recipe.eosphoros": "Eosphoros KeyTao"
-  ,"rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)"
-  ,"rime.recipe.snow": "Snow Pinyin"
-  ,"rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin"
-  ,"rime.recipe.qwen_grammar": "Qwen grammar model"
-  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences"
-  ,"rime.grammar.use": "Dùng"
-  ,"rime.grammar.stop": "Tắt"
-  ,"rime.grammar.delete": "Xóa"
-  ,"rime.grammar.in_use": "Đang dùng"
-  ,"rime.grammar.missing": "Thiếu tệp"
-  ,"rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…"
-  ,"rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…"
-  ,"rime.status.file_deleted": "{name} is deleted."
-  ,"rime.error.grammar": "Could not change the grammar model: {error}"
-  ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
-  ,"rime.sync.section": "Đồng bộ dữ liệu người dùng"
-  ,"rime.sync.hint": "Gộp các từ đã học với thư mục đồng bộ và sao lưu cài đặt vào đó. Hãy chọn một thư mục đám mây (như OneDrive) và đồng bộ trên từng máy."
-  ,"rime.sync.now": "Đồng bộ ngay"
-  ,"rime.sync.choose": "Chọn thư mục đồng bộ"
-  ,"rime.sync.reset": "Dùng mặc định"
-  ,"rime.sync.pick": "Chọn thư mục đồng bộ Rime"
-  ,"rime.status.syncing": "Đang đồng bộ dữ liệu người dùng ở nền…"
-  ,"rime.status.sync_folder": "Đã đổi thư mục đồng bộ."
-  ,"rime.error.sync": "Đồng bộ thất bại: {error}"
-  ,"rime.options": "Tùy chọn Rime khác"
-  ,"rime.grammar.section": "Mô hình ngữ pháp"
-  ,"update.section": "Cập nhật"
-  ,"update.automatic": "Tự động cập nhật"
-  ,"update.automatic_hint": "Kiểm tra phiên bản mới mỗi ngày một lần, tải xuống trong nền, xác minh chữ ký chính thức và cài đặt ở lần đăng nhập tiếp theo. Windows sẽ hỏi quyền quản trị một lần; bộ gõ vẫn chạy."
-  ,"update.prereleases": "Bao gồm bản phát hành trước"
-  ,"update.prereleases_hint": "Nhận cả các phiên bản được đánh dấu phát hành trước."
-  ,"update.check": "Kiểm tra cập nhật"
-  ,"update.install": "Cập nhật ngay"
-  ,"update.status.loading": "Đang đọc trạng thái cập nhật…"
-  ,"update.status.checking": "Đang kiểm tra và tải cập nhật…"
-  ,"update.status.current": "Phiên bản {current} là mới nhất."
-  ,"update.status.unchecked": "Phiên bản {current}; chưa kiểm tra cập nhật."
-  ,"update.status.available": "Có phiên bản mới {version}."
-  ,"update.status.ready": "Đã tải phiên bản {version} và xác minh chữ ký."
-  ,"update.status.installing": "Trình cài đặt đã chạy. Chọn Có khi Windows hỏi."
-  ,"update.status.error": "Cập nhật thất bại: {error}"
-  ,"update.unsupported.portable": "Bản di động không tự cập nhật. Hãy tải phiên bản mới từ trang phát hành."
-  ,"update.unsupported.managed": "Bản cài này do winget, Chocolatey hoặc quản trị viên quản lý; hãy cập nhật ở đó."
-  ,"update.unsupported.channel": "Bản xem trước không tự cập nhật."
+  "settings.plugins.error.control_unavailable": "Dịch vụ trình cắm hiện không khả dụng",
+  "settings.plugins.error.repository_invalid": "Kho trình cắm không vượt qua kiểm tra (có thể đã hết hạn). Hãy thử lại sau hoặc cập nhật Fcitx5",
+  "settings.plugins.error.control_failed": "Dịch vụ trình cắm gặp lỗi: {detail}",
+  "settings.plugins.error.network": "Không thể kết nối tới kho plugin. Hãy kiểm tra mạng rồi thử lại.",
+  "settings.plugins.error.elevated": "Không thể tải plugin khi Cài đặt chạy với quyền quản trị viên. Hãy mở Cài đặt theo cách thông thường rồi thử lại.",
+  "settings.plugins.error.download_rejected": "Nội dung tải về không vượt qua xác minh và đã bị loại bỏ. Hãy thử lại sau.",
+  "settings.input.list_hint": "Các bộ gõ đang bật. Phím tắt chuyển bộ gõ tiếp theo sẽ xoay vòng theo thứ tự này.",
+  "settings.input.default": "Mặc định",
+  "settings.input.make_default": "Đặt làm mặc định",
+  "settings.input.unavailable": "Chưa cài đặt",
+  "settings.input.move_up": "Lên trên",
+  "settings.input.remove": "Gỡ",
+  "settings.input.add": "Thêm",
+  "settings.input.add_hint": "Bộ gõ từ các plugin đã cài cũng được liệt kê ở đây.",
+  "settings.input.applied": "Đã lưu. Bộ máy gõ đang khởi động lại.",
+  "settings.input.restart_failed": "Đã lưu, nhưng không thể khởi động lại bộ máy gõ: {error}",
+  "settings.shortcuts.toggle_input_method": "Chuyển giữa bàn phím và bộ gõ mặc định",
+  "settings.shortcuts.next_input_method": "Bộ gõ tiếp theo",
+  "settings.shortcuts.same": "Hai phím tắt phải khác nhau.",
+  "settings.startup.section": "Khởi động",
+  "settings.startup.sign_in": "Khởi động khi đăng nhập",
+  "settings.startup.sign_in_hint": "Gõ được trong mọi ứng dụng ngay sau khi đăng nhập, kể cả ứng dụng Store.",
+  "theme.builtin.ink": "Mực tàu",
+  "theme.builtin.azure": "Xanh thẳm",
+  "theme.builtin.sakura": "Hoa anh đào",
+  "theme.builtin.nord": "Bắc Âu",
+  "theme.builtin.amber": "Hổ phách",
+  "nav.fcitx": "Nâng cao",
+  "settings.fcitx.subtitle": "Tùy chọn Fcitx và cài đặt thành phần",
+  "settings.fcitx.global": "Tùy chọn chung",
+  "settings.fcitx.global_hint": "Hành vi và phím tắt của chính Fcitx",
+  "settings.fcitx.addons_hint": "Các bộ gõ và thành phần có tùy chọn. Plugin bạn cài cũng hiện ở đây.",
+  "settings.fcitx.open": "Tùy chọn",
+  "settings.fcitx.back": "Quay lại",
+  "settings.fcitx.undo": "Hoàn tác",
+  "settings.fcitx.reset": "Khôi phục mặc định",
+  "settings.fcitx.reset_all": "Khôi phục tất cả",
+  "settings.fcitx.loading": "Đang đọc tùy chọn…",
+  "settings.fcitx.saved": "Đã lưu và áp dụng",
+  "settings.fcitx.save_failed": "Không lưu được: {error}",
+  "settings.fcitx.load_failed": "Không đọc được tùy chọn: {error}",
+  "settings.fcitx.unsupported": "Chưa sửa được ở đây",
+  "settings.fcitx.keys_hint": "Các phím cách nhau bằng dấu cách",
+  "settings.fcitx.lines_hint": "Mỗi dòng một mục",
+  "settings.fcitx.empty": "Không có thành phần nào. Hãy chắc rằng bộ gõ đang chạy rồi đọc lại.",
+  "settings.fcitx.retry": "Đọc lại",
+  "settings.fcitx.error.engine_unavailable": "bộ máy gõ không chạy",
+  "settings.fcitx.error.no_response": "bộ máy gõ không phản hồi",
+  "settings.fcitx.error.invalid": "bộ máy gửi tùy chọn không đọc được",
+  "settings.input.options": "Tùy chọn",
+  "settings.excluded_apps.section": "Ứng dụng không dùng bộ gõ",
+  "settings.excluded_apps.hint": "Mỗi dòng một tên chương trình, ví dụ game.exe. Phím trong các ứng dụng này gõ chữ thường, phù hợp với trò chơi xung đột với bộ gõ. Áp dụng cho ứng dụng mở sau đó.",
+  "settings.excluded_apps.save_failed": "Không thể lưu danh sách ứng dụng: {error}",
+  "language.relaunch_failed": "Đã lưu ngôn ngữ. Mở lại Cài đặt để xem.",
+  "nav.rime": "Rime",
+  "rime.subtitle": "Chọn, nhập và tải lược đồ",
+  "rime.status.loading": "Đang đọc thư mục của Rime…",
+  "rime.status.engine_failed": "Không kết nối được bộ máy nhập: {error}",
+  "rime.status.no_shared": "Không tìm thấy lược đồ có sẵn của Rime; chỉ liệt kê lược đồ đã nhập.",
+  "rime.status.deploying": "Đang triển khai lại Rime…",
+  "rime.status.deployed": "Đã lưu. Rime đang triển khai, vài giây nữa sẽ có hiệu lực.",
+  "rime.status.deploy_failed": "Đã lưu nhưng không yêu cầu Rime triển khai được: {error}",
+  "rime.status.importing": "Đang nhập…",
+  "rime.status.downloading": "Đang tải {repository}…",
+  "rime.status.installed": "Đã cài {files} tệp ({schemes} lược đồ mới). Bật chúng trong danh sách lược đồ.",
+  "rime.status.nothing_imported": "Không có gì để nhập: không tìm thấy tệp lược đồ Rime.",
+  "rime.error.engine": "bộ máy trả về dữ liệu không hợp lệ",
+  "rime.error.keep_one": "Cần bật ít nhất một lược đồ.",
+  "rime.error.save": "Không lưu được danh sách lược đồ: {error}",
+  "rime.error.import": "Nhập thất bại: {error}",
+  "rime.error.download": "Tải xuống thất bại: {error}",
+  "rime.error.repository": "Nhập kho GitHub, ví dụ iDvel/rime-ice.",
+  "rime.schemes.section": "Lược đồ",
+  "rime.schemes.hint": "Lược đồ đang bật sẽ có trong bộ chuyển lược đồ (F4 hoặc Ctrl+`). Lược đồ đầu tiên là mặc định.",
+  "rime.schemes.empty": "Chưa có lược đồ. Tải xuống bên dưới hoặc nhập tệp lược đồ.",
+  "rime.schemes.default": "Mặc định",
+  "rime.schemes.make_default": "Đặt mặc định",
+  "rime.schemes.user": "đã nhập",
+  "rime.plum.section": "Lấy kiểu gõ",
+  "rime.plum.hint": "Giống plum của Rime: tải kho lược đồ từ GitHub vào thư mục Rime của bạn.",
+  "rime.plum.install": "Cài đặt",
+  "rime.plum.custom_hint": "Kho khác, ví dụ owner/rime-xxx",
+  "rime.recipe.ice": "Rime Ice (雾凇拼音)",
+  "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
+  "rime.import.section": "Nhập từ máy này",
+  "rime.import.hint": "Chọn tệp .schema.yaml / .dict.yaml, tệp ZIP của kho lược đồ hoặc cả thư mục; chúng được chép vào thư mục Rime.",
+  "rime.import.files": "Nhập tệp…",
+  "rime.import.folder": "Nhập thư mục…",
+  "rime.import.title": "Nhập lược đồ Rime",
+  "rime.import.filter": "Tệp lược đồ Rime",
+  "rime.folder.section": "Dữ liệu người dùng",
+  "rime.folder.open": "Mở thư mục",
+  "rime.deploy": "Triển khai lại",
+  "settings.plugins.installed": "Đã cài",
+  "settings.plugins.available": "Có thể cài",
+  "settings.plugins.repair_hint": "Kiểm tra plugin đã cài và khôi phục tệp hỏng",
+  "settings.fcitx.group.input_methods": "Bộ gõ",
+  "settings.fcitx.group.modules": "Tính năng",
+  "settings.fcitx.group.system": "Hệ thống",
+  "rime.recipe.wanxiang": "Wanxiang Pinyin",
+  "rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes",
+  "rime.recipe.wanxiang_grammar": "Wanxiang grammar model",
+  "rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)",
+  "rime.plum.download": "Tải xuống",
+  "rime.plum.update": "Cập nhật",
+  "rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on.",
+  "rime.recipe.moran": "Moran",
+  "rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)",
+  "rime.recipe.onion": "Onion schemes",
+  "rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese",
+  "rime.recipe.keytao": "KeyTao",
+  "rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)",
+  "rime.recipe.wubi06": "New Century Wubi",
+  "rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese",
+  "rime.recipe.wubi": "Rime Wubi",
+  "rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup",
+  "rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)",
+  "rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing",
+  "rime.recipe.yuhao_xingchen": "Yuhao Xingchen",
+  "rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)",
+  "rime.recipe.yuhao_guanghua": "Yuhao Guanghua",
+  "rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition",
+  "rime.recipe.yuhao_qingyun": "Yuhao Qingyun",
+  "rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition",
+  "rime.recipe.yuhao_riyue": "Yuhao Riyue",
+  "rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition",
+  "rime.recipe.yuhao_lingming": "Yuhao Lingming",
+  "rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition",
+  "rime.recipe.xmjd6": "Xingmao Jiandao",
+  "rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often",
+  "rime.recipe.eosphoros": "Eosphoros KeyTao",
+  "rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)",
+  "rime.recipe.snow": "Snow Pinyin",
+  "rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin",
+  "rime.recipe.qwen_grammar": "Qwen grammar model",
+  "rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences",
+  "rime.grammar.use": "Dùng",
+  "rime.grammar.stop": "Tắt",
+  "rime.grammar.delete": "Xóa",
+  "rime.grammar.in_use": "Đang dùng",
+  "rime.grammar.missing": "Thiếu tệp",
+  "rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…",
+  "rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…",
+  "rime.status.file_deleted": "{name} is deleted.",
+  "rime.error.grammar": "Could not change the grammar model: {error}",
+  "rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting.",
+  "rime.sync.section": "Đồng bộ dữ liệu người dùng",
+  "rime.sync.hint": "Gộp các từ đã học với thư mục đồng bộ và sao lưu cài đặt vào đó. Hãy chọn một thư mục đám mây (như OneDrive) và đồng bộ trên từng máy.",
+  "rime.sync.now": "Đồng bộ ngay",
+  "rime.sync.choose": "Chọn thư mục đồng bộ",
+  "rime.sync.reset": "Dùng mặc định",
+  "rime.sync.pick": "Chọn thư mục đồng bộ Rime",
+  "rime.status.syncing": "Đang đồng bộ dữ liệu người dùng ở nền…",
+  "rime.status.sync_folder": "Đã đổi thư mục đồng bộ.",
+  "rime.error.sync": "Đồng bộ thất bại: {error}",
+  "rime.options": "Tùy chọn Rime khác",
+  "rime.grammar.section": "Mô hình ngữ pháp",
+  "update.section": "Cập nhật",
+  "update.automatic": "Tự động cập nhật",
+  "update.automatic_hint": "Kiểm tra phiên bản mới mỗi ngày một lần, tải xuống trong nền, xác minh chữ ký chính thức và cài đặt ở lần đăng nhập tiếp theo. Windows sẽ hỏi quyền quản trị một lần; bộ gõ vẫn chạy.",
+  "update.prereleases": "Bao gồm bản phát hành trước",
+  "update.prereleases_hint": "Nhận cả các phiên bản được đánh dấu phát hành trước.",
+  "update.check": "Kiểm tra cập nhật",
+  "update.install": "Cập nhật ngay",
+  "update.status.loading": "Đang đọc trạng thái cập nhật…",
+  "update.status.checking": "Đang kiểm tra và tải cập nhật…",
+  "update.status.current": "Phiên bản {current} là mới nhất.",
+  "update.status.unchecked": "Phiên bản {current}; chưa kiểm tra cập nhật.",
+  "update.status.available": "Có phiên bản mới {version}.",
+  "update.status.ready": "Đã tải phiên bản {version} và xác minh chữ ký.",
+  "update.status.installing": "Trình cài đặt đã chạy. Chọn Có khi Windows hỏi.",
+  "update.status.error": "Cập nhật thất bại: {error}",
+  "update.unsupported.portable": "Bản di động không tự cập nhật. Hãy tải phiên bản mới từ trang phát hành.",
+  "update.unsupported.managed": "Bản cài này do winget, Chocolatey hoặc quản trị viên quản lý; hãy cập nhật ở đó.",
+  "update.unsupported.channel": "Bản xem trước không tự cập nhật."
 }

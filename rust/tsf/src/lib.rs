@@ -1154,8 +1154,16 @@ unsafe extern "system" {
     fn SetWindowLongW(window: *mut c_void, index: i32, value: i32) -> i32;
 }
 
+/// Where trace lines go, read from the environment once per process: the
+/// key path asks on every event, and almost always the answer is nowhere.
+fn trace_path() -> Option<&'static std::ffi::OsStr> {
+    static PATH: OnceLock<Option<OsString>> = OnceLock::new();
+    PATH.get_or_init(|| std::env::var_os("FCITX5_TSF_TRACE_PATH"))
+        .as_deref()
+}
+
 fn trace_event(event: &str) {
-    let Some(path) = std::env::var_os("FCITX5_TSF_TRACE_PATH") else {
+    let Some(path) = trace_path() else {
         return;
     };
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
@@ -1163,8 +1171,17 @@ fn trace_event(event: &str) {
     }
 }
 
+/// Traces a formatted line; the arguments are only evaluated while tracing.
+macro_rules! trace_format {
+    ($($argument:tt)*) => {
+        if trace_path().is_some() {
+            trace_event(&format!($($argument)*));
+        }
+    };
+}
+
 fn trace_wide_event(prefix: &str, value: &[u16]) {
-    if std::env::var_os("FCITX5_TSF_TRACE_PATH").is_none() {
+    if trace_path().is_none() {
         return;
     }
     match String::from_utf16(value) {
@@ -1392,9 +1409,9 @@ fn start_candidate_notification_watch(
 fn record_pipe_open_failure(event: &str, error: i32) {
     if error == app_compat::ERROR_ACCESS_DENIED_CODE {
         app_compat::IPC_DENIAL.record(common::engine_client::tick_milliseconds());
-        trace_event(&format!("{event}_denied"));
+        trace_format!("{event}_denied");
     } else {
-        trace_event(&format!("{event}_failed error={error}"));
+        trace_format!("{event}_failed error={error}");
     }
 }
 
@@ -1529,6 +1546,8 @@ struct EngineClient {
     /// This thread's candidate-click event. Its handle value goes to the
     /// engine in hello, so the client keeps it open while connected.
     candidate_notification: Option<Arc<common::LocalEvent>>,
+    /// Receives each answer from the engine.
+    response_buffer: Vec<u8>,
 }
 
 impl EngineClient {
@@ -1655,10 +1674,10 @@ impl EngineClient {
         let backoff = (ENGINE_RETRY_BASE_MILLISECONDS << (self.failure_streak - 1).min(5))
             .min(ENGINE_RETRY_MAX_MILLISECONDS);
         self.retry_at = common::engine_client::tick_milliseconds().saturating_add(backoff);
-        trace_event(&format!(
+        trace_format!(
             "engine_client_backoff streak={} milliseconds={backoff}",
             self.failure_streak
-        ));
+        );
     }
 
     fn endpoint_name(
@@ -1801,10 +1820,12 @@ impl EngineClient {
             || transferred.response_len < protocol::HEADER_SIZE
             || transferred.response_len > response.len()
         {
-            trace_event(&format!(
+            trace_format!(
                 "engine_client_launcher_transact_failed status={} error={} response_len={}",
-                transferred.status, transferred.failure_error, transferred.response_len
-            ));
+                transferred.status,
+                transferred.failure_error,
+                transferred.response_len
+            );
             return false;
         }
         response.truncate(transferred.response_len);
@@ -1934,18 +1955,21 @@ impl EngineClient {
             return None;
         }
         let pipe = self.pipe.as_ref()?;
-        let mut response = vec![0_u8; protocol::MAX_FRAME_SIZE];
+        // One frame-sized buffer per client instead of a zeroed one per key;
+        // only the pages an answer reaches are ever touched.
+        if self.response_buffer.len() != protocol::MAX_FRAME_SIZE {
+            self.response_buffer = vec![0_u8; protocol::MAX_FRAME_SIZE];
+        }
         let Some(response_len) = pipe
-            .transact(&request, &mut response, deadline)
+            .transact(&request, &mut self.response_buffer, deadline)
             .filter(|len| *len >= protocol::HEADER_SIZE)
         else {
             trace_event("engine_client_transact_failed");
             self.disconnect();
             return None;
         };
-        response.truncate(response_len);
         self.last_used = common::engine_client::tick_milliseconds();
-        Some(response)
+        Some(self.response_buffer[..response_len].to_vec())
     }
 
     fn handshake(&mut self, deadline: u64) -> bool {
@@ -2016,17 +2040,15 @@ impl EngineClient {
         surrounding: SurroundingSnapshot,
     ) -> Option<EngineKeyResult> {
         let new_context = !self.contexts.contains_key(&context_id);
-        trace_event(&format!(
-            "engine_client_process_key vk={} flags={} release={} new_context={} revision={}",
-            virtual_key,
-            key_flags,
+        trace_format!(
+            "engine_client_process_key release={} new_context={} revision={}",
             (key_flags & protocol::KEY_FLAG_RELEASE) != 0,
             new_context,
             self.contexts
                 .get(&context_id)
                 .map(|state| state.revision)
                 .unwrap_or_default()
-        ));
+        );
         let deadline = self.begin_request(new_context)?;
         // A reconnect inside begin_request forgets every context, and the
         // engine starts this one empty.
@@ -2066,13 +2088,13 @@ impl EngineClient {
         if request.caret.valid {
             self.last_caret = Some((context_id, request.caret));
         }
-        trace_event(&format!(
+        trace_format!(
             "engine_client_request logical_len={} surrounding_valid={} caret_valid={} caret_source={}",
             request.logical_text_utf8.len(),
             request.surrounding_text_valid,
             request.caret.valid,
             surrounding.caret_source
-        ));
+        );
         let Some(request) = protocol::encode_key_request(&request) else {
             self.disconnect();
             return None;
@@ -2353,14 +2375,14 @@ trait TraceEngineKeyResult {
 
 impl TraceEngineKeyResult for EngineKeyResult {
     fn tap_trace(self) -> Self {
-        trace_event(&format!(
+        trace_format!(
             "engine_client_key_result handled={} commit_len={} preedit_len={} candidates={} visibility={}",
             self.handled,
             self.commit.chars().count(),
             self.preedit.chars().count(),
             self.candidates.len(),
             self.candidate_visibility
-        ));
+        );
         self
     }
 }
@@ -3676,7 +3698,7 @@ impl Fcitx5TsfService {
             return;
         };
         if let Err(error) = Command::new(&path).spawn() {
-            trace_event(&format!("open_settings_failed error={error}"));
+            trace_format!("open_settings_failed error={error}");
         }
     }
 
@@ -4181,10 +4203,10 @@ impl Fcitx5TsfService {
         result: Option<EngineKeyResult>,
     ) -> Result<bool> {
         let action = orphaned_composition_action(virtual_key);
-        trace_event(&format!(
-            "composition_out_of_sync vk={virtual_key} action={action:?} engine_result={}",
+        trace_format!(
+            "composition_out_of_sync action={action:?} engine_result={}",
             result.is_some()
-        ));
+        );
         let edit = match action {
             OrphanedComposition::Commit => TextEditAction::CommitComposition,
             OrphanedComposition::Clear => TextEditAction::ClearComposition,
@@ -4517,13 +4539,13 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                 trace_event("on_key_down_no_engine_result");
                 return Ok(BOOL(0));
             };
-            trace_event(&format!(
+            trace_format!(
                 "on_key_down_engine_result handled={} commit_len={} preedit_len={} candidates={}",
                 result.handled,
                 result.commit.chars().count(),
                 result.preedit.chars().count(),
                 result.candidates.len()
-            ));
+            );
             // A handled key that produced no text is usually a mode switch
             // such as Ctrl+Space; keep the taskbar indicator in step.
             let mode_may_have_changed = result.handled

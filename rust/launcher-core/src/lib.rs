@@ -51,6 +51,9 @@ const READY_TIMEOUT: Duration = Duration::from_millis(90_000);
 const STOP_TIMEOUT: Duration = Duration::from_millis(2_000);
 const KILL_TIMEOUT: Duration = Duration::from_millis(1_000);
 const PIPE_CONNECT_TIMEOUT_MS: u32 = 250;
+/// The longest the launcher sleeps with nothing scheduled. Process exits, the stop event
+/// and requests wake it at once; this only bounds what a missed wake-up could cost.
+const IDLE_WAKE_MS: u64 = 60_000;
 const PIPE_TRANSFER_TIMEOUT_MS: u32 = 100;
 const STATUS_TIMEOUT: Duration = Duration::from_millis(500);
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -938,6 +941,43 @@ impl UiRestart {
     }
 }
 
+/// What the launcher loop is waiting for besides requests and process exits.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct LoopTimers {
+    /// The engine should run but does not; `next_engine_start` says from when.
+    engine_restart_pending: bool,
+    next_engine_start: u64,
+    /// When a starting engine that has not reported ready counts as hung.
+    engine_ready_deadline: Option<u64>,
+    /// When the candidate window may be started again.
+    ui_next_start: Option<u64>,
+    /// When the next update check is due, unless one is running.
+    app_update_due: Option<u64>,
+}
+
+/// How long the launcher may sleep in the kernel before the next thing it has scheduled,
+/// in milliseconds. A resident process that wakes on a timer keeps the CPU from idling,
+/// so with nothing scheduled this is the idle bound, not a polling interval.
+fn loop_wait_milliseconds(timers: LoopTimers, now: u64) -> u32 {
+    let retry = u64::from(PIPE_CONNECT_TIMEOUT_MS);
+    let mut wake = now.saturating_add(IDLE_WAKE_MS);
+    if timers.engine_restart_pending {
+        // A start that was due and did not happen is retried at the loop's old pace.
+        wake = wake.min(timers.next_engine_start.max(now.saturating_add(retry)));
+    }
+    for due in [
+        timers.engine_ready_deadline,
+        timers.ui_next_start,
+        timers.app_update_due,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        wake = wake.min(due.max(now.saturating_add(retry)));
+    }
+    wake.saturating_sub(now) as u32
+}
+
 struct EngineStartContext<'a> {
     identity: &'a CurrentUserRuntimeIdentity,
     security: &'a CurrentUserSecurityAttributes,
@@ -984,6 +1024,11 @@ impl AppUpdateTimer {
             first: true,
             running: None,
         }
+    }
+
+    /// When the next check starts; none while one runs, whose exit wakes the loop.
+    fn due(&self) -> Option<u64> {
+        self.running.is_none().then_some(self.next_run)
     }
 
     fn tick(&mut self, now: u64) {
@@ -1418,7 +1463,33 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                 LauncherError::Runtime(format!("launcher-ready signal failed: {error}"))
             })?;
         }
-        if !listener.connect_until(deadline_after(PIPE_CONNECT_TIMEOUT_MS), &stop) {
+        let timers = LoopTimers {
+            engine_restart_pending: restart && engine.is_none(),
+            next_engine_start: machine.snapshot.next_start_allowed_milliseconds,
+            engine_ready_deadline: engine
+                .as_ref()
+                .filter(|_| machine.engine_state == EngineState::Starting as u32)
+                .map(|engine| {
+                    engine
+                        .started
+                        .saturating_add(READY_TIMEOUT.as_millis() as u64)
+                }),
+            ui_next_start: (ui.is_none() && startup.ui_path.is_some())
+                .then_some(ui_restart.next_start),
+            app_update_due: app_update.due(),
+        };
+        // Sleep until a request arrives, a child exits, the engine reports ready, or
+        // the next scheduled moment, instead of looking four times a second.
+        let mut wake = vec![stop.as_handle()];
+        if let Some(engine) = &engine {
+            wake.push(engine.child.as_handle());
+            if machine.engine_state == EngineState::Starting as u32 {
+                wake.push(ready.as_handle());
+            }
+        }
+        wake.extend(ui.as_ref().map(|ui| ui.child.as_handle()));
+        wake.extend(app_update.running.as_ref().map(AsHandle::as_handle));
+        if !listener.connect_until_any(deadline_after(loop_wait_milliseconds(timers, now)), &wake) {
             continue;
         }
         let server = std::mem::replace(
@@ -1525,6 +1596,58 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_idle_launcher_sleeps_until_something_is_scheduled() {
+        let now = 1_000_000;
+        // Engine ready, candidate window running, update check far away.
+        let idle = LoopTimers {
+            app_update_due: Some(now + 6 * 60 * 60 * 1000),
+            ..LoopTimers::default()
+        };
+        assert_eq!(loop_wait_milliseconds(idle, now), IDLE_WAKE_MS as u32);
+        // A pending engine start waits out its back-off, not a polling interval.
+        let backing_off = LoopTimers {
+            engine_restart_pending: true,
+            next_engine_start: now + 16_000,
+            ..idle
+        };
+        assert_eq!(loop_wait_milliseconds(backing_off, now), 16_000);
+        // A start that is already due is retried at the old loop pace.
+        let due = LoopTimers {
+            engine_restart_pending: true,
+            next_engine_start: now - 5,
+            ..idle
+        };
+        assert_eq!(loop_wait_milliseconds(due, now), PIPE_CONNECT_TIMEOUT_MS);
+        // The open circuit breaker still sleeps at most the idle bound.
+        let open_circuit = LoopTimers {
+            engine_restart_pending: true,
+            next_engine_start: now + CIRCUIT_BREAKER_RETRY_MS,
+            ..idle
+        };
+        assert_eq!(
+            loop_wait_milliseconds(open_circuit, now),
+            IDLE_WAKE_MS as u32
+        );
+        // The soonest of the scheduled moments wins.
+        let starting = LoopTimers {
+            engine_ready_deadline: Some(now + 90_000),
+            ui_next_start: Some(now + 2_000),
+            app_update_due: Some(now + 30_000),
+            ..LoopTimers::default()
+        };
+        assert_eq!(loop_wait_milliseconds(starting, now), 2_000);
+        // A moment in the past never turns the loop into a spin.
+        let overdue = LoopTimers {
+            app_update_due: Some(now - 1),
+            ..LoopTimers::default()
+        };
+        assert_eq!(
+            loop_wait_milliseconds(overdue, now),
+            PIPE_CONNECT_TIMEOUT_MS
+        );
+    }
 
     #[test]
     fn top_level_launcher_hands_over_to_the_generation_copy() {

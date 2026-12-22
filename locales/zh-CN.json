@@ -1,429 +1,274 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "状态与诊断",
-  "action.refresh": "刷新",
-  "action.restart": "重启输入引擎",
-  "action.reset_config": "重置设置",
-  "language.hint": "使用 --lang=zh-CN 或 --lang=en-US 启动以切换语言。",
-  "error.control_missing": "缺少 fcitx5-control.exe，请从安装器运行修复。",
-  "error.command": "操作失败；输入主链仍可继续使用。"
-  ,"nav.general": "输入法"
-  ,"nav.appearance": "外观"
-  ,"nav.theme": "快捷键"
-  ,"nav.diagnostics": "更新"
-  ,"nav.repair": "诊断与修复"
-  ,"general.startup": "登录 Windows 后自动启动"
-  ,"general.input_method": "输入法"
-  ,"input.pinyin": "拼音（当前）"
-  ,"appearance.mode": "界面模式"
-  ,"mode.system": "跟随系统"
-  ,"mode.light": "浅色"
-  ,"mode.dark": "深色"
-  ,"theme.label": "候选主题"
-  ,"theme.default": "默认主题"
-  ,"theme.builtin.ink": "墨韵"
-  ,"theme.builtin.azure": "蔚蓝"
-  ,"theme.builtin.sakura": "樱花"
-  ,"theme.builtin.nord": "北境"
-  ,"theme.builtin.amber": "琥珀"
-  ,"theme.library": "主题库"
-  ,"theme.source.builtin": "内置"
-  ,"theme.source.user": "用户"
-  ,"theme.source.package": "包"
-  ,"theme.detail.source": "来源"
-  ,"theme.detail.version": "版本"
-  ,"theme.detail.license": "许可证"
-  ,"theme.detail.branches": "分支"
-  ,"theme.detail.light": "浅色"
-  ,"theme.detail.dark": "深色"
-  ,"theme.detail.no_light": "无浅色"
-  ,"theme.detail.no_dark": "无深色"
-  ,"theme.detail.editable_fields": "可编辑字段"
-  ,"theme.detail.security": "安全策略"
-  ,"theme.security.script_allowed": "允许脚本钩子"
-  ,"theme.security.script_blocked": "禁止脚本钩子"
-  ,"theme.security.network_allowed": "允许网络资源"
-  ,"theme.security.network_blocked": "禁止网络资源"
-  ,"theme.security.path_scope": "路径范围"
-  ,"theme.security.path_scope.theme_directory": "仅限主题目录"
-  ,"theme.security.path_scope.package_directory": "仅限组件包目录"
-  ,"theme.security.path_scope.none": "不允许外部路径"
-  ,"theme.action.duplicate": "复制"
-  ,"theme.action.import": "导入"
-  ,"theme.action.export": "导出"
-  ,"theme.action.delete": "删除"
-  ,"theme.operation.delete_readonly": "内置和组件包主题为只读。请先复制后再编辑。"
-  ,"theme.operation.duplicated": "主题已复制。"
-  ,"theme.operation.imported": "主题已导入。"
-  ,"theme.operation.exported": "主题已导出。"
-  ,"theme.operation.deleted": "主题已删除。"
-  ,"theme.dialog.import.title": "导入主题"
-  ,"theme.dialog.export.title": "导出主题"
-  ,"theme.dialog.delete.title": "删除主题"
-  ,"theme.dialog.delete.body": "要删除这个用户主题吗？内置和组件包主题会保持只读。"
-  ,"theme.detail_limited": "无法读取完整主题元数据。"
-  ,"font.label": "候选字体"
-  ,"candidate.layout": "候选布局"
-  ,"candidate.automatic": "自动"
-  ,"candidate.vertical": "纵向"
-  ,"candidate.horizontal": "横向"
-  ,"candidate.scroll": "卷轴模式（展开候选网格）"
-  ,"candidate.page_size": "每行/每列候选数"
-  ,"candidate.max_width": "候选窗最大宽度"
-  ,"candidate.scroll_cell_width": "卷轴单元宽度"
-  ,"candidate.font_size": "候选字号"
-  ,"candidate.corner_radius": "候选窗圆角"
-  ,"candidate.opacity": "候选窗透明度"
-  ,"candidate.preedit_mode": "预编辑显示"
-  ,"preedit.inline": "应用内（inline）"
-  ,"preedit.panel": "候选窗顶部"
-  ,"candidate.shadow": "显示候选窗阴影"
-  ,"action.apply": "应用"
-  ,"action.preview": "预览候选框"
-  ,"action.reset_appearance": "重置外观"
-  ,"appearance.more": "更多外观设置"
-  ,"action.diagnostics": "刷新诊断"
-  ,"action.repair": "修复输入法"
-  ,"shortcuts.placeholder": "快捷键暂由当前输入法管理。此页面保留在设置任务导航中，并保持键盘与焦点路径可达。"
-  ,"status.saved": "设置已安全保存。"
-  ,"status.unsaved": "有未应用的更改。"
-  ,"restart.done": "输入引擎已重启。"
-  ,"repair.started": "已启动管理员修复流程。"
-  ,"nav.packages": "插件与扩展"
-  ,"packages.title": "插件与扩展"
-  ,"updates.title": "更新"
-  ,"packages.refresh": "在线刷新"
-  ,"packages.install_update": "安装 / 更新"
-  ,"packages.enable_disable": "启用 / 禁用"
-  ,"packages.uninstall": "卸载"
-  ,"packages.changed": "插件操作已完成，并已重启输入引擎。"
-  ,"packages.bundled": "（内置）"
-  ,"packages.disabled": "（禁用）"
-  ,"packages.state.bundled": "内置"
-  ,"packages.state.disabled": "已禁用"
-  ,"packages.state.enabled": "已启用"
-  ,"packages.state.update_available": "可更新"
-  ,"packages.state.available_online": "可在线安装"
-  ,"packages.state.trust_failed": "信任失败"
-  ,"packages.state.incompatible": "不兼容"
-  ,"packages.state.pending_restart": "需要重启"
-  ,"packages.state.unavailable": "不可用"
-  ,"packages.type.addon": "插件"
-  ,"packages.type.input_method_data": "输入方案数据"
-  ,"packages.type.theme": "主题"
-  ,"packages.type.translation": "翻译"
-  ,"packages.type.core": "核心"
-  ,"packages.type.component": "组件"
-  ,"packages.detail.type": "类型"
-  ,"packages.detail.repository": "仓库"
-  ,"packages.detail.available": "可用"
-  ,"packages.detail.unavailable": "不可用"
-  ,"packages.detail.available_version": "可用版本"
-  ,"packages.detail.installed_version": "已安装版本"
-  ,"packages.detail.state": "状态"
-  ,"packages.detail.permissions": "权限"
-  ,"packages.detail.dependencies": "依赖"
-  ,"packages.detail.config_surface": "配置表面"
-  ,"packages.detail.source_commit": "源码提交"
-  ,"packages.detail.manifest": "Manifest SHA-256"
-  ,"packages.detail.none": "无"
-  ,"packages.detail_limited": "无法读取完整包元数据。"
-  ,"packages.bundled_readonly": "这是随程序提供并经过整包测试的内置组件；请通过整包更新管理它。"
-  ,"packages.online_unavailable": "内置组件可正常使用；在线仓库尚未配置受信任的发布密钥。"
-  ,"packages.online_error": "在线仓库刷新失败；已保留并显示本机可用组件。"
-  ,"language.selector": "语言"
-  ,"language.option.system": "跟随系统"
-  ,"language.option.en-US": "English"
-  ,"language.option.zh-CN": "简体中文"
-  ,"language.restart_required": "切换后设置窗口会以新语言重新打开，输入法的选项说明也随之切换。"
-  ,"operation.status.idle": "就绪"
-  ,"operation.status.running": "正在处理…"
-  ,"operation.status.success": "已完成"
-  ,"operation.status.warning": "需要注意"
-  ,"operation.status.failure": "失败"
-  ,"operation.settings.operation_inventory": "设置操作通过类型化 Control 边界执行，并返回本地化结果。"
-  ,"operation.input_methods.refresh": "刷新已启用输入法"
-  ,"operation.input_methods.set_default": "设为默认输入法"
-  ,"operation.appearance.apply": "应用外观"
-  ,"operation.appearance.reset": "重置外观"
-  ,"operation.packages.refresh_local": "刷新本机组件"
-  ,"operation.packages.refresh_online": "刷新受信任在线仓库"
-  ,"operation.packages.install_update": "安装或更新选中组件"
-  ,"operation.packages.enable_disable": "启用或禁用选中组件"
-  ,"operation.packages.remove": "移除选中组件"
-  ,"operation.diagnostics.recheck": "重新检查诊断"
-  ,"operation.diagnostics.repair": "启动修复"
-  ,"packages.official_unconfigured": "官方插件仓库尚未配置；内置组件仍可使用。"
-  ,"packages.missing_key": "缺少官方仓库签名密钥，或该密钥不受信任；在线插件会保持隐藏。"
-  ,"packages.trust_failed": "仓库或组件包签名验证失败。"
-  ,"packages.revoked_key": "仓库或组件包使用了已吊销的密钥签名。"
-  ,"packages.rollback_blocked": "仓库回滚保护已阻止此元数据。"
-  ,"dialog.reset_appearance.title": "重置外观"
-  ,"dialog.reset_appearance.body": "恢复默认候选外观设置。用户词库、输入法和组件包会保留。"
-  ,"dialog.remove_package.title": "移除组件"
-  ,"dialog.remove_package.body": "移除选中的插件包。用户词库和无关组件包会保留。"
-  ,"dialog.repair.title": "修复 Fcitx5 for Windows Next"
-  ,"dialog.repair.body": "重新注册输入法并恢复必要组件。用户词库和组件包数据会保留。"
-  ,"dialog.language_restart.title": "重启设置"
-  ,"dialog.language_restart.body": "重启设置以应用所选语言。输入法数据会保留。"
-  ,"dialog.trust_failure.title": "仓库信任失败"
-  ,"dialog.trust_failure.body": "无法验证仓库或组件包签名。受信任元数据可用前，安装和更新操作会被阻止。"
-  ,"dialog.button.ok": "确定"
-  ,"dialog.button.cancel": "取消"
-  ,"dialog.button.continue": "继续"
-  ,"settings.search": "搜索设置..."
-  ,"settings.input.subtitle": "输入法、候选窗口与快捷键"
-  ,"settings.input.section": "输入法"
-  ,"settings.input.profile_hint": "在 Fcitx 内切换输入引擎，Windows 侧保持单一 Fcitx5 配置"
-  ,"settings.shortcuts.section": "快捷键"
-  ,"settings.shortcuts.remove": "移除 {key}"
-  ,"settings.shortcuts.toggle_language": "中英文切换"
-  ,"settings.shortcuts.toggle_script": "简繁切换"
-  ,"settings.shortcuts.toggle_width": "全半角切换"
-  ,"settings.shortcuts.toggle_punctuation": "标点切换"
-  ,"settings.appearance.subtitle": "主题、排版与候选预览"
-  ,"settings.theme.section": "主题"
-  ,"settings.theme.choice": "候选窗口主题"
-  ,"settings.theme.choice_hint": "内置、用户和插件提供的候选窗口主题"
-  ,"settings.candidate.text_section": "候选文字"
-  ,"settings.candidate.font_size": "字号"
-  ,"settings.candidate.font_size_hint": "候选文字的大小（与设备无关的像素）"
-  ,"settings.candidate.font": "候选字体"
-  ,"settings.candidate.font_hint": "只影响候选窗，设置界面的字体不变"
-  ,"settings.candidate.font_theme": "跟随主题"
-  ,"settings.candidate.opacity": "不透明度"
-  ,"settings.candidate.opacity_hint": "候选窗口的不透明程度"
-  ,"settings.saved": "设置已保存"
-  ,"settings.theme.toggle": "切换明暗主题"
-  ,"settings.placeholder.description": "此页面暂不可用。"
-  ,"settings.candidate.section": "候选窗口"
-  ,"settings.candidate.layout_hint": "自动、纵排、横排、卷轴或竖排文字"
-  ,"settings.candidate.scroll_direction": "卷轴方向"
-  ,"settings.candidate.scroll_direction_hint": "仅卷轴布局可选"
-  ,"settings.candidate.horizontal_scroll": "横向卷轴"
-  ,"settings.candidate.vertical_scroll": "纵向卷轴"
-  ,"settings.candidate.column_direction": "竖排文字列方向"
-  ,"settings.candidate.column_direction_hint": "仅竖排文字布局可选"
-  ,"settings.candidate.right_to_left": "从右到左"
-  ,"settings.candidate.left_to_right": "从左到右"
-  ,"settings.candidate.orientation.horizontal": "横向"
-  ,"settings.candidate.orientation.vertical": "纵向"
-  ,"settings.candidate.orientation.horizontal_hint": "候选项横向排列，可显示一行或多行"
-  ,"settings.candidate.orientation.vertical_hint": "候选项从上到下排列"
-  ,"settings.candidate.overflow.paging": "分页"
-  ,"settings.candidate.overflow.scrolling": "卷轴"
-  ,"settings.candidate.overflow.wrapping": "自动换行"
-  ,"settings.candidate.overflow_hint": "候选项超出可视区域时的处理方式"
-  ,"settings.candidate.writing.horizontal": "横排文字"
-  ,"settings.candidate.writing.vertical_rl": "竖排文字，从右到左"
-  ,"settings.candidate.writing.vertical_lr": "竖排文字，从左到右"
-  ,"settings.candidate.writing_hint": "候选文字自身的方向，与布局方向相互独立"
-  ,"settings.candidate.page_size_hint": "每页最大候选数（1–9）"
-  ,"settings.candidate.reset": "重置"
-  ,"settings.candidate.draft_loaded": "改动会立即保存并生效"
-  ,"settings.candidate.draft_reset": "候选布局已恢复默认并生效"
-  ,"settings.plugins.subtitle": "安装更多输入法和码表，插件包均经过签名验证"
-  ,"settings.plugins.repository.loading": "官方仓库 · 正在读取"
-  ,"settings.plugins.repository.ready": "官方仓库 · 签名目录可用"
-  ,"settings.plugins.repository.unavailable": "官方仓库 · 不可用{detail}"
-  ,"settings.plugins.repository.not_downloaded": "官方仓库 · 尚未下载插件目录，请点击“在线刷新”"
-  ,"settings.plugins.fallback_category": "扩展"
-  ,"settings.plugins.fallback_metadata": "元数据由官方 Control 目录提供"
-  ,"settings.plugins.operation.list": "读取"
-  ,"settings.plugins.operation.refresh": "刷新"
-  ,"settings.plugins.operation.install": "安装"
-  ,"settings.plugins.operation.update": "更新"
-  ,"settings.plugins.operation.enable": "启用"
-  ,"settings.plugins.operation.disable": "禁用"
-  ,"settings.plugins.operation.remove": "卸载"
-  ,"settings.plugins.operation.repair": "修复"
-  ,"settings.plugins.operation.running": "正在对 {id} 执行{operation}"
-  ,"settings.plugins.operation.repairing": "正在修复插件包状态"
-  ,"settings.plugins.catalog_count": "插件目录 · {count} 项"
-  ,"settings.plugins.reference_note": "上游参考：fcitx5-plugins@{commit}\n可执行的操作和可用版本均来自已验证的 Control 目录。"
-  ,"settings.plugins.refresh_signed": "正在刷新已签名的插件目录"
-  ,"settings.plugins.control_reading": "正在通过 fcitx5-control.exe 读取插件状态"
-  ,"settings.plugins.choose_operation": "选择插件后可执行受信任的包操作"
-  ,"settings.plugins.completed": "{operation}完成，已从 Control 读取 {count} 个 Windows 包状态"
-  ,"settings.plugins.operation_failed": "插件操作“{operation}”失败"
-  ,"settings.candidate.draft_updated": "{control}已保存并生效"
-  ,"settings.input.engine.wubi": "五笔"
-  ,"settings.input.engine.pinyin": "拼音"
-  ,"settings.input.engine.rime": "Rime"
-  ,"settings.input.engine.mozc": "Mozc"
-  ,"settings.appearance.mode_hint": "默认跟随 Windows 浅色/深色设置；高对比度优先"
-  ,"settings.candidate.mode.vertical_text": "竖排文字"
-  ,"settings.plugins.error.invalid_id": "插件包 ID 无效：{id}"
-  ,"settings.plugins.error.catalog_too_large": "插件目录超过大小限制"
-  ,"settings.plugins.error.catalog_version_invalid": "插件目录版本或条目数无效"
-  ,"settings.plugins.error.catalog_fields_invalid": "插件目录包含无效字段"
-  ,"settings.plugins.error.control_unavailable": "插件服务不可用"
-  ,"settings.plugins.error.repository_invalid": "插件仓库校验失败（可能已过期），请稍后重试或更新 Fcitx5"
-  ,"settings.plugins.error.control_failed": "插件服务出错：{detail}"
-  ,"settings.input.list_hint": "已启用的输入法，「下一个输入法」快捷键按此顺序轮换。"
-  ,"settings.input.default": "默认"
-  ,"settings.input.make_default": "设为默认"
-  ,"settings.input.unavailable": "未安装"
-  ,"settings.input.move_up": "上移"
-  ,"settings.input.remove": "移除"
-  ,"settings.input.add": "添加"
-  ,"settings.input.add_hint": "已安装插件中的输入法也会列在这里。"
-  ,"settings.input.applied": "已保存，输入法引擎正在重启。"
-  ,"settings.input.restart_failed": "已保存，但输入法引擎重启失败：{error}"
-  ,"settings.shortcuts.toggle_input_method": "切换键盘与默认输入法"
-  ,"settings.shortcuts.next_input_method": "切换到下一个输入法"
-  ,"settings.shortcuts.same": "两个快捷键不能相同。"
-  ,"settings.startup.section": "启动"
-  ,"settings.startup.sign_in": "登录时自动启动"
-  ,"settings.startup.sign_in_hint": "让商店 (UWP) 应用在登录后立即可以输入。"
-  ,"nav.fcitx": "高级"
-  ,"settings.fcitx.subtitle": "Fcitx 全局选项与各组件设置"
-  ,"settings.fcitx.global": "全局选项"
-  ,"settings.fcitx.global_hint": "Fcitx 自身的行为和快捷键"
-  ,"settings.fcitx.addons": "组件"
-  ,"settings.fcitx.addons_hint": "有设置项的输入法和组件，安装的插件也会出现在这里。"
-  ,"settings.fcitx.open": "设置"
-  ,"settings.fcitx.back": "返回"
-  ,"settings.fcitx.undo": "撤销"
-  ,"settings.fcitx.reset": "恢复默认"
-  ,"settings.fcitx.reset_all": "全部恢复默认"
-  ,"settings.fcitx.loading": "正在读取设置…"
-  ,"settings.fcitx.saved": "已保存并生效"
-  ,"settings.fcitx.save_failed": "保存失败：{error}"
-  ,"settings.fcitx.load_failed": "读取设置失败：{error}"
-  ,"settings.fcitx.unsupported": "暂不支持在这里修改"
-  ,"settings.fcitx.keys_hint": "多个按键用空格分开"
-  ,"settings.fcitx.lines_hint": "每行一项"
-  ,"settings.fcitx.empty": "没有可显示的组件。请确认输入法正在运行，然后重新读取。"
-  ,"settings.fcitx.retry": "重新读取"
-  ,"settings.fcitx.error.engine_unavailable": "输入法引擎没有运行"
-  ,"settings.fcitx.error.no_response": "输入法引擎没有响应"
-  ,"settings.fcitx.error.invalid": "引擎返回的设置无法识别"
-  ,"settings.input.options": "选项"
-  ,"settings.excluded_apps.section": "不使用输入法的程序"
-  ,"settings.excluded_apps.hint": "每行一个程序名，例如 game.exe。这些程序里按键直接输入英文，适合与输入法冲突的游戏。改动对之后启动的程序生效。"
-  ,"settings.excluded_apps.save_failed": "无法保存程序列表：{error}"
-  ,"language.relaunch_failed": "语言已保存，请重新打开设置窗口查看。"
-  ,"nav.rime": "中州韵"
-  ,"rime.subtitle": "方案选择、导入与下载"
-  ,"rime.status.loading": "正在读取 Rime 数据目录…"
-  ,"rime.status.engine_failed": "无法连接输入引擎：{error}"
-  ,"rime.status.no_shared": "没有找到 Rime 自带的方案，下面只列出导入的方案。"
-  ,"rime.status.deploying": "正在重新部署 Rime…"
-  ,"rime.status.deployed": "已保存。Rime 正在部署，几秒后生效。"
-  ,"rime.status.deploy_failed": "已保存，但无法通知 Rime 部署：{error}"
-  ,"rime.status.importing": "正在导入…"
-  ,"rime.status.downloading": "正在下载 {repository}…"
-  ,"rime.status.installed": "已安装 {files} 个文件（新增 {schemes} 个方案），在方案列表中打开开关即可使用。"
-  ,"rime.status.nothing_imported": "没有可导入的内容：未找到 Rime 方案文件。"
-  ,"rime.error.engine": "引擎返回的数据无效"
-  ,"rime.error.keep_one": "至少需要保留一个方案。"
-  ,"rime.error.save": "无法保存方案列表：{error}"
-  ,"rime.error.import": "导入失败：{error}"
-  ,"rime.error.download": "下载失败：{error}"
-  ,"rime.error.repository": "请输入 GitHub 仓库，例如 iDvel/rime-ice。"
-  ,"rime.schemes.section": "输入方案"
-  ,"rime.schemes.hint": "打开的方案会出现在方案选单（F4 或 Ctrl+`）里，排在第一位的是默认方案。"
-  ,"rime.schemes.empty": "还没有方案，可以在下方下载或导入方案文件。"
-  ,"rime.schemes.default": "默认"
-  ,"rime.schemes.make_default": "设为默认"
-  ,"rime.schemes.user": "已导入"
-  ,"rime.plum.section": "获取方案"
-  ,"rime.plum.hint": "像东风破（plum）一样，从 GitHub 下载方案到你的 Rime 目录。"
-  ,"rime.plum.install": "安装"
-  ,"rime.plum.custom_hint": "其他仓库，如 owner/rime-xxx"
-  ,"rime.recipe.ice": "雾凇拼音"
-  ,"rime.recipe.ice_hint": "词库丰富、持续更新的全拼，含多种双拼"
-  ,"rime.import.section": "从本机导入"
-  ,"rime.import.hint": "选择 .schema.yaml / .dict.yaml 文件、方案仓库的 ZIP 压缩包或整个文件夹，会复制到你的 Rime 目录。"
-  ,"rime.import.files": "导入文件…"
-  ,"rime.import.folder": "导入文件夹…"
-  ,"rime.import.title": "导入 Rime 方案"
-  ,"rime.import.filter": "Rime 方案文件"
-  ,"rime.folder.section": "用户数据"
-  ,"rime.folder.open": "打开文件夹"
-  ,"rime.deploy": "重新部署"
-  ,"settings.plugins.installed": "已安装"
-  ,"settings.plugins.available": "可安装"
-  ,"settings.plugins.repair_hint": "检查已安装的插件并恢复损坏的文件"
-  ,"settings.fcitx.group.input_methods": "输入法"
-  ,"settings.fcitx.group.modules": "功能扩展"
-  ,"settings.fcitx.group.system": "系统"
-  ,"rime.recipe.wanxiang": "万象拼音"
-  ,"rime.recipe.wanxiang_hint": "全拼与各种双拼，支持辅助码，词库与语料持续更新"
-  ,"rime.recipe.wanxiang_grammar": "万象语法模型"
-  ,"rime.recipe.wanxiang_grammar_hint": "万象自带模型（约 400 MB）"
-  ,"rime.plum.download": "下载"
-  ,"rime.plum.update": "更新"
-  ,"rime.status.file_installed": "{name} 已下载，点「使用」即可启用。"
-  ,"rime.recipe.moran": "魔然"
-  ,"rime.recipe.moran_hint": "自然码双拼 + 辅助码（简体版）"
-  ,"rime.recipe.onion": "洋葱方案"
-  ,"rime.recipe.onion_hint": "注音、拼音、形码等多套方案（繁体）"
-  ,"rime.recipe.keytao": "键道"
-  ,"rime.recipe.keytao_hint": "星空键道，音形结合、适合盲打的高速码"
-  ,"rime.recipe.wubi06": "新世纪五笔"
-  ,"rime.recipe.wubi06_hint": "新世纪五笔，另含 86/98 五笔、仓颉、粤拼等"
-  ,"rime.recipe.wubi": "Rime 五笔"
-  ,"rime.recipe.wubi_hint": "默认 86 版，附 98、06 码表，可用拼音反查"
-  ,"rime.recipe.wubi86_jidian": "五笔 86 极点"
-  ,"rime.recipe.wubi86_jidian_hint": "极点码表的 86 五笔，可五笔拼音混输"
-  ,"rime.recipe.yuhao_xingchen": "宇浩·星陈"
-  ,"rime.recipe.yuhao_xingchen_hint": "宇浩形码·星陈版，简繁通打"
-  ,"rime.recipe.yuhao_guanghua": "宇浩·光华"
-  ,"rime.recipe.yuhao_guanghua_hint": "宇浩形码·光华版"
-  ,"rime.recipe.yuhao_qingyun": "宇浩·卿云"
-  ,"rime.recipe.yuhao_qingyun_hint": "宇浩形码·卿云版"
-  ,"rime.recipe.yuhao_riyue": "宇浩·日月"
-  ,"rime.recipe.yuhao_riyue_hint": "宇浩形码·日月版"
-  ,"rime.recipe.yuhao_lingming": "宇浩·灵明"
-  ,"rime.recipe.yuhao_lingming_hint": "宇浩形码·灵明版"
-  ,"rime.recipe.xmjd6": "星猫键道"
-  ,"rime.recipe.xmjd6_hint": "键道 6 音形码，更新频繁"
-  ,"rime.recipe.eosphoros": "晨星键道"
-  ,"rime.recipe.eosphoros_hint": "键道 6，约 117 万词条（通用完整版）"
-  ,"rime.recipe.snow": "冰雪拼音"
-  ,"rime.recipe.snow_hint": "含冰雪四拼等，带声调的顶功拼音"
-  ,"rime.recipe.qwen_grammar": "Qwen 语法模型"
-  ,"rime.recipe.qwen_grammar_hint": "体积小（11 MB），整句准确"
-  ,"rime.grammar.use": "使用"
-  ,"rime.grammar.stop": "停用"
-  ,"rime.grammar.delete": "删除"
-  ,"rime.grammar.in_use": "使用中"
-  ,"rime.grammar.missing": "文件缺失"
-  ,"rime.status.grammar_on": "白霜、雾凇、万象已改用{name}，正在重新部署 Rime…"
-  ,"rime.status.grammar_off": "已停用语法模型，各方案恢复自带设置，正在重新部署 Rime…"
-  ,"rime.status.file_deleted": "已删除 {name}。"
-  ,"rime.error.grammar": "无法更改语法模型：{error}"
-  ,"rime.grammar.hint": "语法模型能让整句输入更准确。下载后点「使用」，白霜、雾凇、万象会改用它，并自动重新部署 Rime；点「停用」恢复各方案自带的设置。"
-  ,"rime.sync.section": "同步用户数据"
-  ,"rime.sync.hint": "把学到的词和同步文件夹里的词合并，并把设置备份过去。设成 OneDrive 之类的网盘文件夹，在每台电脑上点一次同步即可。"
-  ,"rime.sync.now": "立即同步"
-  ,"rime.sync.choose": "选择同步文件夹"
-  ,"rime.sync.reset": "恢复默认"
-  ,"rime.sync.pick": "选择中州韵同步文件夹"
-  ,"rime.status.syncing": "正在后台同步用户数据…"
-  ,"rime.status.sync_folder": "已更改同步文件夹。"
-  ,"rime.error.sync": "同步失败：{error}"
-  ,"rime.options": "更多中州韵选项"
-  ,"rime.grammar.section": "语法模型"
-  ,"update.section": "更新"
-  ,"update.automatic": "自动更新"
-  ,"update.automatic_hint": "每天检查一次新版本，在后台下载并核对官方签名，下次登录时安装。安装时 Windows 会请求一次管理员权限，输入法不用关闭。"
-  ,"update.prereleases": "包含预览版"
-  ,"update.prereleases_hint": "也接收发布页上标为预发布的版本。"
-  ,"update.check": "检查更新"
-  ,"update.install": "立即更新"
-  ,"update.status.loading": "正在读取更新状态…"
-  ,"update.status.checking": "正在检查并下载更新…"
-  ,"update.status.current": "当前版本 {current}，已是最新。"
-  ,"update.status.unchecked": "当前版本 {current}，尚未检查更新。"
-  ,"update.status.available": "发现新版本 {version}。"
-  ,"update.status.ready": "新版本 {version} 已下载并通过签名校验。"
-  ,"update.status.installing": "安装程序已启动，请在 Windows 的提示中选择“是”。"
-  ,"update.status.error": "更新失败：{error}"
-  ,"update.unsupported.portable": "便携版不会自动更新，请从发布页下载新版本。"
-  ,"update.unsupported.managed": "此安装由 winget、Chocolatey 或管理员管理，请用它们更新。"
-  ,"update.unsupported.channel": "预览构建不会自动更新。"
+  "nav.general": "输入法",
+  "nav.appearance": "外观",
+  "appearance.mode": "界面模式",
+  "mode.system": "跟随系统",
+  "mode.light": "浅色",
+  "mode.dark": "深色",
+  "theme.default": "默认主题",
+  "theme.builtin.ink": "墨韵",
+  "theme.builtin.azure": "蔚蓝",
+  "theme.builtin.sakura": "樱花",
+  "theme.builtin.nord": "北境",
+  "theme.builtin.amber": "琥珀",
+  "candidate.layout": "候选布局",
+  "candidate.automatic": "自动",
+  "candidate.vertical": "纵向",
+  "candidate.horizontal": "横向",
+  "candidate.scroll": "卷轴",
+  "candidate.page_size": "每行/每列候选数",
+  "candidate.opacity": "候选窗透明度",
+  "candidate.preedit_mode": "预编辑显示",
+  "action.apply": "应用",
+  "nav.packages": "插件与扩展",
+  "packages.refresh": "在线刷新",
+  "packages.state.bundled": "内置",
+  "packages.state.disabled": "已禁用",
+  "packages.state.enabled": "已启用",
+  "packages.state.update_available": "可更新",
+  "packages.state.trust_failed": "信任失败",
+  "packages.state.incompatible": "不兼容",
+  "packages.state.pending_restart": "需要重启",
+  "packages.state.unavailable": "不可用",
+  "packages.type.addon": "插件",
+  "packages.type.input_method_data": "输入方案数据",
+  "packages.type.theme": "主题",
+  "packages.type.translation": "翻译",
+  "packages.type.core": "核心",
+  "packages.type.component": "组件",
+  "language.selector": "语言",
+  "language.option.system": "跟随系统",
+  "language.option.en-US": "English",
+  "language.option.zh-CN": "简体中文",
+  "language.restart_required": "切换后设置窗口会以新语言重新打开，输入法的选项说明也随之切换。",
+  "settings.input.subtitle": "输入法、候选窗口与快捷键",
+  "settings.input.section": "输入法",
+  "settings.shortcuts.section": "快捷键",
+  "settings.appearance.subtitle": "主题、排版与候选预览",
+  "settings.theme.section": "主题",
+  "settings.theme.choice": "候选窗口主题",
+  "settings.theme.choice_hint": "内置、用户和插件提供的候选窗口主题",
+  "settings.candidate.text_section": "候选文字",
+  "settings.candidate.font_size": "字号",
+  "settings.candidate.font_size_hint": "候选文字的大小",
+  "settings.candidate.font": "候选字体",
+  "settings.candidate.font_hint": "只影响候选窗，设置界面的字体不变",
+  "settings.candidate.font_theme": "跟随主题",
+  "settings.candidate.opacity": "不透明度",
+  "settings.candidate.opacity_hint": "候选窗口的不透明程度",
+  "settings.saved": "设置已保存",
+  "settings.candidate.section": "候选窗口",
+  "settings.candidate.layout_hint": "自动、纵排、横排、卷轴或竖排文字",
+  "settings.candidate.scroll_direction": "卷轴方向",
+  "settings.candidate.scroll_direction_hint": "仅卷轴布局可选",
+  "settings.candidate.horizontal_scroll": "横向卷轴",
+  "settings.candidate.vertical_scroll": "纵向卷轴",
+  "settings.candidate.column_direction": "竖排文字列方向",
+  "settings.candidate.column_direction_hint": "仅竖排文字布局可选",
+  "settings.candidate.right_to_left": "从右到左",
+  "settings.candidate.left_to_right": "从左到右",
+  "settings.candidate.page_size_hint": "每页显示的候选数",
+  "settings.candidate.reset": "重置",
+  "settings.candidate.draft_loaded": "改动会立即保存并生效",
+  "settings.candidate.draft_reset": "候选布局已恢复默认并生效",
+  "settings.plugins.subtitle": "安装更多输入法和码表，插件包均经过签名验证",
+  "settings.plugins.repository.loading": "官方仓库 · 正在读取",
+  "settings.plugins.repository.ready": "官方仓库 · 签名目录可用",
+  "settings.plugins.repository.unavailable": "官方仓库 · 不可用{detail}",
+  "settings.plugins.repository.not_downloaded": "官方仓库 · 尚未下载插件目录，请点击“在线刷新”",
+  "settings.plugins.operation.list": "读取",
+  "settings.plugins.operation.refresh": "刷新",
+  "settings.plugins.operation.install": "安装",
+  "settings.plugins.operation.update": "更新",
+  "settings.plugins.operation.enable": "启用",
+  "settings.plugins.operation.disable": "禁用",
+  "settings.plugins.operation.remove": "卸载",
+  "settings.plugins.operation.repair": "修复",
+  "settings.plugins.operation.running": "正在对 {id} 执行{operation}",
+  "settings.plugins.operation.repairing": "正在修复插件包状态",
+  "settings.plugins.catalog_count": "插件目录 · {count} 项",
+  "settings.plugins.refresh_signed": "正在刷新已签名的插件目录",
+  "settings.plugins.control_reading": "正在通过 fcitx5-control.exe 读取插件状态",
+  "settings.plugins.choose_operation": "选择插件后可执行受信任的包操作",
+  "settings.plugins.completed": "{operation}完成，已从 Control 读取 {count} 个 Windows 包状态",
+  "settings.plugins.operation_failed": "插件操作“{operation}”失败",
+  "settings.candidate.draft_updated": "{control}已保存并生效",
+  "settings.appearance.mode_hint": "默认跟随 Windows 浅色/深色设置；高对比度优先",
+  "settings.candidate.mode.vertical_text": "竖排文字",
+  "settings.plugins.error.invalid_id": "插件包 ID 无效：{id}",
+  "settings.plugins.error.catalog_too_large": "插件目录超过大小限制",
+  "settings.plugins.error.catalog_version_invalid": "插件目录版本或条目数无效",
+  "settings.plugins.error.catalog_fields_invalid": "插件目录包含无效字段",
+  "settings.plugins.error.control_unavailable": "插件服务不可用",
+  "settings.plugins.error.repository_invalid": "插件仓库校验失败（可能已过期），请稍后重试或更新 Fcitx5",
+  "settings.plugins.error.control_failed": "插件服务出错：{detail}",
+  "settings.plugins.error.network": "连不上插件仓库，请检查网络后重试",
+  "settings.plugins.error.elevated": "以管理员身份运行时不能下载插件，请以普通方式打开设置后重试",
+  "settings.plugins.error.download_rejected": "下载内容未通过校验，已丢弃，请稍后重试",
+  "settings.input.list_hint": "已启用的输入法，「下一个输入法」快捷键按此顺序轮换。",
+  "settings.input.default": "默认",
+  "settings.input.make_default": "设为默认",
+  "settings.input.unavailable": "未安装",
+  "settings.input.move_up": "上移",
+  "settings.input.remove": "移除",
+  "settings.input.add": "添加",
+  "settings.input.add_hint": "已安装插件中的输入法也会列在这里。",
+  "settings.input.applied": "已保存，输入法引擎正在重启。",
+  "settings.input.restart_failed": "已保存，但输入法引擎重启失败：{error}",
+  "settings.shortcuts.toggle_input_method": "切换键盘与默认输入法",
+  "settings.shortcuts.next_input_method": "切换到下一个输入法",
+  "settings.shortcuts.same": "两个快捷键不能相同。",
+  "settings.startup.section": "启动",
+  "settings.startup.sign_in": "登录时自动启动",
+  "settings.startup.sign_in_hint": "登录后马上就能在所有应用里输入，包括商店应用。",
+  "nav.fcitx": "高级",
+  "settings.fcitx.subtitle": "Fcitx 全局选项与各组件设置",
+  "settings.fcitx.global": "全局选项",
+  "settings.fcitx.global_hint": "Fcitx 自身的行为和快捷键",
+  "settings.fcitx.addons_hint": "有设置项的输入法和组件，安装的插件也会出现在这里。",
+  "settings.fcitx.open": "设置",
+  "settings.fcitx.back": "返回",
+  "settings.fcitx.undo": "撤销",
+  "settings.fcitx.reset": "恢复默认",
+  "settings.fcitx.reset_all": "全部恢复默认",
+  "settings.fcitx.loading": "正在读取设置…",
+  "settings.fcitx.saved": "已保存并生效",
+  "settings.fcitx.save_failed": "保存失败：{error}",
+  "settings.fcitx.load_failed": "读取设置失败：{error}",
+  "settings.fcitx.unsupported": "暂不支持在这里修改",
+  "settings.fcitx.keys_hint": "多个按键用空格分开",
+  "settings.fcitx.lines_hint": "每行一项",
+  "settings.fcitx.empty": "没有可显示的组件。请确认输入法正在运行，然后重新读取。",
+  "settings.fcitx.retry": "重新读取",
+  "settings.fcitx.error.engine_unavailable": "输入法引擎没有运行",
+  "settings.fcitx.error.no_response": "输入法引擎没有响应",
+  "settings.fcitx.error.invalid": "引擎返回的设置无法识别",
+  "settings.input.options": "选项",
+  "settings.excluded_apps.section": "不使用输入法的程序",
+  "settings.excluded_apps.hint": "每行一个程序名，例如 game.exe。这些程序里按键直接输入英文，适合与输入法冲突的游戏。改动对之后启动的程序生效。",
+  "settings.excluded_apps.save_failed": "无法保存程序列表：{error}",
+  "language.relaunch_failed": "语言已保存，请重新打开设置窗口查看。",
+  "nav.rime": "中州韵",
+  "rime.subtitle": "方案选择、导入与下载",
+  "rime.status.loading": "正在读取 Rime 数据目录…",
+  "rime.status.engine_failed": "无法连接输入引擎：{error}",
+  "rime.status.no_shared": "没有找到 Rime 自带的方案，下面只列出导入的方案。",
+  "rime.status.deploying": "正在重新部署 Rime…",
+  "rime.status.deployed": "已保存。Rime 正在部署，几秒后生效。",
+  "rime.status.deploy_failed": "已保存，但无法通知 Rime 部署：{error}",
+  "rime.status.importing": "正在导入…",
+  "rime.status.downloading": "正在下载 {repository}…",
+  "rime.status.installed": "已安装 {files} 个文件（新增 {schemes} 个方案），在方案列表中打开开关即可使用。",
+  "rime.status.nothing_imported": "没有可导入的内容：未找到 Rime 方案文件。",
+  "rime.error.engine": "引擎返回的数据无效",
+  "rime.error.keep_one": "至少需要保留一个方案。",
+  "rime.error.save": "无法保存方案列表：{error}",
+  "rime.error.import": "导入失败：{error}",
+  "rime.error.download": "下载失败：{error}",
+  "rime.error.repository": "请输入 GitHub 仓库，例如 iDvel/rime-ice。",
+  "rime.schemes.section": "输入方案",
+  "rime.schemes.hint": "打开的方案会出现在方案选单（F4 或 Ctrl+`）里，排在第一位的是默认方案。",
+  "rime.schemes.empty": "还没有方案，可以在下方下载或导入方案文件。",
+  "rime.schemes.default": "默认",
+  "rime.schemes.make_default": "设为默认",
+  "rime.schemes.user": "已导入",
+  "rime.plum.section": "获取方案",
+  "rime.plum.hint": "像东风破（plum）一样，从 GitHub 下载方案到你的 Rime 目录。",
+  "rime.plum.install": "安装",
+  "rime.plum.custom_hint": "其他仓库，如 owner/rime-xxx",
+  "rime.recipe.ice": "雾凇拼音",
+  "rime.recipe.ice_hint": "词库丰富、持续更新的全拼，含多种双拼",
+  "rime.import.section": "从本机导入",
+  "rime.import.hint": "选择 .schema.yaml / .dict.yaml 文件、方案仓库的 ZIP 压缩包或整个文件夹，会复制到你的 Rime 目录。",
+  "rime.import.files": "导入文件…",
+  "rime.import.folder": "导入文件夹…",
+  "rime.import.title": "导入 Rime 方案",
+  "rime.import.filter": "Rime 方案文件",
+  "rime.folder.section": "用户数据",
+  "rime.folder.open": "打开文件夹",
+  "rime.deploy": "重新部署",
+  "settings.plugins.installed": "已安装",
+  "settings.plugins.available": "可安装",
+  "settings.plugins.repair_hint": "检查已安装的插件并恢复损坏的文件",
+  "settings.fcitx.group.input_methods": "输入法",
+  "settings.fcitx.group.modules": "功能扩展",
+  "settings.fcitx.group.system": "系统",
+  "rime.recipe.wanxiang": "万象拼音",
+  "rime.recipe.wanxiang_hint": "全拼与各种双拼，支持辅助码，词库与语料持续更新",
+  "rime.recipe.wanxiang_grammar": "万象语法模型",
+  "rime.recipe.wanxiang_grammar_hint": "万象自带模型（约 400 MB）",
+  "rime.plum.download": "下载",
+  "rime.plum.update": "更新",
+  "rime.status.file_installed": "{name} 已下载，点「使用」即可启用。",
+  "rime.recipe.moran": "魔然",
+  "rime.recipe.moran_hint": "自然码双拼 + 辅助码（简体版）",
+  "rime.recipe.onion": "洋葱方案",
+  "rime.recipe.onion_hint": "注音、拼音、形码等多套方案（繁体）",
+  "rime.recipe.keytao": "键道",
+  "rime.recipe.keytao_hint": "星空键道，音形结合、适合盲打的高速码",
+  "rime.recipe.wubi06": "新世纪五笔",
+  "rime.recipe.wubi06_hint": "新世纪五笔，另含 86/98 五笔、仓颉、粤拼等",
+  "rime.recipe.wubi": "Rime 五笔",
+  "rime.recipe.wubi_hint": "默认 86 版，附 98、06 码表，可用拼音反查",
+  "rime.recipe.wubi86_jidian": "五笔 86 极点",
+  "rime.recipe.wubi86_jidian_hint": "极点码表的 86 五笔，可五笔拼音混输",
+  "rime.recipe.yuhao_xingchen": "宇浩·星陈",
+  "rime.recipe.yuhao_xingchen_hint": "宇浩形码·星陈版，简繁通打",
+  "rime.recipe.yuhao_guanghua": "宇浩·光华",
+  "rime.recipe.yuhao_guanghua_hint": "宇浩形码·光华版",
+  "rime.recipe.yuhao_qingyun": "宇浩·卿云",
+  "rime.recipe.yuhao_qingyun_hint": "宇浩形码·卿云版",
+  "rime.recipe.yuhao_riyue": "宇浩·日月",
+  "rime.recipe.yuhao_riyue_hint": "宇浩形码·日月版",
+  "rime.recipe.yuhao_lingming": "宇浩·灵明",
+  "rime.recipe.yuhao_lingming_hint": "宇浩形码·灵明版",
+  "rime.recipe.xmjd6": "星猫键道",
+  "rime.recipe.xmjd6_hint": "键道 6 音形码，更新频繁",
+  "rime.recipe.eosphoros": "晨星键道",
+  "rime.recipe.eosphoros_hint": "键道 6，约 117 万词条（通用完整版）",
+  "rime.recipe.snow": "冰雪拼音",
+  "rime.recipe.snow_hint": "含冰雪四拼等，带声调的顶功拼音",
+  "rime.recipe.qwen_grammar": "Qwen 语法模型",
+  "rime.recipe.qwen_grammar_hint": "体积小（11 MB），整句准确",
+  "rime.grammar.use": "使用",
+  "rime.grammar.stop": "停用",
+  "rime.grammar.delete": "删除",
+  "rime.grammar.in_use": "使用中",
+  "rime.grammar.missing": "文件缺失",
+  "rime.status.grammar_on": "白霜、雾凇、万象已改用{name}，正在重新部署 Rime…",
+  "rime.status.grammar_off": "已停用语法模型，各方案恢复自带设置，正在重新部署 Rime…",
+  "rime.status.file_deleted": "已删除 {name}。",
+  "rime.error.grammar": "无法更改语法模型：{error}",
+  "rime.grammar.hint": "语法模型能让整句输入更准确。下载后点「使用」，白霜、雾凇、万象会改用它，并自动重新部署 Rime；点「停用」恢复各方案自带的设置。",
+  "rime.sync.section": "同步用户数据",
+  "rime.sync.hint": "把学到的词和同步文件夹里的词合并，并把设置备份过去。设成 OneDrive 之类的网盘文件夹，在每台电脑上点一次同步即可。",
+  "rime.sync.now": "立即同步",
+  "rime.sync.choose": "选择同步文件夹",
+  "rime.sync.reset": "恢复默认",
+  "rime.sync.pick": "选择中州韵同步文件夹",
+  "rime.status.syncing": "正在后台同步用户数据…",
+  "rime.status.sync_folder": "已更改同步文件夹。",
+  "rime.error.sync": "同步失败：{error}",
+  "rime.options": "更多中州韵选项",
+  "rime.grammar.section": "语法模型",
+  "update.section": "更新",
+  "update.automatic": "自动更新",
+  "update.automatic_hint": "每天检查一次新版本，在后台下载并核对官方签名，下次登录时安装。安装时 Windows 会请求一次管理员权限，输入法不用关闭。",
+  "update.prereleases": "包含预览版",
+  "update.prereleases_hint": "也接收发布页上标为预发布的版本。",
+  "update.check": "检查更新",
+  "update.install": "立即更新",
+  "update.status.loading": "正在读取更新状态…",
+  "update.status.checking": "正在检查并下载更新…",
+  "update.status.current": "当前版本 {current}，已是最新。",
+  "update.status.unchecked": "当前版本 {current}，尚未检查更新。",
+  "update.status.available": "发现新版本 {version}。",
+  "update.status.ready": "新版本 {version} 已下载并通过签名校验。",
+  "update.status.installing": "安装程序已启动，请在 Windows 的提示中选择“是”。",
+  "update.status.error": "更新失败：{error}",
+  "update.unsupported.portable": "便携版不会自动更新，请从发布页下载新版本。",
+  "update.unsupported.managed": "此安装由 winget、Chocolatey 或管理员管理，请用它们更新。",
+  "update.unsupported.channel": "预览构建不会自动更新。"
 }

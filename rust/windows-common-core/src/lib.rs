@@ -1144,6 +1144,18 @@ impl NamedPipeServer {
         )
     }
 
+    /// Waits for one client until `deadline`, returning early without one
+    /// when any of `wake` is signaled: a process that exited, an event. The
+    /// caller sleeps in the kernel for as long as nothing needs it.
+    #[must_use]
+    pub fn connect_until_any(&self, deadline: u64, wake: &[BorrowedHandle<'_>]) -> bool {
+        let wake = wake
+            .iter()
+            .map(AsRawHandle::as_raw_handle)
+            .collect::<Vec<_>>();
+        pipe_connect_client_or_wake(self.handle.as_raw_handle(), deadline, &wake)
+    }
+
     /// Verifies the connected pipe client against this user/session identity.
     #[must_use]
     pub fn verifies_client(&self, identity: &CurrentUserRuntimeIdentity) -> bool {
@@ -1971,11 +1983,28 @@ fn pipe_transfer_with_stop(
 }
 
 fn pipe_connect_client(pipe: *mut c_void, deadline: u64, stop_handle: *mut c_void) -> bool {
+    if stop_handle.is_null() {
+        pipe_connect_client_or_wake(pipe, deadline, &[])
+    } else {
+        pipe_connect_client_or_wake(pipe, deadline, &[stop_handle])
+    }
+}
+
+/// Waits for a client until `deadline` or until one of `wake_handles` is
+/// signaled, whichever comes first. Only a connected client returns true.
+fn pipe_connect_client_or_wake(
+    pipe: *mut c_void,
+    deadline: u64,
+    wake_handles: &[*mut c_void],
+) -> bool {
+    // WaitForMultipleObjects takes at most 64 handles; one is the connect event.
+    const MAXIMUM_WAKE_HANDLES: usize = 63;
     const ERROR_PIPE_CONNECTED: u32 = 535;
     const ERROR_IO_PENDING: u32 = 997;
     const WAIT_OBJECT_0: u32 = 0;
 
-    if pipe.is_null() || pipe == invalid_handle_value() {
+    if pipe.is_null() || pipe == invalid_handle_value() || wake_handles.len() > MAXIMUM_WAKE_HANDLES
+    {
         return false;
     }
     // SAFETY: Creates an unnamed manual-reset event for one overlapped connect.
@@ -2012,14 +2041,16 @@ fn pipe_connect_client(pipe: *mut c_void, deadline: u64, stop_handle: *mut c_voi
                 }
                 return false;
             };
-            let wait_result = if stop_handle.is_null() {
+            let wait_result = if wake_handles.is_empty() {
                 // SAFETY: Waits on the event owned by this operation.
                 unsafe { WaitForSingleObject(event, wait) }
             } else {
-                let handles = [event, stop_handle];
-                // SAFETY: Waits on the operation event and the stop handle;
-                // both are live handles for the duration of the call.
-                unsafe { WaitForMultipleObjects(2, handles.as_ptr(), 0, wait) }
+                let mut handles = Vec::with_capacity(wake_handles.len() + 1);
+                handles.push(event);
+                handles.extend_from_slice(wake_handles);
+                // SAFETY: Waits on the operation event and the caller's wake
+                // handles; all are live for the duration of the call.
+                unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, wait) }
             };
             if wait_result == WAIT_OBJECT_0 {
                 let mut transferred = 0_u32;

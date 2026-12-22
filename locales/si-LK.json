@@ -1,105 +1,28 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "තත්ත්වය සහ නිර්ණය",
-  "action.refresh": "නැවුම් කරන්න",
-  "action.restart": "ආදාන එන්ජිම නැවත අරඹන්න",
-  "action.reset_config": "සැකසුම් යළි සකසන්න",
-  "language.hint": "භාෂාව වෙනස් කිරීමට --lang=zh-CN හෝ --lang=en-US සමඟ අරඹන්න.",
-  "error.control_missing": "fcitx5-control.exe නැත. ස්ථාපකයෙන් අලුත්වැඩියා කිරීම ධාවනය කරන්න.",
-  "error.command": "මෙහෙයුම අසාර්ථක විය. ආදානය තවදුරටත් භාවිත කළ හැක.",
   "nav.general": "ආදාන ක්‍රම",
   "nav.appearance": "පෙනුම",
-  "nav.theme": "කෙටිමං",
-  "nav.diagnostics": "යාවත්කාලීන",
-  "nav.repair": "නිර්ණය සහ අලුත්වැඩියා",
-  "general.startup": "Windows වෙත පුරනය වූ පසු අරඹන්න",
-  "general.input_method": "ආදාන ක්‍රමය",
-  "input.pinyin": "පින්යින් (වර්තමාන)",
   "appearance.mode": "පෙනුම් මාදිලිය",
   "mode.system": "පද්ධති සැකසුම භාවිත කරන්න",
   "mode.light": "ලා",
   "mode.dark": "අඳුරු",
-  "theme.label": "අපේක්ෂක තේමාව",
   "theme.default": "පෙරනිමි තේමාව",
-  "theme.library": "තේමා පුස්තකාලය",
-  "theme.source.builtin": "සමඟ ඇතුළත්",
-  "theme.source.user": "පරිශීලක",
-  "theme.source.package": "පැකේජය",
-  "theme.detail.source": "මූලාශ්‍රය",
-  "theme.detail.version": "අනුවාදය",
-  "theme.detail.license": "බලපත්‍රය",
-  "theme.detail.branches": "ශාඛා",
-  "theme.detail.light": "ලා",
-  "theme.detail.dark": "අඳුරු",
-  "theme.detail.no_light": "ලා නැත",
-  "theme.detail.no_dark": "අඳුරු නැත",
-  "theme.detail.editable_fields": "සංස්කරණය කළ හැකි ක්ෂේත්‍ර",
-  "theme.detail.security": "ආරක්ෂාව",
-  "theme.security.script_allowed": "ස්ක්‍රිප්ට් හුක් අවසර ඇත",
-  "theme.security.script_blocked": "ස්ක්‍රිප්ට් හුක් නැත",
-  "theme.security.network_allowed": "ජාල සම්පත් අවසර ඇත",
-  "theme.security.network_blocked": "ජාල සම්පත් නැත",
-  "theme.security.path_scope": "මාර්ග පරාසය",
-  "theme.security.path_scope.theme_directory": "තේමා නාමාවලිය පමණි",
-  "theme.security.path_scope.package_directory": "පැකේජ නාමාවලිය පමණි",
-  "theme.security.path_scope.none": "බාහිර මාර්ග නැත",
-  "theme.action.duplicate": "පිටපත් කරන්න",
-  "theme.action.import": "ආයාත කරන්න",
-  "theme.action.export": "අපනයනය කරන්න",
-  "theme.action.delete": "මකන්න",
-  "theme.operation.delete_readonly": "සමඟ ඇතුළත් සහ පැකේජ තේමා කියවීමට පමණි. සංස්කරණයට පෙර පිටපත් කරන්න.",
-  "theme.operation.duplicated": "තේමාව පිටපත් කරන ලදි.",
-  "theme.operation.imported": "තේමාව ආයාත කරන ලදි.",
-  "theme.operation.exported": "තේමාව අපනයනය කරන ලදි.",
-  "theme.operation.deleted": "තේමාව මකා දමන ලදි.",
-  "theme.dialog.import.title": "තේමාව ආයාත කරන්න",
-  "theme.dialog.export.title": "තේමාව අපනයනය කරන්න",
-  "theme.dialog.delete.title": "තේමාව මකන්න",
-  "theme.dialog.delete.body": "මෙම පරිශීලක තේමාව මකන්නද? සමඟ ඇතුළත් සහ පැකේජ තේමා කියවීමට පමණක් පවතී.",
-  "theme.detail_limited": "විස්තරාත්මක තේමා පාරදත්ත නොමැත.",
-  "font.label": "අපේක්ෂක අකුරු",
   "candidate.layout": "අපේක්ෂක සැලැස්ම",
   "candidate.automatic": "ස්වයංක්‍රීය",
   "candidate.vertical": "සිරස්",
   "candidate.horizontal": "තිරස්",
-  "candidate.scroll": "අනුචලන මාදිලිය (විහිදුණු ජාලය)",
+  "candidate.scroll": "අනුචලනය",
   "candidate.page_size": "පේළියකට/තීරුවකට අපේක්ෂක ගණන",
-  "candidate.max_width": "අපේක්ෂක කවුළුවේ උපරිම පළල",
-  "candidate.scroll_cell_width": "අනුචලන කොටු පළල",
-  "candidate.font_size": "අපේක්ෂක අකුරු ප්‍රමාණය",
-  "candidate.corner_radius": "අපේක්ෂක කවුළු කොන් වටය",
   "candidate.opacity": "අපේක්ෂක කවුළු අපාරදෘශ්‍යතාව",
   "candidate.preedit_mode": "පෙර-සංස්කරණ දර්ශනය",
-  "preedit.inline": "යෙදුම තුළ (පේළිය තුළ)",
-  "preedit.panel": "අපේක්ෂක කවුළුවේ ඉහළ",
-  "candidate.shadow": "අපේක්ෂක කවුළු සෙවණැල්ල පෙන්වන්න",
   "action.apply": "යොදන්න",
-  "action.preview": "අපේක්ෂක පෙරදසුන",
-  "action.reset_appearance": "පෙනුම යළි සකසන්න",
-  "appearance.more": "තවත් පෙනුම් සැකසුම්",
-  "action.diagnostics": "නිර්ණය නැවුම් කරන්න",
-  "action.repair": "ආදාන ක්‍රමය අලුත්වැඩියා කරන්න",
-  "shortcuts.placeholder": "කෙටිමං දැනට සක්‍රිය ආදාන ක්‍රමය මඟින් කළමනාකරණය වේ. මෙම පිටුව සැකසුම් කාර්යයේ යතුරුපුවරු සහ අවධාන නාවිකකරණය තබා ගනී.",
-  "status.saved": "සැකසුම් ආරක්ෂිතව සුරකින ලදි.",
-  "status.unsaved": "යෙදූ නොමැති වෙනස්කම් ඇත.",
-  "restart.done": "ආදාන එන්ජිම නැවත ආරම්භ කරන ලදි.",
-  "repair.started": "පරිපාලක අලුත්වැඩියා ප්‍රවාහය ආරම්භ කරන ලදි.",
   "nav.packages": "ඇඩෝන සහ දිගු",
-  "packages.title": "ඇඩෝන සහ දිගු",
-  "updates.title": "යාවත්කාලීන",
   "packages.refresh": "මාර්ගගතව නැවුම් කරන්න",
-  "packages.install_update": "ස්ථාපනය / යාවත්කාලීන",
-  "packages.enable_disable": "සක්‍රිය / අක්‍රිය",
-  "packages.uninstall": "අස්ථාපනය කරන්න",
-  "packages.changed": "ප්ලගින වෙනස යෙදූ අතර ආදාන එන්ජිම නැවත ආරම්භ කරන ලදි.",
-  "packages.bundled": "(සමඟ ඇතුළත්)",
-  "packages.disabled": "(අක්‍රිය)",
   "packages.state.bundled": "සමඟ ඇතුළත්",
   "packages.state.disabled": "අක්‍රිය",
   "packages.state.enabled": "සක්‍රිය",
   "packages.state.update_available": "යාවත්කාලීනය ඇත",
-  "packages.state.available_online": "මාර්ගගතව ඇත",
   "packages.state.trust_failed": "විශ්වාසය අසාර්ථකයි",
   "packages.state.incompatible": "නොගැළපේ",
   "packages.state.pending_restart": "නැවත ආරම්භ කිරීම අවශ්‍යයි",
@@ -110,88 +33,27 @@
   "packages.type.translation": "පරිවර්තනය",
   "packages.type.core": "මූලික",
   "packages.type.component": "සංරචකය",
-  "packages.detail.type": "වර්ගය",
-  "packages.detail.repository": "ගබඩාව",
-  "packages.detail.available": "ලබාගත හැක",
-  "packages.detail.unavailable": "ලබාගත නොහැක",
-  "packages.detail.available_version": "ලබාගත හැකි අනුවාදය",
-  "packages.detail.installed_version": "ස්ථාපිත අනුවාදය",
-  "packages.detail.state": "තත්ත්වය",
-  "packages.detail.permissions": "අවසර",
-  "packages.detail.dependencies": "රඳාපැවැත්ම්",
-  "packages.detail.config_surface": "සැකසුම් මතුපිට",
-  "packages.detail.source_commit": "මූලාශ්‍ර commit",
-  "packages.detail.manifest": "ප්‍රකාශනය SHA-256",
-  "packages.detail.none": "කිසිවක් නැත",
-  "packages.detail_limited": "විස්තරාත්මක පැකේජ පාරදත්ත නොමැත.",
-  "packages.bundled_readonly": "මෙම සංරචකය නිෂ්පාදනය සමඟ ඇතුළත් කර සම්පූර්ණ නිෂ්පාදනය සමඟ පරීක්ෂා කර ඇත; නිෂ්පාදන යාවත්කාලීනයකින් කළමනාකරණය කරන්න.",
-  "packages.online_unavailable": "සමඟ ඇතුළත් සංරචක භාවිත කළ හැක, නමුත් විශ්වාසදායක මාර්ගගත ගබඩා යතුරු සපයා නැත.",
-  "packages.online_error": "මාර්ගගත ගබඩාව නැවුම් කිරීම අසාර්ථකයි; ස්ථානීයව ඇති සංරචක තවදුරටත් පෙන්වයි.",
   "language.selector": "භාෂාව",
   "language.option.system": "පද්ධති පෙරනිමිය",
   "language.option.en-US": "English",
   "language.option.zh-CN": "සරල චීන",
   "language.restart_required": "සැකසුම් තෝරාගත් භාෂාවෙන් නැවත විවෘත වන අතර ආදාන ක්‍රම විකල්ප පිටු ද ඒ අනුව වෙනස් වේ.",
-  "operation.status.idle": "සූදානම්",
-  "operation.status.running": "වැඩ කරමින්…",
-  "operation.status.success": "සම්පූර්ණයි",
-  "operation.status.warning": "අවධානය අවශ්‍යයි",
-  "operation.status.failure": "අසාර්ථකයි",
-  "operation.settings.operation_inventory": "සැකසුම් මෙහෙයුම් වර්ග කළ Control සීමාව හරහා යොමු කර දේශීයකරණය කළ ප්‍රතිඵල වාර්තා කරයි.",
-  "operation.input_methods.refresh": "සක්‍රිය ආදාන ක්‍රම නැවුම් කරන්න",
-  "operation.input_methods.set_default": "පෙරනිමි ආදාන ක්‍රමය ලෙස සකසන්න",
-  "operation.appearance.apply": "පෙනුම යොදන්න",
-  "operation.appearance.reset": "පෙනුම යළි සකසන්න",
-  "operation.packages.refresh_local": "ස්ථානීය සංරචක නැවුම් කරන්න",
-  "operation.packages.refresh_online": "විශ්වාසදායක මාර්ගගත ගබඩාව නැවුම් කරන්න",
-  "operation.packages.install_update": "තෝරාගත් සංරචකය ස්ථාපනය හෝ යාවත්කාලීන කරන්න",
-  "operation.packages.enable_disable": "තෝරාගත් සංරචකය සක්‍රිය හෝ අක්‍රිය කරන්න",
-  "operation.packages.remove": "තෝරාගත් සංරචකය ඉවත් කරන්න",
-  "operation.diagnostics.recheck": "නිර්ණය නැවත පරීක්ෂා කරන්න",
-  "operation.diagnostics.repair": "අලුත්වැඩියාව අරඹන්න",
-  "packages.official_unconfigured": "නිල ඇඩෝන ගබඩාව තවම සකසා නැත. සමඟ ඇතුළත් සංරචක තවදුරටත් ලබාගත හැක.",
-  "packages.missing_key": "නිල ගබඩා අත්සන් යතුර නැත හෝ විශ්වාසදායක නොවේ; මාර්ගගත ඇඩෝන සඟවා තබයි.",
-  "packages.trust_failed": "ගබඩා හෝ පැකේජ අත්සන සත්‍යාපනය අසාර්ථකයි.",
-  "packages.revoked_key": "ගබඩාව හෝ පැකේජය අවලංගු කළ යතුරකින් අත්සන් කර ඇත.",
-  "packages.rollback_blocked": "ගබඩා rollback ආරක්ෂාව මෙම පාරදත්ත අවහිර කළේය.",
-  "dialog.reset_appearance.title": "පෙනුම යළි සකසන්න",
-  "dialog.reset_appearance.body": "පෙරනිමි අපේක්ෂක පෙනුම් සැකසුම් ප්‍රතිසාධනය කරන්න. පරිශීලක ශබ්දකෝෂ, ආදාන ක්‍රම සහ පැකේජ තබා ගනී.",
-  "dialog.remove_package.title": "සංරචකය ඉවත් කරන්න",
-  "dialog.remove_package.body": "තෝරාගත් ඇඩෝන පැකේජය ඉවත් කරන්න. පරිශීලක ශබ්දකෝෂ සහ සම්බන්ධ නොවන පැකේජ තබා ගනී.",
-  "dialog.repair.title": "Fcitx5 for Windows Next අලුත්වැඩියා කරන්න",
-  "dialog.repair.body": "ආදාන ක්‍රමය නැවත ලියාපදිංචි කර අවශ්‍ය සංරචක ප්‍රතිසාධනය කරන්න. පරිශීලක ශබ්දකෝෂ සහ පැකේජ දත්ත තබා ගනී.",
-  "dialog.language_restart.title": "සැකසුම් නැවත අරඹන්න",
-  "dialog.language_restart.body": "තෝරාගත් භාෂාව යෙදීමට සැකසුම් නැවත අරඹන්න. ආදාන ක්‍රම දත්ත තබා ගනී.",
-  "dialog.trust_failure.title": "ගබඩා විශ්වාසය අසාර්ථකයි",
-  "dialog.trust_failure.body": "ගබඩා හෝ පැකේජ අත්සන සත්‍යාපනය කළ නොහැක. විශ්වාසදායක පාරදත්ත ලැබෙන තෙක් ස්ථාපනය සහ යාවත්කාලීන අවහිර කර ඇත.",
-  "dialog.button.ok": "හරි",
-  "dialog.button.cancel": "අවලංගු කරන්න",
-  "dialog.button.continue": "ඉදිරියට",
-  "settings.search": "සැකසුම් සොයන්න...",
   "settings.input.subtitle": "ආදාන ක්‍රම, අපේක්ෂක කවුළුව සහ කෙටිමං",
   "settings.input.section": "ආදාන ක්‍රමය",
-  "settings.input.profile_hint": "Windows Fcitx5 පැතිකඩ එකක් පමණක් තබාගෙන Fcitx තුළ එන්ජින් මාරු කරන්න",
   "settings.shortcuts.section": "කෙටිමං",
-  "settings.shortcuts.remove": "{key} ඉවත් කරන්න",
-  "settings.shortcuts.toggle_language": "චීන සහ ඉංග්‍රීසි අතර මාරු වන්න",
-  "settings.shortcuts.toggle_script": "සරල සහ සාම්ප්‍රදායික චීන අතර මාරු වන්න",
-  "settings.shortcuts.toggle_width": "අර්ධ-පළල සහ සම්පූර්ණ-පළල අතර මාරු වන්න",
-  "settings.shortcuts.toggle_punctuation": "විරාම ලකුණු මාරු කරන්න",
   "settings.appearance.subtitle": "තේමාව, අකුරු සැකසුම සහ අපේක්ෂක පෙරදසුන",
   "settings.theme.section": "තේමාව",
   "settings.theme.choice": "අපේක්ෂක කවුළු තේමාව",
   "settings.theme.choice_hint": "අපේක්ෂක කවුළුව සඳහා ගොඩනඟන ලද, පරිශීලක සහ ප්ලගින තේමා",
   "settings.candidate.text_section": "අපේක්ෂක පෙළ",
   "settings.candidate.font_size": "අකුරු ප්‍රමාණය",
-  "settings.candidate.font_size_hint": "අපේක්ෂක පෙළේ ප්‍රමාණය, උපාංග-ස්වාධීන පික්සල වලින්",
+  "settings.candidate.font_size_hint": "අපේක්ෂක පෙළේ ප්‍රමාණය",
   "settings.candidate.font": "අපේක්ෂක අකුරු",
   "settings.candidate.font_hint": "අපේක්ෂක කවුළුවට පමණක් අදාළයි; සැකසුම් අතුරුමුහුණතේ අකුරු වෙනස් නොවේ",
   "settings.candidate.font_theme": "තේමාව අනුගමනය කරන්න",
   "settings.candidate.opacity": "පාරාන්ධතාව",
   "settings.candidate.opacity_hint": "අපේක්ෂක කවුළුවේ පාරාන්ධතා මට්ටම",
   "settings.saved": "සැකසුම් සුරකින ලදී",
-  "settings.theme.toggle": "ආලෝක සහ අඳුරු තේමා මාරු කරන්න",
-  "settings.placeholder.description": "මෙම පිටුව තවම ලබා ගත නොහැක.",
   "settings.candidate.section": "අපේක්ෂක කවුළුව",
   "settings.candidate.layout_hint": "ස්වයංක්‍රීය, සිරස්, තිරස්, අනුචලන හෝ සිරස් ලිවීම",
   "settings.candidate.scroll_direction": "අනුචලන දිශාව",
@@ -202,19 +64,7 @@
   "settings.candidate.column_direction_hint": "සිරස් පෙළ පිරිසැලසුම සඳහා පමණක් ලබා ගත හැක",
   "settings.candidate.right_to_left": "දකුණේ සිට වමට",
   "settings.candidate.left_to_right": "වමේ සිට දකුණට",
-  "settings.candidate.orientation.horizontal": "තිරස්",
-  "settings.candidate.orientation.vertical": "සිරස්",
-  "settings.candidate.orientation.horizontal_hint": "අපේක්ෂකයන් එක් පේළියක හෝ පේළි කිහිපයක තිරස්ව සකසන්න",
-  "settings.candidate.orientation.vertical_hint": "අපේක්ෂකයන් ඉහළ සිට පහළට සකසන්න",
-  "settings.candidate.overflow.paging": "පිටු කිරීම",
-  "settings.candidate.overflow.scrolling": "අනුචලනය",
-  "settings.candidate.overflow.wrapping": "ස්වයංක්‍රීය පේළි මාරුව",
-  "settings.candidate.overflow_hint": "දෘශ්‍ය ප්‍රදේශයෙන් පිටත අපේක්ෂකයන් හසුරුවන ආකාරය",
-  "settings.candidate.writing.horizontal": "තිරස් පෙළ",
-  "settings.candidate.writing.vertical_rl": "සිරස් පෙළ, දකුණේ සිට වමට",
-  "settings.candidate.writing.vertical_lr": "සිරස් පෙළ, වමේ සිට දකුණට",
-  "settings.candidate.writing_hint": "පිරිසැලසුම් දිශාවෙන් ස්වාධීන අපේක්ෂක පෙළ දිශාව",
-  "settings.candidate.page_size_hint": "එක් පිටුවක උපරිම අපේක්ෂකයන් ගණන (1–9)",
+  "settings.candidate.page_size_hint": "එක් පිටුවක පෙන්වන අපේක්ෂකයන් ගණන",
   "settings.candidate.reset": "යළි සකසන්න",
   "settings.candidate.draft_loaded": "වෙනස්කම් වහාම සුරැකී යෙදේ",
   "settings.candidate.draft_reset": "අපේක්ෂක පිරිසැලසුම පෙරනිමියට ප්‍රතිසාධනය විය",
@@ -223,8 +73,6 @@
   "settings.plugins.repository.ready": "නිල ගබඩාව · අත්සන් කළ නාමාවලිය ලබා ගත හැක",
   "settings.plugins.repository.unavailable": "නිල ගබඩාව · ලබා ගත නොහැක{detail}",
   "settings.plugins.repository.not_downloaded": "නිල ගබඩාව · නාමාවලිය තවම බාගත කර නැත; සබැඳි නැවුම් කිරීම ඔබන්න",
-  "settings.plugins.fallback_category": "ඇඩෝනය",
-  "settings.plugins.fallback_metadata": "පාරදත්ත නිල Control නාමාවලියෙන් සපයයි",
   "settings.plugins.operation.list": "ලැයිස්තුගත කරන්න",
   "settings.plugins.operation.refresh": "නැවුම් කරන්න",
   "settings.plugins.operation.install": "ස්ථාපනය කරන්න",
@@ -236,194 +84,191 @@
   "settings.plugins.operation.running": "{id} සඳහා {operation} සිදු වෙමින්",
   "settings.plugins.operation.repairing": "ප්ලගින පැකේජ තත්ත්වය අලුත්වැඩියා කරමින්",
   "settings.plugins.catalog_count": "ප්ලගින නාමාවලිය · {count} අයිතම",
-  "settings.plugins.reference_note": "උඩුගං යොමුව: fcitx5-plugins@{commit}\nලබාගත හැකි මෙහෙයුම් සහ අනුවාද ලැබෙන්නේ සත්‍යාපිත Control නාමාවලියෙන් පමණි.",
   "settings.plugins.refresh_signed": "අත්සන් කළ ප්ලගින නාමාවලිය නැවුම් කරමින්",
   "settings.plugins.control_reading": "fcitx5-control.exe හරහා ප්ලගින තත්ත්වය කියවමින්",
   "settings.plugins.choose_operation": "විශ්වාසදායක පැකේජ මෙහෙයුමක් සඳහා ප්ලගිනයක් තෝරන්න",
   "settings.plugins.completed": "{operation} සම්පූර්ණයි; Control වෙතින් Windows පැකේජ තත්ත්ව {count}ක් කියවන ලදී",
   "settings.plugins.operation_failed": "ප්ලගින මෙහෙයුම {operation} අසාර්ථක විය",
   "settings.candidate.draft_updated": "{control} සුරැකී යෙදිණි",
-  "settings.input.engine.wubi": "වුබි",
-  "settings.input.engine.pinyin": "පින්යින්",
-  "settings.input.engine.rime": "Rime",
-  "settings.input.engine.mozc": "Mozc",
   "settings.appearance.mode_hint": "පෙරනිමියෙන් Windows ආලෝක/අඳුරු සැකසුම අනුගමනය කරයි; ඉහළ ප්‍රතිවිරුද්ධතාවට ප්‍රමුඛත්වය දෙයි",
   "settings.candidate.mode.vertical_text": "සිරස් පෙළ",
   "settings.plugins.error.invalid_id": "ප්ලගින පැකේජ ID අවලංගුයි: {id}",
   "settings.plugins.error.catalog_too_large": "ප්ලගින නාමාවලිය ප්‍රමාණ සීමාව ඉක්මවයි",
   "settings.plugins.error.catalog_version_invalid": "ප්ලගින නාමාවලියේ අනුවාදය හෝ අයිතම ගණන අවලංගුයි",
   "settings.plugins.error.catalog_fields_invalid": "ප්ලගින නාමාවලියේ අවලංගු ක්ෂේත්‍ර ඇත",
-  "settings.plugins.error.control_unavailable": "ප්ලගින සේවාව ලබාගත නොහැක"
-  ,"settings.plugins.error.repository_invalid": "ප්ලගින ගබඩාව සත්‍යාපනය අසාර්ථකයි (කල් ඉකුත් වී තිබිය හැක). පසුව නැවත උත්සාහ කරන්න හෝ Fcitx5 යාවත්කාලීන කරන්න"
-  ,"settings.plugins.error.control_failed": "ප්ලගින සේවාවේ දෝෂයක්: {detail}"
-  ,"settings.input.list_hint": "සක්‍රිය ආදාන ක්‍රම. ඊළඟ ආදාන ක්‍රමය කෙටිමඟ මෙම අනුපිළිවෙළින් මාරු කරයි."
-  ,"settings.input.default": "පෙරනිමි"
-  ,"settings.input.make_default": "පෙරනිමි කරන්න"
-  ,"settings.input.unavailable": "ස්ථාපනය කර නැත"
-  ,"settings.input.move_up": "ඉහළට"
-  ,"settings.input.remove": "ඉවත් කරන්න"
-  ,"settings.input.add": "එක් කරන්න"
-  ,"settings.input.add_hint": "ස්ථාපිත ප්ලගින වල ආදාන ක්‍රමද මෙහි පෙන්වයි."
-  ,"settings.input.applied": "සුරැකිණි. ආදාන ක්‍රම එන්ජිම යළි ආරම්භ වෙමින් පවතී."
-  ,"settings.input.restart_failed": "සුරැකිණි, නමුත් ආදාන ක්‍රම එන්ජිම යළි ආරම්භ කළ නොහැකි විය: {error}"
-  ,"settings.shortcuts.toggle_input_method": "යතුරුපුවරුව සහ පෙරනිමි ආදාන ක්‍රමය අතර මාරු වන්න"
-  ,"settings.shortcuts.next_input_method": "ඊළඟ ආදාන ක්‍රමය"
-  ,"settings.shortcuts.same": "කෙටිමං දෙක එකිනෙකට වෙනස් විය යුතුය."
-  ,"settings.startup.section": "ආරම්භය"
-  ,"settings.startup.sign_in": "පුරනය වන විට ආරම්භ කරන්න"
-  ,"settings.startup.sign_in_hint": "පුරනය වූ වහාම Store (UWP) යෙදුම්වල ටයිප් කිරීමට ඉඩ දෙයි."
-  ,"theme.builtin.ink": "තීන්ත"
-  ,"theme.builtin.azure": "නිල්"
-  ,"theme.builtin.sakura": "සකුරා"
-  ,"theme.builtin.nord": "නෝර්ඩ්"
-  ,"theme.builtin.amber": "ඇම්බර්"
-  ,"nav.fcitx": "උසස්"
-  ,"settings.fcitx.subtitle": "Fcitx විකල්ප සහ සංරචක සැකසුම්"
-  ,"settings.fcitx.global": "පොදු විකල්ප"
-  ,"settings.fcitx.global_hint": "Fcitx හි හැසිරීම සහ කෙටිමං"
-  ,"settings.fcitx.addons": "සංරචක"
-  ,"settings.fcitx.addons_hint": "විකල්ප ඇති ආදාන ක්‍රම සහ සංරචක. ඔබ ස්ථාපනය කරන ප්ලගින ද මෙහි පෙන්වයි."
-  ,"settings.fcitx.open": "විකල්ප"
-  ,"settings.fcitx.back": "ආපසු"
-  ,"settings.fcitx.undo": "අහෝසි කරන්න"
-  ,"settings.fcitx.reset": "පෙරනිමිය ප්‍රතිසාධනය"
-  ,"settings.fcitx.reset_all": "සියල්ල පෙරනිමියට"
-  ,"settings.fcitx.loading": "විකල්ප කියවමින්…"
-  ,"settings.fcitx.saved": "සුරැකී යෙදිණි"
-  ,"settings.fcitx.save_failed": "සුරැකීමට නොහැකි විය: {error}"
-  ,"settings.fcitx.load_failed": "විකල්ප කියවීමට නොහැකි විය: {error}"
-  ,"settings.fcitx.unsupported": "තවම මෙහි සංස්කරණය කළ නොහැක"
-  ,"settings.fcitx.keys_hint": "යතුරු හිස්තැනකින් වෙන් කරන්න"
-  ,"settings.fcitx.lines_hint": "පේළියකට එක් අයිතමයක්"
-  ,"settings.fcitx.empty": "පෙන්වීමට සංරචක නැත. ආදාන ක්‍රමය ධාවනය වන බව තහවුරු කර නැවත කියවන්න."
-  ,"settings.fcitx.retry": "නැවත කියවන්න"
-  ,"settings.fcitx.error.engine_unavailable": "ආදාන ක්‍රම එන්ජිම ධාවනය නොවේ"
-  ,"settings.fcitx.error.no_response": "ආදාන ක්‍රම එන්ජිම ප්‍රතිචාර නොදැක්වීය"
-  ,"settings.fcitx.error.invalid": "එන්ජිම කියවිය නොහැකි විකල්ප එවීය"
-  ,"settings.input.options": "විකල්ප"
-  ,"settings.excluded_apps.section": "ආදාන ක්‍රමය භාවිත නොකරන යෙදුම්"
-  ,"settings.excluded_apps.hint": "පේළියකට එක් වැඩසටහන් නමක්, උදා. game.exe. මෙම යෙදුම්වල යතුරු සාමාන්‍ය අකුරු ටයිප් කරයි; ආදාන ක්‍රම සමඟ ගැටෙන ක්‍රීඩා සඳහා සුදුසුයි. පසුව ආරම්භ කරන යෙදුම්වලට අදාළ වේ."
-  ,"settings.excluded_apps.save_failed": "යෙදුම් ලැයිස්තුව සුරැකිය නොහැක: {error}"
-  ,"language.relaunch_failed": "භාෂාව සුරැකිණි. බැලීමට සැකසුම් නැවත විවෘත කරන්න."
-  ,"nav.rime": "Rime"
-  ,"rime.subtitle": "යෝජනා තේරීම, ආයාත කිරීම සහ බාගැනීම"
-  ,"rime.status.loading": "Rime ෆෝල්ඩර කියවමින්…"
-  ,"rime.status.engine_failed": "ආදාන එන්ජිමට සම්බන්ධ විය නොහැක: {error}"
-  ,"rime.status.no_shared": "Rime හි ගොඩනඟන ලද යෝජනා හමු නොවීය; ආයාත කළ ඒවා පමණක් පෙන්වයි."
-  ,"rime.status.deploying": "Rime නැවත යොදමින්…"
-  ,"rime.status.deployed": "සුරැකිණි. Rime යොදමින් පවතී; තත්පර කිහිපයකින් ක්‍රියාත්මක වේ."
-  ,"rime.status.deploy_failed": "සුරැකිණි, නමුත් Rime යෙදීමට දැනුම් දිය නොහැක: {error}"
-  ,"rime.status.importing": "ආයාත කරමින්…"
-  ,"rime.status.downloading": "{repository} බාගනිමින්…"
-  ,"rime.status.installed": "ගොනු {files} ස්ථාපනය කළා (නව යෝජනා {schemes}). යෝජනා ලැයිස්තුවේ සක්‍රිය කරන්න."
-  ,"rime.status.nothing_imported": "ආයාත කිරීමට කිසිවක් නැත: Rime යෝජනා ගොනු හමු නොවීය."
-  ,"rime.error.engine": "එන්ජිම අවලංගු පිළිතුරක් එව්වේය"
-  ,"rime.error.keep_one": "අවම වශයෙන් එක් යෝජනාවක් සක්‍රියව තබන්න."
-  ,"rime.error.save": "යෝජනා ලැයිස්තුව සුරැකිය නොහැක: {error}"
-  ,"rime.error.import": "ආයාත කිරීම අසාර්ථකයි: {error}"
-  ,"rime.error.download": "බාගැනීම අසාර්ථකයි: {error}"
-  ,"rime.error.repository": "iDvel/rime-ice වැනි GitHub ගබඩාවක් ඇතුළත් කරන්න."
-  ,"rime.schemes.section": "යෝජනා"
-  ,"rime.schemes.hint": "සක්‍රිය යෝජනා යෝජනා මාරුකරුවේ (F4 හෝ Ctrl+`) පෙන්වයි. පළමුවැන්න පෙරනිමියයි."
-  ,"rime.schemes.empty": "තවම යෝජනා නැත. පහතින් බාගන්න හෝ ගොනු ආයාත කරන්න."
-  ,"rime.schemes.default": "පෙරනිමි"
-  ,"rime.schemes.make_default": "පෙරනිමි කරන්න"
-  ,"rime.schemes.user": "ආයාත කළ"
-  ,"rime.plum.section": "ක්‍රම ලබා ගන්න"
-  ,"rime.plum.hint": "Rime හි plum මෙන්: GitHub වෙතින් යෝජනා ගබඩාවක් ඔබේ Rime ෆෝල්ඩරයට බාගනී."
-  ,"rime.plum.install": "ස්ථාපනය"
-  ,"rime.plum.custom_hint": "වෙනත් ගබඩාවක්, උදා. owner/rime-xxx"
-  ,"rime.recipe.ice": "Rime Ice (雾凇拼音)"
-  ,"rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included"
-  ,"rime.import.section": "මෙම පරිගණකයෙන් ආයාත කරන්න"
-  ,"rime.import.hint": ".schema.yaml / .dict.yaml ගොනු, ZIP එකක් හෝ ෆෝල්ඩරයක් තෝරන්න; ඒවා Rime ෆෝල්ඩරයට පිටපත් වේ."
-  ,"rime.import.files": "ගොනු ආයාත කරන්න…"
-  ,"rime.import.folder": "ෆෝල්ඩරය ආයාත කරන්න…"
-  ,"rime.import.title": "Rime යෝජනා ආයාත කරන්න"
-  ,"rime.import.filter": "Rime යෝජනා ගොනු"
-  ,"rime.folder.section": "පරිශීලක දත්ත"
-  ,"rime.folder.open": "ෆෝල්ඩරය විවෘත කරන්න"
-  ,"rime.deploy": "නැවත යොදන්න"
-  ,"settings.plugins.installed": "ස්ථාපිත"
-  ,"settings.plugins.available": "ස්ථාපනය කළ හැකි"
-  ,"settings.plugins.repair_hint": "ස්ථාපිත ප්ලගින පරීක්ෂා කර හානි වූ ගොනු ප්‍රතිසාධනය කරයි"
-  ,"settings.fcitx.group.input_methods": "ආදාන ක්‍රම"
-  ,"settings.fcitx.group.modules": "විශේෂාංග"
-  ,"settings.fcitx.group.system": "පද්ධතිය"
-  ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
-  ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
-  ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)"
-  ,"rime.plum.download": "Download"
-  ,"rime.plum.update": "Update"
-  ,"rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on."
-  ,"rime.recipe.moran": "Moran"
-  ,"rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)"
-  ,"rime.recipe.onion": "Onion schemes"
-  ,"rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese"
-  ,"rime.recipe.keytao": "KeyTao"
-  ,"rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)"
-  ,"rime.recipe.wubi06": "New Century Wubi"
-  ,"rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese"
-  ,"rime.recipe.wubi": "Rime Wubi"
-  ,"rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup"
-  ,"rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)"
-  ,"rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing"
-  ,"rime.recipe.yuhao_xingchen": "Yuhao Xingchen"
-  ,"rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)"
-  ,"rime.recipe.yuhao_guanghua": "Yuhao Guanghua"
-  ,"rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition"
-  ,"rime.recipe.yuhao_qingyun": "Yuhao Qingyun"
-  ,"rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition"
-  ,"rime.recipe.yuhao_riyue": "Yuhao Riyue"
-  ,"rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition"
-  ,"rime.recipe.yuhao_lingming": "Yuhao Lingming"
-  ,"rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition"
-  ,"rime.recipe.xmjd6": "Xingmao Jiandao"
-  ,"rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often"
-  ,"rime.recipe.eosphoros": "Eosphoros KeyTao"
-  ,"rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)"
-  ,"rime.recipe.snow": "Snow Pinyin"
-  ,"rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin"
-  ,"rime.recipe.qwen_grammar": "Qwen grammar model"
-  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences"
-  ,"rime.grammar.use": "Use"
-  ,"rime.grammar.stop": "Turn off"
-  ,"rime.grammar.delete": "Delete"
-  ,"rime.grammar.in_use": "In use"
-  ,"rime.grammar.missing": "File missing"
-  ,"rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…"
-  ,"rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…"
-  ,"rime.status.file_deleted": "{name} is deleted."
-  ,"rime.error.grammar": "Could not change the grammar model: {error}"
-  ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
-  ,"rime.sync.section": "පරිශීලක දත්ත සමමුහූර්ත කරන්න"
-  ,"rime.sync.hint": "ඉගෙන ගත් වචන සමමුහූර්ත ෆෝල්ඩරය සමඟ ඒකාබද්ධ කර සැකසුම් එහි උපස්ථ කරයි. OneDrive වැනි වලාකුළු ෆෝල්ඩරයක් තෝරා එක් එක් පරිගණකයේ සමමුහූර්ත කරන්න."
-  ,"rime.sync.now": "දැන් සමමුහූර්ත කරන්න"
-  ,"rime.sync.choose": "සමමුහූර්ත ෆෝල්ඩරය තෝරන්න"
-  ,"rime.sync.reset": "පෙරනිමිය භාවිත කරන්න"
-  ,"rime.sync.pick": "Rime සමමුහූර්ත ෆෝල්ඩරය තෝරන්න"
-  ,"rime.status.syncing": "පසුබිමේ පරිශීලක දත්ත සමමුහූර්ත කරමින්…"
-  ,"rime.status.sync_folder": "සමමුහූර්ත ෆෝල්ඩරය වෙනස් කළා."
-  ,"rime.error.sync": "සමමුහූර්තය අසාර්ථකයි: {error}"
-  ,"rime.options": "තවත් Rime විකල්ප"
-  ,"rime.grammar.section": "ව්‍යාකරණ ආකෘති"
-  ,"update.section": "යාවත්කාලීන"
-  ,"update.automatic": "ස්වයංක්‍රීයව යාවත්කාලීන කරන්න"
-  ,"update.automatic_hint": "දිනකට වරක් නව අනුවාදයක් සොයා, පසුබිමේ බාගෙන, නිල අත්සන් තහවුරු කර, ඊළඟ පුරනයේදී ස්ථාපනය කරයි. Windows පරිපාලක අවසරය එක් වරක් ඉල්ලයි; ආදාන ක්‍රමය වසා දැමිය යුතු නැත."
-  ,"update.prereleases": "පූර්ව නිකුතු ඇතුළත් කරන්න"
-  ,"update.prereleases_hint": "පූර්ව නිකුතු ලෙස සලකුණු කළ අනුවාද ද ලබා ගන්න."
-  ,"update.check": "යාවත්කාලීන සොයන්න"
-  ,"update.install": "දැන් යාවත්කාලීන කරන්න"
-  ,"update.status.loading": "යාවත්කාලීන තත්ත්වය කියවමින්…"
-  ,"update.status.checking": "යාවත්කාලීන සොයා බාගනිමින්…"
-  ,"update.status.current": "අනුවාදය {current} යාවත්කාලීනයි."
-  ,"update.status.unchecked": "අනුවාදය {current}; තවම යාවත්කාලීන සොයා නැත."
-  ,"update.status.available": "නව අනුවාදය {version} ඇත."
-  ,"update.status.ready": "අනුවාදය {version} බාගෙන අත්සන් තහවුරු කර ඇත."
-  ,"update.status.installing": "ස්ථාපකය ආරම්භ විය. Windows අසන විට ඔව් තෝරන්න."
-  ,"update.status.error": "යාවත්කාලීනය අසාර්ථකයි: {error}"
-  ,"update.unsupported.portable": "අතේ ගෙන යා හැකි අනුවාදය තමාම යාවත්කාලීන නොවේ. නිකුතු පිටුවෙන් බාගන්න."
-  ,"update.unsupported.managed": "මෙම ස්ථාපනය winget, Chocolatey හෝ පරිපාලක විසින් කළමනාකරණය කරයි; එතැනින් යාවත්කාලීන කරන්න."
-  ,"update.unsupported.channel": "පෙරදසුන් ගොඩනැගීම් තමාම යාවත්කාලීන නොවේ."
+  "settings.plugins.error.control_unavailable": "ප්ලගින සේවාව ලබාගත නොහැක",
+  "settings.plugins.error.repository_invalid": "ප්ලගින ගබඩාව සත්‍යාපනය අසාර්ථකයි (කල් ඉකුත් වී තිබිය හැක). පසුව නැවත උත්සාහ කරන්න හෝ Fcitx5 යාවත්කාලීන කරන්න",
+  "settings.plugins.error.control_failed": "ප්ලගින සේවාවේ දෝෂයක්: {detail}",
+  "settings.plugins.error.network": "ප්ලගින ගබඩාවට සම්බන්ධ විය නොහැක. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+  "settings.plugins.error.elevated": "සැකසුම් පරිපාලක ලෙස ධාවනය වන විට ප්ලගින බාගත කළ නොහැක. සැකසුම් සාමාන්‍ය ආකාරයෙන් විවෘත කර නැවත උත්සාහ කරන්න.",
+  "settings.plugins.error.download_rejected": "බාගත කළ අන්තර්ගතය සත්‍යාපනය සමත් නොවූ බැවින් ඉවත දමන ලදී. පසුව නැවත උත්සාහ කරන්න.",
+  "settings.input.list_hint": "සක්‍රිය ආදාන ක්‍රම. ඊළඟ ආදාන ක්‍රමය කෙටිමඟ මෙම අනුපිළිවෙළින් මාරු කරයි.",
+  "settings.input.default": "පෙරනිමි",
+  "settings.input.make_default": "පෙරනිමි කරන්න",
+  "settings.input.unavailable": "ස්ථාපනය කර නැත",
+  "settings.input.move_up": "ඉහළට",
+  "settings.input.remove": "ඉවත් කරන්න",
+  "settings.input.add": "එක් කරන්න",
+  "settings.input.add_hint": "ස්ථාපිත ප්ලගින වල ආදාන ක්‍රමද මෙහි පෙන්වයි.",
+  "settings.input.applied": "සුරැකිණි. ආදාන ක්‍රම එන්ජිම යළි ආරම්භ වෙමින් පවතී.",
+  "settings.input.restart_failed": "සුරැකිණි, නමුත් ආදාන ක්‍රම එන්ජිම යළි ආරම්භ කළ නොහැකි විය: {error}",
+  "settings.shortcuts.toggle_input_method": "යතුරුපුවරුව සහ පෙරනිමි ආදාන ක්‍රමය අතර මාරු වන්න",
+  "settings.shortcuts.next_input_method": "ඊළඟ ආදාන ක්‍රමය",
+  "settings.shortcuts.same": "කෙටිමං දෙක එකිනෙකට වෙනස් විය යුතුය.",
+  "settings.startup.section": "ආරම්භය",
+  "settings.startup.sign_in": "පුරනය වන විට ආරම්භ කරන්න",
+  "settings.startup.sign_in_hint": "පුරනය වූ වහාම Store යෙදුම් ඇතුළු සියලු යෙදුම්වල ටයිප් කළ හැක.",
+  "theme.builtin.ink": "තීන්ත",
+  "theme.builtin.azure": "නිල්",
+  "theme.builtin.sakura": "සකුරා",
+  "theme.builtin.nord": "නෝර්ඩ්",
+  "theme.builtin.amber": "ඇම්බර්",
+  "nav.fcitx": "උසස්",
+  "settings.fcitx.subtitle": "Fcitx විකල්ප සහ සංරචක සැකසුම්",
+  "settings.fcitx.global": "පොදු විකල්ප",
+  "settings.fcitx.global_hint": "Fcitx හි හැසිරීම සහ කෙටිමං",
+  "settings.fcitx.addons_hint": "විකල්ප ඇති ආදාන ක්‍රම සහ සංරචක. ඔබ ස්ථාපනය කරන ප්ලගින ද මෙහි පෙන්වයි.",
+  "settings.fcitx.open": "විකල්ප",
+  "settings.fcitx.back": "ආපසු",
+  "settings.fcitx.undo": "අහෝසි කරන්න",
+  "settings.fcitx.reset": "පෙරනිමිය ප්‍රතිසාධනය",
+  "settings.fcitx.reset_all": "සියල්ල පෙරනිමියට",
+  "settings.fcitx.loading": "විකල්ප කියවමින්…",
+  "settings.fcitx.saved": "සුරැකී යෙදිණි",
+  "settings.fcitx.save_failed": "සුරැකීමට නොහැකි විය: {error}",
+  "settings.fcitx.load_failed": "විකල්ප කියවීමට නොහැකි විය: {error}",
+  "settings.fcitx.unsupported": "තවම මෙහි සංස්කරණය කළ නොහැක",
+  "settings.fcitx.keys_hint": "යතුරු හිස්තැනකින් වෙන් කරන්න",
+  "settings.fcitx.lines_hint": "පේළියකට එක් අයිතමයක්",
+  "settings.fcitx.empty": "පෙන්වීමට සංරචක නැත. ආදාන ක්‍රමය ධාවනය වන බව තහවුරු කර නැවත කියවන්න.",
+  "settings.fcitx.retry": "නැවත කියවන්න",
+  "settings.fcitx.error.engine_unavailable": "ආදාන ක්‍රම එන්ජිම ධාවනය නොවේ",
+  "settings.fcitx.error.no_response": "ආදාන ක්‍රම එන්ජිම ප්‍රතිචාර නොදැක්වීය",
+  "settings.fcitx.error.invalid": "එන්ජිම කියවිය නොහැකි විකල්ප එවීය",
+  "settings.input.options": "විකල්ප",
+  "settings.excluded_apps.section": "ආදාන ක්‍රමය භාවිත නොකරන යෙදුම්",
+  "settings.excluded_apps.hint": "පේළියකට එක් වැඩසටහන් නමක්, උදා. game.exe. මෙම යෙදුම්වල යතුරු සාමාන්‍ය අකුරු ටයිප් කරයි; ආදාන ක්‍රම සමඟ ගැටෙන ක්‍රීඩා සඳහා සුදුසුයි. පසුව ආරම්භ කරන යෙදුම්වලට අදාළ වේ.",
+  "settings.excluded_apps.save_failed": "යෙදුම් ලැයිස්තුව සුරැකිය නොහැක: {error}",
+  "language.relaunch_failed": "භාෂාව සුරැකිණි. බැලීමට සැකසුම් නැවත විවෘත කරන්න.",
+  "nav.rime": "Rime",
+  "rime.subtitle": "යෝජනා තේරීම, ආයාත කිරීම සහ බාගැනීම",
+  "rime.status.loading": "Rime ෆෝල්ඩර කියවමින්…",
+  "rime.status.engine_failed": "ආදාන එන්ජිමට සම්බන්ධ විය නොහැක: {error}",
+  "rime.status.no_shared": "Rime හි ගොඩනඟන ලද යෝජනා හමු නොවීය; ආයාත කළ ඒවා පමණක් පෙන්වයි.",
+  "rime.status.deploying": "Rime නැවත යොදමින්…",
+  "rime.status.deployed": "සුරැකිණි. Rime යොදමින් පවතී; තත්පර කිහිපයකින් ක්‍රියාත්මක වේ.",
+  "rime.status.deploy_failed": "සුරැකිණි, නමුත් Rime යෙදීමට දැනුම් දිය නොහැක: {error}",
+  "rime.status.importing": "ආයාත කරමින්…",
+  "rime.status.downloading": "{repository} බාගනිමින්…",
+  "rime.status.installed": "ගොනු {files} ස්ථාපනය කළා (නව යෝජනා {schemes}). යෝජනා ලැයිස්තුවේ සක්‍රිය කරන්න.",
+  "rime.status.nothing_imported": "ආයාත කිරීමට කිසිවක් නැත: Rime යෝජනා ගොනු හමු නොවීය.",
+  "rime.error.engine": "එන්ජිම අවලංගු පිළිතුරක් එව්වේය",
+  "rime.error.keep_one": "අවම වශයෙන් එක් යෝජනාවක් සක්‍රියව තබන්න.",
+  "rime.error.save": "යෝජනා ලැයිස්තුව සුරැකිය නොහැක: {error}",
+  "rime.error.import": "ආයාත කිරීම අසාර්ථකයි: {error}",
+  "rime.error.download": "බාගැනීම අසාර්ථකයි: {error}",
+  "rime.error.repository": "iDvel/rime-ice වැනි GitHub ගබඩාවක් ඇතුළත් කරන්න.",
+  "rime.schemes.section": "යෝජනා",
+  "rime.schemes.hint": "සක්‍රිය යෝජනා යෝජනා මාරුකරුවේ (F4 හෝ Ctrl+`) පෙන්වයි. පළමුවැන්න පෙරනිමියයි.",
+  "rime.schemes.empty": "තවම යෝජනා නැත. පහතින් බාගන්න හෝ ගොනු ආයාත කරන්න.",
+  "rime.schemes.default": "පෙරනිමි",
+  "rime.schemes.make_default": "පෙරනිමි කරන්න",
+  "rime.schemes.user": "ආයාත කළ",
+  "rime.plum.section": "ක්‍රම ලබා ගන්න",
+  "rime.plum.hint": "Rime හි plum මෙන්: GitHub වෙතින් යෝජනා ගබඩාවක් ඔබේ Rime ෆෝල්ඩරයට බාගනී.",
+  "rime.plum.install": "ස්ථාපනය",
+  "rime.plum.custom_hint": "වෙනත් ගබඩාවක්, උදා. owner/rime-xxx",
+  "rime.recipe.ice": "Rime Ice (雾凇拼音)",
+  "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
+  "rime.import.section": "මෙම පරිගණකයෙන් ආයාත කරන්න",
+  "rime.import.hint": ".schema.yaml / .dict.yaml ගොනු, ZIP එකක් හෝ ෆෝල්ඩරයක් තෝරන්න; ඒවා Rime ෆෝල්ඩරයට පිටපත් වේ.",
+  "rime.import.files": "ගොනු ආයාත කරන්න…",
+  "rime.import.folder": "ෆෝල්ඩරය ආයාත කරන්න…",
+  "rime.import.title": "Rime යෝජනා ආයාත කරන්න",
+  "rime.import.filter": "Rime යෝජනා ගොනු",
+  "rime.folder.section": "පරිශීලක දත්ත",
+  "rime.folder.open": "ෆෝල්ඩරය විවෘත කරන්න",
+  "rime.deploy": "නැවත යොදන්න",
+  "settings.plugins.installed": "ස්ථාපිත",
+  "settings.plugins.available": "ස්ථාපනය කළ හැකි",
+  "settings.plugins.repair_hint": "ස්ථාපිත ප්ලගින පරීක්ෂා කර හානි වූ ගොනු ප්‍රතිසාධනය කරයි",
+  "settings.fcitx.group.input_methods": "ආදාන ක්‍රම",
+  "settings.fcitx.group.modules": "විශේෂාංග",
+  "settings.fcitx.group.system": "පද්ධතිය",
+  "rime.recipe.wanxiang": "Wanxiang Pinyin",
+  "rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes",
+  "rime.recipe.wanxiang_grammar": "Wanxiang grammar model",
+  "rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)",
+  "rime.plum.download": "Download",
+  "rime.plum.update": "Update",
+  "rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on.",
+  "rime.recipe.moran": "Moran",
+  "rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)",
+  "rime.recipe.onion": "Onion schemes",
+  "rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese",
+  "rime.recipe.keytao": "KeyTao",
+  "rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)",
+  "rime.recipe.wubi06": "New Century Wubi",
+  "rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese",
+  "rime.recipe.wubi": "Rime Wubi",
+  "rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup",
+  "rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)",
+  "rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing",
+  "rime.recipe.yuhao_xingchen": "Yuhao Xingchen",
+  "rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)",
+  "rime.recipe.yuhao_guanghua": "Yuhao Guanghua",
+  "rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition",
+  "rime.recipe.yuhao_qingyun": "Yuhao Qingyun",
+  "rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition",
+  "rime.recipe.yuhao_riyue": "Yuhao Riyue",
+  "rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition",
+  "rime.recipe.yuhao_lingming": "Yuhao Lingming",
+  "rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition",
+  "rime.recipe.xmjd6": "Xingmao Jiandao",
+  "rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often",
+  "rime.recipe.eosphoros": "Eosphoros KeyTao",
+  "rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)",
+  "rime.recipe.snow": "Snow Pinyin",
+  "rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin",
+  "rime.recipe.qwen_grammar": "Qwen grammar model",
+  "rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences",
+  "rime.grammar.use": "Use",
+  "rime.grammar.stop": "Turn off",
+  "rime.grammar.delete": "Delete",
+  "rime.grammar.in_use": "In use",
+  "rime.grammar.missing": "File missing",
+  "rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…",
+  "rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…",
+  "rime.status.file_deleted": "{name} is deleted.",
+  "rime.error.grammar": "Could not change the grammar model: {error}",
+  "rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting.",
+  "rime.sync.section": "පරිශීලක දත්ත සමමුහූර්ත කරන්න",
+  "rime.sync.hint": "ඉගෙන ගත් වචන සමමුහූර්ත ෆෝල්ඩරය සමඟ ඒකාබද්ධ කර සැකසුම් එහි උපස්ථ කරයි. OneDrive වැනි වලාකුළු ෆෝල්ඩරයක් තෝරා එක් එක් පරිගණකයේ සමමුහූර්ත කරන්න.",
+  "rime.sync.now": "දැන් සමමුහූර්ත කරන්න",
+  "rime.sync.choose": "සමමුහූර්ත ෆෝල්ඩරය තෝරන්න",
+  "rime.sync.reset": "පෙරනිමිය භාවිත කරන්න",
+  "rime.sync.pick": "Rime සමමුහූර්ත ෆෝල්ඩරය තෝරන්න",
+  "rime.status.syncing": "පසුබිමේ පරිශීලක දත්ත සමමුහූර්ත කරමින්…",
+  "rime.status.sync_folder": "සමමුහූර්ත ෆෝල්ඩරය වෙනස් කළා.",
+  "rime.error.sync": "සමමුහූර්තය අසාර්ථකයි: {error}",
+  "rime.options": "තවත් Rime විකල්ප",
+  "rime.grammar.section": "ව්‍යාකරණ ආකෘති",
+  "update.section": "යාවත්කාලීන",
+  "update.automatic": "ස්වයංක්‍රීයව යාවත්කාලීන කරන්න",
+  "update.automatic_hint": "දිනකට වරක් නව අනුවාදයක් සොයා, පසුබිමේ බාගෙන, නිල අත්සන් තහවුරු කර, ඊළඟ පුරනයේදී ස්ථාපනය කරයි. Windows පරිපාලක අවසරය එක් වරක් ඉල්ලයි; ආදාන ක්‍රමය වසා දැමිය යුතු නැත.",
+  "update.prereleases": "පූර්ව නිකුතු ඇතුළත් කරන්න",
+  "update.prereleases_hint": "පූර්ව නිකුතු ලෙස සලකුණු කළ අනුවාද ද ලබා ගන්න.",
+  "update.check": "යාවත්කාලීන සොයන්න",
+  "update.install": "දැන් යාවත්කාලීන කරන්න",
+  "update.status.loading": "යාවත්කාලීන තත්ත්වය කියවමින්…",
+  "update.status.checking": "යාවත්කාලීන සොයා බාගනිමින්…",
+  "update.status.current": "අනුවාදය {current} යාවත්කාලීනයි.",
+  "update.status.unchecked": "අනුවාදය {current}; තවම යාවත්කාලීන සොයා නැත.",
+  "update.status.available": "නව අනුවාදය {version} ඇත.",
+  "update.status.ready": "අනුවාදය {version} බාගෙන අත්සන් තහවුරු කර ඇත.",
+  "update.status.installing": "ස්ථාපකය ආරම්භ විය. Windows අසන විට ඔව් තෝරන්න.",
+  "update.status.error": "යාවත්කාලීනය අසාර්ථකයි: {error}",
+  "update.unsupported.portable": "අතේ ගෙන යා හැකි අනුවාදය තමාම යාවත්කාලීන නොවේ. නිකුතු පිටුවෙන් බාගන්න.",
+  "update.unsupported.managed": "මෙම ස්ථාපනය winget, Chocolatey හෝ පරිපාලක විසින් කළමනාකරණය කරයි; එතැනින් යාවත්කාලීන කරන්න.",
+  "update.unsupported.channel": "පෙරදසුන් ගොඩනැගීම් තමාම යාවත්කාලීන නොවේ."
 }

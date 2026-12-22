@@ -1,110 +1,33 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "狀態與診斷",
-  "action.refresh": "重新整理",
-  "action.restart": "重新啟動輸入引擎",
-  "action.reset_config": "重設設定",
-  "language.hint": "使用 --lang=zh-CN 或 --lang=en-US 啟動以切換語言。",
-  "error.control_missing": "缺少 fcitx5-control.exe，請從安裝程式執行修復。",
-  "error.command": "作業失敗；輸入主流程仍可繼續使用。",
   "nav.general": "輸入法",
   "nav.appearance": "外觀",
-  "nav.theme": "快速鍵",
-  "nav.diagnostics": "更新",
-  "nav.repair": "診斷與修復",
-  "general.startup": "登入 Windows 後自動啟動",
-  "general.input_method": "輸入法",
-  "input.pinyin": "拼音（目前）",
   "appearance.mode": "介面模式",
   "mode.system": "跟隨系統",
   "mode.light": "淺色",
   "mode.dark": "深色",
-  "theme.label": "候選主題",
   "theme.default": "預設主題",
   "theme.builtin.ink": "墨韻",
   "theme.builtin.azure": "蔚藍",
   "theme.builtin.sakura": "櫻花",
   "theme.builtin.nord": "北境",
   "theme.builtin.amber": "琥珀",
-  "theme.library": "主題庫",
-  "theme.source.builtin": "內建",
-  "theme.source.user": "使用者",
-  "theme.source.package": "套件",
-  "theme.detail.source": "來源",
-  "theme.detail.version": "版本",
-  "theme.detail.license": "授權條款",
-  "theme.detail.branches": "分支",
-  "theme.detail.light": "淺色",
-  "theme.detail.dark": "深色",
-  "theme.detail.no_light": "無淺色",
-  "theme.detail.no_dark": "無深色",
-  "theme.detail.editable_fields": "可編輯欄位",
-  "theme.detail.security": "安全性",
-  "theme.security.script_allowed": "允許指令碼掛鉤",
-  "theme.security.script_blocked": "不允許指令碼掛鉤",
-  "theme.security.network_allowed": "允許網路資源",
-  "theme.security.network_blocked": "不允許網路資源",
-  "theme.security.path_scope": "路徑範圍",
-  "theme.security.path_scope.theme_directory": "僅限主題目錄",
-  "theme.security.path_scope.package_directory": "僅限元件套件目錄",
-  "theme.security.path_scope.none": "不允許外部路徑",
-  "theme.action.duplicate": "複製",
-  "theme.action.import": "匯入",
-  "theme.action.export": "匯出",
-  "theme.action.delete": "刪除",
-  "theme.operation.delete_readonly": "內建和元件套件主題為唯讀。請先複製後再編輯。",
-  "theme.operation.duplicated": "主題已複製。",
-  "theme.operation.imported": "主題已匯入。",
-  "theme.operation.exported": "主題已匯出。",
-  "theme.operation.deleted": "主題已刪除。",
-  "theme.dialog.import.title": "匯入主題",
-  "theme.dialog.export.title": "匯出主題",
-  "theme.dialog.delete.title": "刪除主題",
-  "theme.dialog.delete.body": "要刪除這個使用者主題嗎？內建和元件套件主題會保持唯讀。",
-  "theme.detail_limited": "無法讀取完整主題中繼資料。",
-  "font.label": "候選字型",
   "candidate.layout": "候選配置",
   "candidate.automatic": "自動",
   "candidate.vertical": "垂直",
   "candidate.horizontal": "水平",
-  "candidate.scroll": "捲動模式（展開候選格線）",
+  "candidate.scroll": "捲軸",
   "candidate.page_size": "每列／每欄候選數",
-  "candidate.max_width": "候選視窗最大寬度",
-  "candidate.scroll_cell_width": "捲動儲存格寬度",
-  "candidate.font_size": "候選字型大小",
-  "candidate.corner_radius": "候選視窗圓角",
   "candidate.opacity": "候選視窗透明度",
   "candidate.preedit_mode": "預編輯顯示",
-  "preedit.inline": "應用程式內（inline）",
-  "preedit.panel": "候選視窗頂端",
-  "candidate.shadow": "顯示候選視窗陰影",
   "action.apply": "套用",
-  "action.preview": "預覽候選",
-  "action.reset_appearance": "重設外觀",
-  "appearance.more": "更多外觀設定",
-  "action.diagnostics": "重新整理診斷",
-  "action.repair": "修復輸入法",
-  "shortcuts.placeholder": "快速鍵目前由作用中的輸入法管理。此頁面會保留設定工作的鍵盤與焦點導覽。",
-  "status.saved": "設定已安全儲存。",
-  "status.unsaved": "有尚未套用的變更。",
-  "restart.done": "輸入引擎已重新啟動。",
-  "repair.started": "已啟動系統管理員修復流程。",
   "nav.packages": "附加元件與擴充功能",
-  "packages.title": "附加元件與擴充功能",
-  "updates.title": "更新",
   "packages.refresh": "線上重新整理",
-  "packages.install_update": "安裝／更新",
-  "packages.enable_disable": "啟用／停用",
-  "packages.uninstall": "解除安裝",
-  "packages.changed": "外掛變更已套用，且輸入引擎已重新啟動。",
-  "packages.bundled": "（隨附）",
-  "packages.disabled": "（已停用）",
   "packages.state.bundled": "隨附",
   "packages.state.disabled": "已停用",
   "packages.state.enabled": "已啟用",
   "packages.state.update_available": "有可用更新",
-  "packages.state.available_online": "可線上取得",
   "packages.state.trust_failed": "信任失敗",
   "packages.state.incompatible": "不相容",
   "packages.state.pending_restart": "需要重新啟動",
@@ -115,88 +38,27 @@
   "packages.type.translation": "翻譯",
   "packages.type.core": "核心",
   "packages.type.component": "元件",
-  "packages.detail.type": "類型",
-  "packages.detail.repository": "存放庫",
-  "packages.detail.available": "可用",
-  "packages.detail.unavailable": "不可用",
-  "packages.detail.available_version": "可用版本",
-  "packages.detail.installed_version": "已安裝版本",
-  "packages.detail.state": "狀態",
-  "packages.detail.permissions": "權限",
-  "packages.detail.dependencies": "相依性",
-  "packages.detail.config_surface": "設定介面",
-  "packages.detail.source_commit": "原始碼提交",
-  "packages.detail.manifest": "資訊清單 SHA-256",
-  "packages.detail.none": "無",
-  "packages.detail_limited": "無法讀取完整套件中繼資料。",
-  "packages.bundled_readonly": "此元件隨產品提供並經過整體測試；請透過產品更新管理。",
-  "packages.online_unavailable": "隨附元件可使用；尚未佈建受信任的線上存放庫金鑰。",
-  "packages.online_error": "線上存放庫重新整理失敗；仍會顯示本機可用元件。",
   "language.selector": "語言",
   "language.option.system": "跟隨系統",
   "language.option.en-US": "English",
   "language.option.zh-CN": "簡體中文",
   "language.restart_required": "切換後設定視窗會以新語言重新開啟，輸入法的選項說明也隨之切換。",
-  "operation.status.idle": "就緒",
-  "operation.status.running": "處理中…",
-  "operation.status.success": "已完成",
-  "operation.status.warning": "需要注意",
-  "operation.status.failure": "失敗",
-  "operation.settings.operation_inventory": "設定作業透過具型別的 Control 邊界路由，並回報本地化結果。",
-  "operation.input_methods.refresh": "重新整理已啟用的輸入法",
-  "operation.input_methods.set_default": "設為預設輸入法",
-  "operation.appearance.apply": "套用外觀",
-  "operation.appearance.reset": "重設外觀",
-  "operation.packages.refresh_local": "重新整理本機元件",
-  "operation.packages.refresh_online": "重新整理受信任的線上存放庫",
-  "operation.packages.install_update": "安裝或更新選取的元件",
-  "operation.packages.enable_disable": "啟用或停用選取的元件",
-  "operation.packages.remove": "移除選取的元件",
-  "operation.diagnostics.recheck": "重新檢查診斷",
-  "operation.diagnostics.repair": "開始修復",
-  "packages.official_unconfigured": "官方附加元件存放庫尚未設定；隨附元件仍可使用。",
-  "packages.missing_key": "缺少官方存放庫簽章金鑰，或該金鑰不受信任；線上附加元件會保持隱藏。",
-  "packages.trust_failed": "存放庫或套件簽章驗證失敗。",
-  "packages.revoked_key": "存放庫或套件使用已撤銷的金鑰簽署。",
-  "packages.rollback_blocked": "存放庫回復保護已封鎖此中繼資料。",
-  "dialog.reset_appearance.title": "重設外觀",
-  "dialog.reset_appearance.body": "還原預設候選外觀設定。會保留使用者字典、輸入法和套件。",
-  "dialog.remove_package.title": "移除元件",
-  "dialog.remove_package.body": "移除選取的附加元件套件。會保留使用者字典和無關套件。",
-  "dialog.repair.title": "修復 Fcitx5 for Windows Next",
-  "dialog.repair.body": "重新註冊輸入法並還原必要元件。會保留使用者字典和套件資料。",
-  "dialog.language_restart.title": "重新啟動設定",
-  "dialog.language_restart.body": "重新啟動設定以套用所選語言。會保留輸入法資料。",
-  "dialog.trust_failure.title": "存放庫信任失敗",
-  "dialog.trust_failure.body": "無法驗證存放庫或套件簽章。在受信任中繼資料可用前，安裝和更新動作會遭封鎖。",
-  "dialog.button.ok": "確定",
-  "dialog.button.cancel": "取消",
-  "dialog.button.continue": "繼續",
-  "settings.search": "搜尋設定...",
   "settings.input.subtitle": "輸入法、候選視窗與快捷鍵",
   "settings.input.section": "輸入法",
-  "settings.input.profile_hint": "在 Fcitx 內切換輸入引擎，Windows 端維持單一 Fcitx5 設定檔",
   "settings.shortcuts.section": "快捷鍵",
-  "settings.shortcuts.remove": "移除 {key}",
-  "settings.shortcuts.toggle_language": "中英文切換",
-  "settings.shortcuts.toggle_script": "簡繁切換",
-  "settings.shortcuts.toggle_width": "全半形切換",
-  "settings.shortcuts.toggle_punctuation": "標點切換",
   "settings.appearance.subtitle": "主題、排版與候選預覽",
   "settings.theme.section": "主題",
   "settings.theme.choice": "候選視窗主題",
   "settings.theme.choice_hint": "內建、使用者與外掛提供的候選視窗主題",
   "settings.candidate.text_section": "候選文字",
   "settings.candidate.font_size": "字型大小",
-  "settings.candidate.font_size_hint": "候選文字的大小（與裝置無關的像素）",
+  "settings.candidate.font_size_hint": "候選文字的大小",
   "settings.candidate.font": "候選字型",
   "settings.candidate.font_hint": "只影響候選視窗，設定介面的字型不變",
   "settings.candidate.font_theme": "跟隨主題",
   "settings.candidate.opacity": "不透明度",
   "settings.candidate.opacity_hint": "候選視窗的不透明程度",
   "settings.saved": "設定已儲存",
-  "settings.theme.toggle": "切換明暗主題",
-  "settings.placeholder.description": "此頁面目前無法使用。",
   "settings.candidate.section": "候選視窗",
   "settings.candidate.layout_hint": "自動、直排、橫排、卷軸或直排文字",
   "settings.candidate.scroll_direction": "卷軸方向",
@@ -207,19 +69,7 @@
   "settings.candidate.column_direction_hint": "僅直排文字版面可選",
   "settings.candidate.right_to_left": "由右至左",
   "settings.candidate.left_to_right": "由左至右",
-  "settings.candidate.orientation.horizontal": "橫向",
-  "settings.candidate.orientation.vertical": "直向",
-  "settings.candidate.orientation.horizontal_hint": "候選項水平排列，可顯示一列或多列",
-  "settings.candidate.orientation.vertical_hint": "候選項由上而下排列",
-  "settings.candidate.overflow.paging": "分頁",
-  "settings.candidate.overflow.scrolling": "卷軸",
-  "settings.candidate.overflow.wrapping": "自動換行",
-  "settings.candidate.overflow_hint": "候選項超出可視區域時的處理方式",
-  "settings.candidate.writing.horizontal": "橫排文字",
-  "settings.candidate.writing.vertical_rl": "直排文字，由右至左",
-  "settings.candidate.writing.vertical_lr": "直排文字，由左至右",
-  "settings.candidate.writing_hint": "候選文字方向，與版面方向互相獨立",
-  "settings.candidate.page_size_hint": "每頁最多顯示候選數（1–9）",
+  "settings.candidate.page_size_hint": "每頁顯示的候選數",
   "settings.candidate.reset": "重設",
   "settings.candidate.draft_loaded": "變更會立即儲存並生效",
   "settings.candidate.draft_reset": "候選版面已還原為預設值並生效",
@@ -228,8 +78,6 @@
   "settings.plugins.repository.ready": "官方倉庫 · 簽章目錄可用",
   "settings.plugins.repository.unavailable": "官方倉庫 · 無法使用{detail}",
   "settings.plugins.repository.not_downloaded": "官方倉庫 · 尚未下載外掛目錄，請點選「線上重新整理」",
-  "settings.plugins.fallback_category": "擴充功能",
-  "settings.plugins.fallback_metadata": "中繼資料由官方 Control 目錄提供",
   "settings.plugins.operation.list": "讀取",
   "settings.plugins.operation.refresh": "重新整理",
   "settings.plugins.operation.install": "安裝",
@@ -241,189 +89,186 @@
   "settings.plugins.operation.running": "正在對 {id} 執行{operation}",
   "settings.plugins.operation.repairing": "正在修復外掛套件狀態",
   "settings.plugins.catalog_count": "外掛目錄 · {count} 項",
-  "settings.plugins.reference_note": "上游參考：fcitx5-plugins@{commit}\n可用操作與版本皆來自已驗證的 Control 目錄。",
   "settings.plugins.refresh_signed": "正在重新整理已簽章的外掛目錄",
   "settings.plugins.control_reading": "正在透過 fcitx5-control.exe 讀取外掛狀態",
   "settings.plugins.choose_operation": "選取外掛後即可執行受信任的套件操作",
   "settings.plugins.completed": "{operation}完成，已從 Control 讀取 {count} 個 Windows 套件狀態",
   "settings.plugins.operation_failed": "外掛操作「{operation}」失敗",
   "settings.candidate.draft_updated": "{control}已儲存並生效",
-  "settings.input.engine.wubi": "五筆",
-  "settings.input.engine.pinyin": "拼音",
-  "settings.input.engine.rime": "Rime",
-  "settings.input.engine.mozc": "Mozc",
   "settings.appearance.mode_hint": "預設跟隨 Windows 淺色／深色設定；高對比優先",
   "settings.candidate.mode.vertical_text": "直排文字",
   "settings.plugins.error.invalid_id": "外掛套件 ID 無效：{id}",
   "settings.plugins.error.catalog_too_large": "外掛目錄超過大小限制",
   "settings.plugins.error.catalog_version_invalid": "外掛目錄版本或項目數無效",
   "settings.plugins.error.catalog_fields_invalid": "外掛目錄包含無效欄位",
-  "settings.plugins.error.control_unavailable": "外掛服務無法使用"
-  ,"settings.plugins.error.repository_invalid": "外掛倉庫驗證失敗（可能已過期），請稍後重試或更新 Fcitx5"
-  ,"settings.plugins.error.control_failed": "外掛服務出錯：{detail}"
-  ,"settings.input.list_hint": "已啟用的輸入法，「下一個輸入法」快速鍵依此順序輪換。"
-  ,"settings.input.default": "預設"
-  ,"settings.input.make_default": "設為預設"
-  ,"settings.input.unavailable": "未安裝"
-  ,"settings.input.move_up": "上移"
-  ,"settings.input.remove": "移除"
-  ,"settings.input.add": "新增"
-  ,"settings.input.add_hint": "已安裝外掛中的輸入法也會列在這裡。"
-  ,"settings.input.applied": "已儲存，輸入法引擎正在重新啟動。"
-  ,"settings.input.restart_failed": "已儲存，但輸入法引擎重新啟動失敗：{error}"
-  ,"settings.shortcuts.toggle_input_method": "切換鍵盤與預設輸入法"
-  ,"settings.shortcuts.next_input_method": "切換到下一個輸入法"
-  ,"settings.shortcuts.same": "兩個快速鍵不能相同。"
-  ,"settings.startup.section": "啟動"
-  ,"settings.startup.sign_in": "登入時自動啟動"
-  ,"settings.startup.sign_in_hint": "讓市集 (UWP) 應用程式在登入後立即可以輸入。"
-  ,"nav.fcitx": "進階"
-  ,"settings.fcitx.subtitle": "Fcitx 全域選項與各元件設定"
-  ,"settings.fcitx.global": "全域選項"
-  ,"settings.fcitx.global_hint": "Fcitx 本身的行為和快速鍵"
-  ,"settings.fcitx.addons": "元件"
-  ,"settings.fcitx.addons_hint": "有設定項目的輸入法和元件，安裝的外掛也會出現在這裡。"
-  ,"settings.fcitx.open": "設定"
-  ,"settings.fcitx.back": "返回"
-  ,"settings.fcitx.undo": "復原"
-  ,"settings.fcitx.reset": "還原預設值"
-  ,"settings.fcitx.reset_all": "全部還原預設值"
-  ,"settings.fcitx.loading": "正在讀取設定…"
-  ,"settings.fcitx.saved": "已儲存並生效"
-  ,"settings.fcitx.save_failed": "儲存失敗：{error}"
-  ,"settings.fcitx.load_failed": "讀取設定失敗：{error}"
-  ,"settings.fcitx.unsupported": "暫不支援在此修改"
-  ,"settings.fcitx.keys_hint": "多個按鍵以空格分隔"
-  ,"settings.fcitx.lines_hint": "每行一項"
-  ,"settings.fcitx.empty": "沒有可顯示的元件。請確認輸入法正在執行，然後重新讀取。"
-  ,"settings.fcitx.retry": "重新讀取"
-  ,"settings.fcitx.error.engine_unavailable": "輸入法引擎沒有執行"
-  ,"settings.fcitx.error.no_response": "輸入法引擎沒有回應"
-  ,"settings.fcitx.error.invalid": "引擎傳回的設定無法辨識"
-  ,"settings.input.options": "選項"
-  ,"settings.excluded_apps.section": "不使用輸入法的程式"
-  ,"settings.excluded_apps.hint": "每行一個程式名稱，例如 game.exe。這些程式裡按鍵直接輸入英文，適合與輸入法衝突的遊戲。變更對之後啟動的程式生效。"
-  ,"settings.excluded_apps.save_failed": "無法儲存程式清單：{error}"
-  ,"language.relaunch_failed": "語言已儲存，請重新開啟設定視窗查看。"
-  ,"nav.rime": "中州韻"
-  ,"rime.subtitle": "方案選擇、匯入與下載"
-  ,"rime.status.loading": "正在讀取 Rime 資料目錄…"
-  ,"rime.status.engine_failed": "無法連線輸入引擎：{error}"
-  ,"rime.status.no_shared": "沒有找到 Rime 內建的方案，下面只列出匯入的方案。"
-  ,"rime.status.deploying": "正在重新部署 Rime…"
-  ,"rime.status.deployed": "已儲存。Rime 正在部署，幾秒後生效。"
-  ,"rime.status.deploy_failed": "已儲存，但無法通知 Rime 部署：{error}"
-  ,"rime.status.importing": "正在匯入…"
-  ,"rime.status.downloading": "正在下載 {repository}…"
-  ,"rime.status.installed": "已安裝 {files} 個檔案（新增 {schemes} 個方案），在方案列表中打開開關即可使用。"
-  ,"rime.status.nothing_imported": "沒有可匯入的內容：未找到 Rime 方案檔案。"
-  ,"rime.error.engine": "引擎傳回的資料無效"
-  ,"rime.error.keep_one": "至少需要保留一個方案。"
-  ,"rime.error.save": "無法儲存方案列表：{error}"
-  ,"rime.error.import": "匯入失敗：{error}"
-  ,"rime.error.download": "下載失敗：{error}"
-  ,"rime.error.repository": "請輸入 GitHub 倉庫，例如 iDvel/rime-ice。"
-  ,"rime.schemes.section": "輸入方案"
-  ,"rime.schemes.hint": "打開的方案會出現在方案選單（F4 或 Ctrl+`）裡，排在第一位的是預設方案。"
-  ,"rime.schemes.empty": "還沒有方案，可以在下方下載或匯入方案檔案。"
-  ,"rime.schemes.default": "預設"
-  ,"rime.schemes.make_default": "設為預設"
-  ,"rime.schemes.user": "已匯入"
-  ,"rime.plum.section": "取得方案"
-  ,"rime.plum.hint": "像東風破（plum）一樣，從 GitHub 下載方案到你的 Rime 目錄。"
-  ,"rime.plum.install": "安裝"
-  ,"rime.plum.custom_hint": "其他倉庫，如 owner/rime-xxx"
-  ,"rime.recipe.ice": "霧凇拼音"
-  ,"rime.recipe.ice_hint": "詞庫豐富、持續更新的全拼，含多種雙拼"
-  ,"rime.import.section": "從本機匯入"
-  ,"rime.import.hint": "選擇 .schema.yaml / .dict.yaml 檔案、方案倉庫的 ZIP 壓縮檔或整個資料夾，會複製到你的 Rime 目錄。"
-  ,"rime.import.files": "匯入檔案…"
-  ,"rime.import.folder": "匯入資料夾…"
-  ,"rime.import.title": "匯入 Rime 方案"
-  ,"rime.import.filter": "Rime 方案檔案"
-  ,"rime.folder.section": "使用者資料"
-  ,"rime.folder.open": "開啟資料夾"
-  ,"rime.deploy": "重新部署"
-  ,"settings.plugins.installed": "已安裝"
-  ,"settings.plugins.available": "可安裝"
-  ,"settings.plugins.repair_hint": "檢查已安裝的外掛並恢復損壞的檔案"
-  ,"settings.fcitx.group.input_methods": "輸入法"
-  ,"settings.fcitx.group.modules": "功能擴充"
-  ,"settings.fcitx.group.system": "系統"
-  ,"rime.recipe.wanxiang": "萬象拼音"
-  ,"rime.recipe.wanxiang_hint": "全拼與各種雙拼，支援輔助碼，詞庫與語料持續更新"
-  ,"rime.recipe.wanxiang_grammar": "萬象語法模型"
-  ,"rime.recipe.wanxiang_grammar_hint": "萬象自帶模型（約 400 MB）"
-  ,"rime.plum.download": "下載"
-  ,"rime.plum.update": "更新"
-  ,"rime.status.file_installed": "{name} 已下載，點「使用」即可啟用。"
-  ,"rime.recipe.moran": "魔然"
-  ,"rime.recipe.moran_hint": "自然碼雙拼 + 輔助碼（簡體版）"
-  ,"rime.recipe.onion": "洋蔥方案"
-  ,"rime.recipe.onion_hint": "注音、拼音、形碼等多套方案（繁體）"
-  ,"rime.recipe.keytao": "鍵道"
-  ,"rime.recipe.keytao_hint": "星空鍵道，音形結合、適合盲打的高速碼"
-  ,"rime.recipe.wubi06": "新世紀五筆"
-  ,"rime.recipe.wubi06_hint": "新世紀五筆，另含 86/98 五筆、倉頡、粵拼等"
-  ,"rime.recipe.wubi": "Rime 五筆"
-  ,"rime.recipe.wubi_hint": "預設 86 版，附 98、06 碼表，可用拼音反查"
-  ,"rime.recipe.wubi86_jidian": "五筆 86 極點"
-  ,"rime.recipe.wubi86_jidian_hint": "極點碼表的 86 五筆，可五筆拼音混輸"
-  ,"rime.recipe.yuhao_xingchen": "宇浩·星陳"
-  ,"rime.recipe.yuhao_xingchen_hint": "宇浩形碼·星陳版，簡繁通打"
-  ,"rime.recipe.yuhao_guanghua": "宇浩·光華"
-  ,"rime.recipe.yuhao_guanghua_hint": "宇浩形碼·光華版"
-  ,"rime.recipe.yuhao_qingyun": "宇浩·卿雲"
-  ,"rime.recipe.yuhao_qingyun_hint": "宇浩形碼·卿雲版"
-  ,"rime.recipe.yuhao_riyue": "宇浩·日月"
-  ,"rime.recipe.yuhao_riyue_hint": "宇浩形碼·日月版"
-  ,"rime.recipe.yuhao_lingming": "宇浩·靈明"
-  ,"rime.recipe.yuhao_lingming_hint": "宇浩形碼·靈明版"
-  ,"rime.recipe.xmjd6": "星貓鍵道"
-  ,"rime.recipe.xmjd6_hint": "鍵道 6 音形碼，更新頻繁"
-  ,"rime.recipe.eosphoros": "晨星鍵道"
-  ,"rime.recipe.eosphoros_hint": "鍵道 6，約 117 萬詞條（通用完整版）"
-  ,"rime.recipe.snow": "冰雪拼音"
-  ,"rime.recipe.snow_hint": "含冰雪四拼等，帶聲調的頂功拼音"
-  ,"rime.recipe.qwen_grammar": "Qwen 語法模型"
-  ,"rime.recipe.qwen_grammar_hint": "體積小（11 MB），整句準確"
-  ,"rime.grammar.use": "使用"
-  ,"rime.grammar.stop": "停用"
-  ,"rime.grammar.delete": "刪除"
-  ,"rime.grammar.in_use": "使用中"
-  ,"rime.grammar.missing": "檔案缺失"
-  ,"rime.status.grammar_on": "白霜、霧凇、萬象已改用{name}，正在重新部署 Rime…"
-  ,"rime.status.grammar_off": "已停用語法模型，各方案恢復自帶設定，正在重新部署 Rime…"
-  ,"rime.status.file_deleted": "已刪除 {name}。"
-  ,"rime.error.grammar": "無法變更語法模型：{error}"
-  ,"rime.grammar.hint": "語法模型能讓整句輸入更準確。下載後點「使用」，白霜、霧凇、萬象會改用它，並自動重新部署 Rime；點「停用」恢復各方案自帶的設定。"
-  ,"rime.sync.section": "同步使用者資料"
-  ,"rime.sync.hint": "把學到的詞和同步資料夾裡的詞合併，並把設定備份過去。設成 OneDrive 之類的雲端資料夾，在每台電腦上按一次同步即可。"
-  ,"rime.sync.now": "立即同步"
-  ,"rime.sync.choose": "選擇同步資料夾"
-  ,"rime.sync.reset": "恢復預設"
-  ,"rime.sync.pick": "選擇中州韻同步資料夾"
-  ,"rime.status.syncing": "正在背景同步使用者資料…"
-  ,"rime.status.sync_folder": "已變更同步資料夾。"
-  ,"rime.error.sync": "同步失敗：{error}"
-  ,"rime.options": "更多中州韻選項"
-  ,"rime.grammar.section": "語法模型"
-  ,"update.section": "更新"
-  ,"update.automatic": "自動更新"
-  ,"update.automatic_hint": "每天檢查一次新版本，在背景下載並核對官方簽章，下次登入時安裝。安裝時 Windows 會請求一次系統管理員權限，輸入法不用關閉。"
-  ,"update.prereleases": "包含預覽版"
-  ,"update.prereleases_hint": "也接收發布頁上標為預先發行的版本。"
-  ,"update.check": "檢查更新"
-  ,"update.install": "立即更新"
-  ,"update.status.loading": "正在讀取更新狀態…"
-  ,"update.status.checking": "正在檢查並下載更新…"
-  ,"update.status.current": "目前版本 {current}，已是最新。"
-  ,"update.status.unchecked": "目前版本 {current}，尚未檢查更新。"
-  ,"update.status.available": "發現新版本 {version}。"
-  ,"update.status.ready": "新版本 {version} 已下載並通過簽章驗證。"
-  ,"update.status.installing": "安裝程式已啟動，請在 Windows 的提示中選擇「是」。"
-  ,"update.status.error": "更新失敗：{error}"
-  ,"update.unsupported.portable": "可攜版不會自動更新，請從發布頁下載新版本。"
-  ,"update.unsupported.managed": "此安裝由 winget、Chocolatey 或管理員管理，請用它們更新。"
-  ,"update.unsupported.channel": "預覽建置不會自動更新。"
+  "settings.plugins.error.control_unavailable": "外掛服務無法使用",
+  "settings.plugins.error.repository_invalid": "外掛倉庫驗證失敗（可能已過期），請稍後重試或更新 Fcitx5",
+  "settings.plugins.error.control_failed": "外掛服務出錯：{detail}",
+  "settings.plugins.error.network": "無法連線到外掛倉庫，請檢查網路後重試",
+  "settings.plugins.error.elevated": "以系統管理員身分執行時無法下載外掛，請以一般方式開啟設定後重試",
+  "settings.plugins.error.download_rejected": "下載內容未通過驗證，已捨棄，請稍後重試",
+  "settings.input.list_hint": "已啟用的輸入法，「下一個輸入法」快速鍵依此順序輪換。",
+  "settings.input.default": "預設",
+  "settings.input.make_default": "設為預設",
+  "settings.input.unavailable": "未安裝",
+  "settings.input.move_up": "上移",
+  "settings.input.remove": "移除",
+  "settings.input.add": "新增",
+  "settings.input.add_hint": "已安裝外掛中的輸入法也會列在這裡。",
+  "settings.input.applied": "已儲存，輸入法引擎正在重新啟動。",
+  "settings.input.restart_failed": "已儲存，但輸入法引擎重新啟動失敗：{error}",
+  "settings.shortcuts.toggle_input_method": "切換鍵盤與預設輸入法",
+  "settings.shortcuts.next_input_method": "切換到下一個輸入法",
+  "settings.shortcuts.same": "兩個快速鍵不能相同。",
+  "settings.startup.section": "啟動",
+  "settings.startup.sign_in": "登入時自動啟動",
+  "settings.startup.sign_in_hint": "登入後馬上就能在所有應用程式裡輸入，包括市集應用程式。",
+  "nav.fcitx": "進階",
+  "settings.fcitx.subtitle": "Fcitx 全域選項與各元件設定",
+  "settings.fcitx.global": "全域選項",
+  "settings.fcitx.global_hint": "Fcitx 本身的行為和快速鍵",
+  "settings.fcitx.addons_hint": "有設定項目的輸入法和元件，安裝的外掛也會出現在這裡。",
+  "settings.fcitx.open": "設定",
+  "settings.fcitx.back": "返回",
+  "settings.fcitx.undo": "復原",
+  "settings.fcitx.reset": "還原預設值",
+  "settings.fcitx.reset_all": "全部還原預設值",
+  "settings.fcitx.loading": "正在讀取設定…",
+  "settings.fcitx.saved": "已儲存並生效",
+  "settings.fcitx.save_failed": "儲存失敗：{error}",
+  "settings.fcitx.load_failed": "讀取設定失敗：{error}",
+  "settings.fcitx.unsupported": "暫不支援在此修改",
+  "settings.fcitx.keys_hint": "多個按鍵以空格分隔",
+  "settings.fcitx.lines_hint": "每行一項",
+  "settings.fcitx.empty": "沒有可顯示的元件。請確認輸入法正在執行，然後重新讀取。",
+  "settings.fcitx.retry": "重新讀取",
+  "settings.fcitx.error.engine_unavailable": "輸入法引擎沒有執行",
+  "settings.fcitx.error.no_response": "輸入法引擎沒有回應",
+  "settings.fcitx.error.invalid": "引擎傳回的設定無法辨識",
+  "settings.input.options": "選項",
+  "settings.excluded_apps.section": "不使用輸入法的程式",
+  "settings.excluded_apps.hint": "每行一個程式名稱，例如 game.exe。這些程式裡按鍵直接輸入英文，適合與輸入法衝突的遊戲。變更對之後啟動的程式生效。",
+  "settings.excluded_apps.save_failed": "無法儲存程式清單：{error}",
+  "language.relaunch_failed": "語言已儲存，請重新開啟設定視窗查看。",
+  "nav.rime": "中州韻",
+  "rime.subtitle": "方案選擇、匯入與下載",
+  "rime.status.loading": "正在讀取 Rime 資料目錄…",
+  "rime.status.engine_failed": "無法連線輸入引擎：{error}",
+  "rime.status.no_shared": "沒有找到 Rime 內建的方案，下面只列出匯入的方案。",
+  "rime.status.deploying": "正在重新部署 Rime…",
+  "rime.status.deployed": "已儲存。Rime 正在部署，幾秒後生效。",
+  "rime.status.deploy_failed": "已儲存，但無法通知 Rime 部署：{error}",
+  "rime.status.importing": "正在匯入…",
+  "rime.status.downloading": "正在下載 {repository}…",
+  "rime.status.installed": "已安裝 {files} 個檔案（新增 {schemes} 個方案），在方案列表中打開開關即可使用。",
+  "rime.status.nothing_imported": "沒有可匯入的內容：未找到 Rime 方案檔案。",
+  "rime.error.engine": "引擎傳回的資料無效",
+  "rime.error.keep_one": "至少需要保留一個方案。",
+  "rime.error.save": "無法儲存方案列表：{error}",
+  "rime.error.import": "匯入失敗：{error}",
+  "rime.error.download": "下載失敗：{error}",
+  "rime.error.repository": "請輸入 GitHub 倉庫，例如 iDvel/rime-ice。",
+  "rime.schemes.section": "輸入方案",
+  "rime.schemes.hint": "打開的方案會出現在方案選單（F4 或 Ctrl+`）裡，排在第一位的是預設方案。",
+  "rime.schemes.empty": "還沒有方案，可以在下方下載或匯入方案檔案。",
+  "rime.schemes.default": "預設",
+  "rime.schemes.make_default": "設為預設",
+  "rime.schemes.user": "已匯入",
+  "rime.plum.section": "取得方案",
+  "rime.plum.hint": "像東風破（plum）一樣，從 GitHub 下載方案到你的 Rime 目錄。",
+  "rime.plum.install": "安裝",
+  "rime.plum.custom_hint": "其他倉庫，如 owner/rime-xxx",
+  "rime.recipe.ice": "霧凇拼音",
+  "rime.recipe.ice_hint": "詞庫豐富、持續更新的全拼，含多種雙拼",
+  "rime.import.section": "從本機匯入",
+  "rime.import.hint": "選擇 .schema.yaml / .dict.yaml 檔案、方案倉庫的 ZIP 壓縮檔或整個資料夾，會複製到你的 Rime 目錄。",
+  "rime.import.files": "匯入檔案…",
+  "rime.import.folder": "匯入資料夾…",
+  "rime.import.title": "匯入 Rime 方案",
+  "rime.import.filter": "Rime 方案檔案",
+  "rime.folder.section": "使用者資料",
+  "rime.folder.open": "開啟資料夾",
+  "rime.deploy": "重新部署",
+  "settings.plugins.installed": "已安裝",
+  "settings.plugins.available": "可安裝",
+  "settings.plugins.repair_hint": "檢查已安裝的外掛並恢復損壞的檔案",
+  "settings.fcitx.group.input_methods": "輸入法",
+  "settings.fcitx.group.modules": "功能擴充",
+  "settings.fcitx.group.system": "系統",
+  "rime.recipe.wanxiang": "萬象拼音",
+  "rime.recipe.wanxiang_hint": "全拼與各種雙拼，支援輔助碼，詞庫與語料持續更新",
+  "rime.recipe.wanxiang_grammar": "萬象語法模型",
+  "rime.recipe.wanxiang_grammar_hint": "萬象自帶模型（約 400 MB）",
+  "rime.plum.download": "下載",
+  "rime.plum.update": "更新",
+  "rime.status.file_installed": "{name} 已下載，點「使用」即可啟用。",
+  "rime.recipe.moran": "魔然",
+  "rime.recipe.moran_hint": "自然碼雙拼 + 輔助碼（簡體版）",
+  "rime.recipe.onion": "洋蔥方案",
+  "rime.recipe.onion_hint": "注音、拼音、形碼等多套方案（繁體）",
+  "rime.recipe.keytao": "鍵道",
+  "rime.recipe.keytao_hint": "星空鍵道，音形結合、適合盲打的高速碼",
+  "rime.recipe.wubi06": "新世紀五筆",
+  "rime.recipe.wubi06_hint": "新世紀五筆，另含 86/98 五筆、倉頡、粵拼等",
+  "rime.recipe.wubi": "Rime 五筆",
+  "rime.recipe.wubi_hint": "預設 86 版，附 98、06 碼表，可用拼音反查",
+  "rime.recipe.wubi86_jidian": "五筆 86 極點",
+  "rime.recipe.wubi86_jidian_hint": "極點碼表的 86 五筆，可五筆拼音混輸",
+  "rime.recipe.yuhao_xingchen": "宇浩·星陳",
+  "rime.recipe.yuhao_xingchen_hint": "宇浩形碼·星陳版，簡繁通打",
+  "rime.recipe.yuhao_guanghua": "宇浩·光華",
+  "rime.recipe.yuhao_guanghua_hint": "宇浩形碼·光華版",
+  "rime.recipe.yuhao_qingyun": "宇浩·卿雲",
+  "rime.recipe.yuhao_qingyun_hint": "宇浩形碼·卿雲版",
+  "rime.recipe.yuhao_riyue": "宇浩·日月",
+  "rime.recipe.yuhao_riyue_hint": "宇浩形碼·日月版",
+  "rime.recipe.yuhao_lingming": "宇浩·靈明",
+  "rime.recipe.yuhao_lingming_hint": "宇浩形碼·靈明版",
+  "rime.recipe.xmjd6": "星貓鍵道",
+  "rime.recipe.xmjd6_hint": "鍵道 6 音形碼，更新頻繁",
+  "rime.recipe.eosphoros": "晨星鍵道",
+  "rime.recipe.eosphoros_hint": "鍵道 6，約 117 萬詞條（通用完整版）",
+  "rime.recipe.snow": "冰雪拼音",
+  "rime.recipe.snow_hint": "含冰雪四拼等，帶聲調的頂功拼音",
+  "rime.recipe.qwen_grammar": "Qwen 語法模型",
+  "rime.recipe.qwen_grammar_hint": "體積小（11 MB），整句準確",
+  "rime.grammar.use": "使用",
+  "rime.grammar.stop": "停用",
+  "rime.grammar.delete": "刪除",
+  "rime.grammar.in_use": "使用中",
+  "rime.grammar.missing": "檔案缺失",
+  "rime.status.grammar_on": "白霜、霧凇、萬象已改用{name}，正在重新部署 Rime…",
+  "rime.status.grammar_off": "已停用語法模型，各方案恢復自帶設定，正在重新部署 Rime…",
+  "rime.status.file_deleted": "已刪除 {name}。",
+  "rime.error.grammar": "無法變更語法模型：{error}",
+  "rime.grammar.hint": "語法模型能讓整句輸入更準確。下載後點「使用」，白霜、霧凇、萬象會改用它，並自動重新部署 Rime；點「停用」恢復各方案自帶的設定。",
+  "rime.sync.section": "同步使用者資料",
+  "rime.sync.hint": "把學到的詞和同步資料夾裡的詞合併，並把設定備份過去。設成 OneDrive 之類的雲端資料夾，在每台電腦上按一次同步即可。",
+  "rime.sync.now": "立即同步",
+  "rime.sync.choose": "選擇同步資料夾",
+  "rime.sync.reset": "恢復預設",
+  "rime.sync.pick": "選擇中州韻同步資料夾",
+  "rime.status.syncing": "正在背景同步使用者資料…",
+  "rime.status.sync_folder": "已變更同步資料夾。",
+  "rime.error.sync": "同步失敗：{error}",
+  "rime.options": "更多中州韻選項",
+  "rime.grammar.section": "語法模型",
+  "update.section": "更新",
+  "update.automatic": "自動更新",
+  "update.automatic_hint": "每天檢查一次新版本，在背景下載並核對官方簽章，下次登入時安裝。安裝時 Windows 會請求一次系統管理員權限，輸入法不用關閉。",
+  "update.prereleases": "包含預覽版",
+  "update.prereleases_hint": "也接收發布頁上標為預先發行的版本。",
+  "update.check": "檢查更新",
+  "update.install": "立即更新",
+  "update.status.loading": "正在讀取更新狀態…",
+  "update.status.checking": "正在檢查並下載更新…",
+  "update.status.current": "目前版本 {current}，已是最新。",
+  "update.status.unchecked": "目前版本 {current}，尚未檢查更新。",
+  "update.status.available": "發現新版本 {version}。",
+  "update.status.ready": "新版本 {version} 已下載並通過簽章驗證。",
+  "update.status.installing": "安裝程式已啟動，請在 Windows 的提示中選擇「是」。",
+  "update.status.error": "更新失敗：{error}",
+  "update.unsupported.portable": "可攜版不會自動更新，請從發布頁下載新版本。",
+  "update.unsupported.managed": "此安裝由 winget、Chocolatey 或管理員管理，請用它們更新。",
+  "update.unsupported.channel": "預覽建置不會自動更新。"
 }

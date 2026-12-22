@@ -1,110 +1,33 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "状態と診断",
-  "action.refresh": "更新",
-  "action.restart": "入力エンジンを再起動",
-  "action.reset_config": "設定をリセット",
-  "language.hint": "--lang=zh-CN または --lang=en-US で起動すると言語を変更できます。",
-  "error.control_missing": "fcitx5-control.exe がありません。インストーラーから修復を実行してください。",
-  "error.command": "操作に失敗しました。入力は引き続き利用できます。",
   "nav.general": "入力メソッド",
   "nav.appearance": "外観",
-  "nav.theme": "ショートカット",
-  "nav.diagnostics": "更新",
-  "nav.repair": "診断と修復",
-  "general.startup": "Windows サインイン後に起動",
-  "general.input_method": "入力メソッド",
-  "input.pinyin": "ピンイン（現在）",
   "appearance.mode": "外観モード",
   "mode.system": "システム設定を使用",
   "mode.light": "ライト",
   "mode.dark": "ダーク",
-  "theme.label": "候補テーマ",
   "theme.default": "既定のテーマ",
   "theme.builtin.ink": "墨",
   "theme.builtin.azure": "紺碧",
   "theme.builtin.sakura": "桜",
   "theme.builtin.nord": "ノルド",
   "theme.builtin.amber": "琥珀",
-  "theme.library": "テーマ ライブラリ",
-  "theme.source.builtin": "組み込み",
-  "theme.source.user": "ユーザー",
-  "theme.source.package": "パッケージ",
-  "theme.detail.source": "ソース",
-  "theme.detail.version": "バージョン",
-  "theme.detail.license": "ライセンス",
-  "theme.detail.branches": "ブランチ",
-  "theme.detail.light": "ライト",
-  "theme.detail.dark": "ダーク",
-  "theme.detail.no_light": "ライトなし",
-  "theme.detail.no_dark": "ダークなし",
-  "theme.detail.editable_fields": "編集可能な項目",
-  "theme.detail.security": "セキュリティ",
-  "theme.security.script_allowed": "スクリプト フックを許可",
-  "theme.security.script_blocked": "スクリプト フックなし",
-  "theme.security.network_allowed": "ネットワーク資産を許可",
-  "theme.security.network_blocked": "ネットワーク資産なし",
-  "theme.security.path_scope": "パスの範囲",
-  "theme.security.path_scope.theme_directory": "テーマ ディレクトリのみ",
-  "theme.security.path_scope.package_directory": "パッケージ ディレクトリのみ",
-  "theme.security.path_scope.none": "外部パスなし",
-  "theme.action.duplicate": "複製",
-  "theme.action.import": "インポート",
-  "theme.action.export": "エクスポート",
-  "theme.action.delete": "削除",
-  "theme.operation.delete_readonly": "組み込みテーマとパッケージ テーマは読み取り専用です。編集する前に複製してください。",
-  "theme.operation.duplicated": "テーマを複製しました。",
-  "theme.operation.imported": "テーマをインポートしました。",
-  "theme.operation.exported": "テーマをエクスポートしました。",
-  "theme.operation.deleted": "テーマを削除しました。",
-  "theme.dialog.import.title": "テーマをインポート",
-  "theme.dialog.export.title": "テーマをエクスポート",
-  "theme.dialog.delete.title": "テーマを削除",
-  "theme.dialog.delete.body": "このユーザー テーマを削除しますか？組み込みテーマとパッケージ テーマは読み取り専用のままです。",
-  "theme.detail_limited": "詳細なテーマ メタデータを利用できません。",
-  "font.label": "候補フォント",
   "candidate.layout": "候補のレイアウト",
   "candidate.automatic": "自動",
   "candidate.vertical": "縦",
   "candidate.horizontal": "横",
-  "candidate.scroll": "スクロール モード（展開グリッド）",
+  "candidate.scroll": "スクロール",
   "candidate.page_size": "行／列あたりの候補数",
-  "candidate.max_width": "候補ウィンドウの最大幅",
-  "candidate.scroll_cell_width": "スクロール セル幅",
-  "candidate.font_size": "候補フォント サイズ",
-  "candidate.corner_radius": "候補ウィンドウの角丸",
   "candidate.opacity": "候補ウィンドウの不透明度",
   "candidate.preedit_mode": "プレエディット表示",
-  "preedit.inline": "アプリ内（インライン）",
-  "preedit.panel": "候補ウィンドウの上部",
-  "candidate.shadow": "候補ウィンドウの影を表示",
   "action.apply": "適用",
-  "action.preview": "候補をプレビュー",
-  "action.reset_appearance": "外観をリセット",
-  "appearance.more": "その他の外観設定",
-  "action.diagnostics": "診断を更新",
-  "action.repair": "入力メソッドを修復",
-  "shortcuts.placeholder": "ショートカットは現在アクティブな入力メソッドで管理されます。このページでは設定タスクのキーボードとフォーカス操作を維持します。",
-  "status.saved": "設定を安全に保存しました。",
-  "status.unsaved": "未適用の変更があります。",
-  "restart.done": "入力エンジンを再起動しました。",
-  "repair.started": "管理者権限の修復フローを開始しました。",
   "nav.packages": "アドオンと拡張機能",
-  "packages.title": "アドオンと拡張機能",
-  "updates.title": "更新",
   "packages.refresh": "オンラインを更新",
-  "packages.install_update": "インストール／更新",
-  "packages.enable_disable": "有効／無効",
-  "packages.uninstall": "アンインストール",
-  "packages.changed": "プラグインの変更を適用し、入力エンジンを再起動しました。",
-  "packages.bundled": "（同梱）",
-  "packages.disabled": "（無効）",
   "packages.state.bundled": "同梱",
   "packages.state.disabled": "無効",
   "packages.state.enabled": "有効",
   "packages.state.update_available": "更新あり",
-  "packages.state.available_online": "オンラインで利用可能",
   "packages.state.trust_failed": "信頼に失敗",
   "packages.state.incompatible": "互換性なし",
   "packages.state.pending_restart": "再起動が必要",
@@ -115,88 +38,27 @@
   "packages.type.translation": "翻訳",
   "packages.type.core": "コア",
   "packages.type.component": "コンポーネント",
-  "packages.detail.type": "種類",
-  "packages.detail.repository": "リポジトリ",
-  "packages.detail.available": "利用可能",
-  "packages.detail.unavailable": "利用不可",
-  "packages.detail.available_version": "利用可能なバージョン",
-  "packages.detail.installed_version": "インストール済み",
-  "packages.detail.state": "状態",
-  "packages.detail.permissions": "アクセス許可",
-  "packages.detail.dependencies": "依存関係",
-  "packages.detail.config_surface": "設定画面",
-  "packages.detail.source_commit": "ソース コミット",
-  "packages.detail.manifest": "マニフェスト SHA-256",
-  "packages.detail.none": "なし",
-  "packages.detail_limited": "詳細なパッケージ メタデータを利用できません。",
-  "packages.bundled_readonly": "このコンポーネントは製品に同梱され、製品全体でテストされています。製品の更新で管理してください。",
-  "packages.online_unavailable": "同梱コンポーネントは利用できますが、信頼済みオンライン リポジトリのキーはまだ設定されていません。",
-  "packages.online_error": "オンライン リポジトリの更新に失敗しました。ローカルで利用可能なコンポーネントは引き続き表示されます。",
   "language.selector": "言語",
   "language.option.system": "システムに従う",
   "language.option.en-US": "English",
   "language.option.zh-CN": "簡体字中国語",
   "language.restart_required": "切り替えると設定が選んだ言語で開き直し、入力メソッドのオプション表示も切り替わります。",
-  "operation.status.idle": "準備完了",
-  "operation.status.running": "処理中…",
-  "operation.status.success": "完了",
-  "operation.status.warning": "要確認",
-  "operation.status.failure": "失敗",
-  "operation.settings.operation_inventory": "設定操作は型付き Control 境界を経由し、ローカライズされた結果を報告します。",
-  "operation.input_methods.refresh": "有効な入力メソッドを更新",
-  "operation.input_methods.set_default": "既定の入力メソッドに設定",
-  "operation.appearance.apply": "外観を適用",
-  "operation.appearance.reset": "外観をリセット",
-  "operation.packages.refresh_local": "ローカル コンポーネントを更新",
-  "operation.packages.refresh_online": "信頼済みオンライン リポジトリを更新",
-  "operation.packages.install_update": "選択したコンポーネントをインストールまたは更新",
-  "operation.packages.enable_disable": "選択したコンポーネントを有効または無効にする",
-  "operation.packages.remove": "選択したコンポーネントを削除",
-  "operation.diagnostics.recheck": "診断を再確認",
-  "operation.diagnostics.repair": "修復を開始",
-  "packages.official_unconfigured": "公式アドオン リポジトリはまだ設定されていません。同梱コンポーネントは引き続き利用できます。",
-  "packages.missing_key": "公式リポジトリの署名キーがないか、信頼されていません。オンライン アドオンは非表示のままです。",
-  "packages.trust_failed": "リポジトリまたはパッケージの署名検証に失敗しました。",
-  "packages.revoked_key": "リポジトリまたはパッケージは失効したキーで署名されています。",
-  "packages.rollback_blocked": "リポジトリのロールバック保護により、このメタデータはブロックされました。",
-  "dialog.reset_appearance.title": "外観をリセット",
-  "dialog.reset_appearance.body": "既定の候補外観設定に戻します。ユーザー辞書、入力メソッド、パッケージは保持されます。",
-  "dialog.remove_package.title": "コンポーネントを削除",
-  "dialog.remove_package.body": "選択したアドオン パッケージを削除します。ユーザー辞書と無関係なパッケージは保持されます。",
-  "dialog.repair.title": "Fcitx5 for Windows Next を修復",
-  "dialog.repair.body": "入力メソッドを再登録し、必要なコンポーネントを復元します。ユーザー辞書とパッケージ データは保持されます。",
-  "dialog.language_restart.title": "設定を再起動",
-  "dialog.language_restart.body": "選択した言語を適用するため設定を再起動します。入力メソッド データは保持されます。",
-  "dialog.trust_failure.title": "リポジトリの信頼に失敗",
-  "dialog.trust_failure.body": "リポジトリまたはパッケージの署名を検証できませんでした。信頼済みメタデータが利用可能になるまで、インストールと更新はブロックされます。",
-  "dialog.button.ok": "OK",
-  "dialog.button.cancel": "キャンセル",
-  "dialog.button.continue": "続行",
-  "settings.search": "設定を検索...",
   "settings.input.subtitle": "入力メソッド、候補ウィンドウ、ショートカット",
   "settings.input.section": "入力メソッド",
-  "settings.input.profile_hint": "Windows 側の Fcitx5 プロファイルを 1 つに保ち、Fcitx 内でエンジンを切り替えます",
   "settings.shortcuts.section": "ショートカット",
-  "settings.shortcuts.remove": "{key} を削除",
-  "settings.shortcuts.toggle_language": "中国語と英語を切り替え",
-  "settings.shortcuts.toggle_script": "簡体字と繁体字を切り替え",
-  "settings.shortcuts.toggle_width": "全角と半角を切り替え",
-  "settings.shortcuts.toggle_punctuation": "句読点を切り替え",
   "settings.appearance.subtitle": "テーマ、文字組み、候補プレビュー",
   "settings.theme.section": "テーマ",
   "settings.theme.choice": "候補ウィンドウのテーマ",
   "settings.theme.choice_hint": "組み込み・ユーザー・プラグインの候補ウィンドウテーマ",
   "settings.candidate.text_section": "候補の文字",
   "settings.candidate.font_size": "文字サイズ",
-  "settings.candidate.font_size_hint": "候補文字の大きさ（デバイス非依存ピクセル）",
+  "settings.candidate.font_size_hint": "候補文字の大きさ",
   "settings.candidate.font": "候補フォント",
   "settings.candidate.font_hint": "候補ウィンドウだけに適用され、設定画面のフォントは変わりません",
   "settings.candidate.font_theme": "テーマに従う",
   "settings.candidate.opacity": "不透明度",
   "settings.candidate.opacity_hint": "候補ウィンドウの不透明度",
   "settings.saved": "設定を保存しました",
-  "settings.theme.toggle": "ライト/ダークテーマを切り替え",
-  "settings.placeholder.description": "このページはまだ利用できません。",
   "settings.candidate.section": "候補ウィンドウ",
   "settings.candidate.layout_hint": "自動、縦並び、横並び、スクロール、または縦書き",
   "settings.candidate.scroll_direction": "スクロール方向",
@@ -207,19 +69,7 @@
   "settings.candidate.column_direction_hint": "縦書きレイアウトでのみ選択できます",
   "settings.candidate.right_to_left": "右から左",
   "settings.candidate.left_to_right": "左から右",
-  "settings.candidate.orientation.horizontal": "横方向",
-  "settings.candidate.orientation.vertical": "縦方向",
-  "settings.candidate.orientation.horizontal_hint": "候補を横方向に 1 行または複数行で配置します",
-  "settings.candidate.orientation.vertical_hint": "候補を上から下に配置します",
-  "settings.candidate.overflow.paging": "ページ送り",
-  "settings.candidate.overflow.scrolling": "スクロール",
-  "settings.candidate.overflow.wrapping": "自動折り返し",
-  "settings.candidate.overflow_hint": "表示領域を超えた候補の処理方法",
-  "settings.candidate.writing.horizontal": "横書き",
-  "settings.candidate.writing.vertical_rl": "縦書き、右から左",
-  "settings.candidate.writing.vertical_lr": "縦書き、左から右",
-  "settings.candidate.writing_hint": "レイアウト方向とは独立した候補文字の方向",
-  "settings.candidate.page_size_hint": "1 ページあたりの候補数（1～9）",
+  "settings.candidate.page_size_hint": "1 ページに表示する候補数",
   "settings.candidate.reset": "リセット",
   "settings.candidate.draft_loaded": "変更はすぐに保存され適用されます",
   "settings.candidate.draft_reset": "候補レイアウトを既定値に戻しました",
@@ -228,8 +78,6 @@
   "settings.plugins.repository.ready": "公式リポジトリ · 署名済みカタログを利用できます",
   "settings.plugins.repository.unavailable": "公式リポジトリ · 利用不可{detail}",
   "settings.plugins.repository.not_downloaded": "公式リポジトリ · カタログ未取得です。「オンラインを更新」を押してください",
-  "settings.plugins.fallback_category": "アドオン",
-  "settings.plugins.fallback_metadata": "メタデータは公式 Control カタログから提供されます",
   "settings.plugins.operation.list": "一覧表示",
   "settings.plugins.operation.refresh": "更新",
   "settings.plugins.operation.install": "インストール",
@@ -241,189 +89,186 @@
   "settings.plugins.operation.running": "{id} に対して{operation}を実行中",
   "settings.plugins.operation.repairing": "プラグインパッケージの状態を修復中",
   "settings.plugins.catalog_count": "プラグインカタログ · {count} 件",
-  "settings.plugins.reference_note": "上流の参照先: fcitx5-plugins@{commit}\n実行可能な操作とバージョンは、検証済み Control カタログの情報のみを使用します。",
   "settings.plugins.refresh_signed": "署名済みプラグインカタログを更新中",
   "settings.plugins.control_reading": "fcitx5-control.exe からプラグイン状態を読み込み中",
   "settings.plugins.choose_operation": "プラグインを選択すると、信頼済みパッケージ操作を実行できます",
   "settings.plugins.completed": "{operation}が完了し、Control から Windows パッケージ状態を {count} 件読み込みました",
   "settings.plugins.operation_failed": "プラグイン操作 {operation} に失敗しました",
   "settings.candidate.draft_updated": "{control}を保存して適用しました",
-  "settings.input.engine.wubi": "五筆",
-  "settings.input.engine.pinyin": "ピンイン",
-  "settings.input.engine.rime": "Rime",
-  "settings.input.engine.mozc": "Mozc",
   "settings.appearance.mode_hint": "通常は Windows のライト/ダーク設定に従い、ハイコントラストを優先します",
   "settings.candidate.mode.vertical_text": "縦書き",
   "settings.plugins.error.invalid_id": "プラグインパッケージ ID が無効です: {id}",
   "settings.plugins.error.catalog_too_large": "プラグインカタログがサイズ上限を超えています",
   "settings.plugins.error.catalog_version_invalid": "プラグインカタログのバージョンまたは項目数が無効です",
   "settings.plugins.error.catalog_fields_invalid": "プラグインカタログに無効な項目があります",
-  "settings.plugins.error.control_unavailable": "プラグインサービスを利用できません"
-  ,"settings.plugins.error.repository_invalid": "プラグインリポジトリの検証に失敗しました（期限切れの可能性があります）。後で再試行するか、Fcitx5 を更新してください"
-  ,"settings.plugins.error.control_failed": "プラグインサービスでエラーが発生しました: {detail}"
-  ,"settings.input.list_hint": "有効な入力メソッド。「次の入力メソッド」ショートカットはこの順に切り替えます。"
-  ,"settings.input.default": "既定"
-  ,"settings.input.make_default": "既定にする"
-  ,"settings.input.unavailable": "未インストール"
-  ,"settings.input.move_up": "上へ"
-  ,"settings.input.remove": "削除"
-  ,"settings.input.add": "追加"
-  ,"settings.input.add_hint": "インストール済みプラグインの入力メソッドもここに表示されます。"
-  ,"settings.input.applied": "保存しました。入力メソッドエンジンを再起動しています。"
-  ,"settings.input.restart_failed": "保存しましたが、入力メソッドエンジンを再起動できませんでした: {error}"
-  ,"settings.shortcuts.toggle_input_method": "キーボードと既定の入力メソッドを切り替え"
-  ,"settings.shortcuts.next_input_method": "次の入力メソッド"
-  ,"settings.shortcuts.same": "2 つのショートカットは別のキーにしてください。"
-  ,"settings.startup.section": "起動"
-  ,"settings.startup.sign_in": "サインイン時に起動"
-  ,"settings.startup.sign_in_hint": "サインイン直後から Store (UWP) アプリで入力できるようにします。"
-  ,"nav.fcitx": "詳細設定"
-  ,"settings.fcitx.subtitle": "Fcitx の全体設定と各コンポーネントの設定"
-  ,"settings.fcitx.global": "全体設定"
-  ,"settings.fcitx.global_hint": "Fcitx 自体の動作とショートカット"
-  ,"settings.fcitx.addons": "コンポーネント"
-  ,"settings.fcitx.addons_hint": "設定項目のある入力メソッドとコンポーネント。インストールしたプラグインもここに表示されます。"
-  ,"settings.fcitx.open": "設定"
-  ,"settings.fcitx.back": "戻る"
-  ,"settings.fcitx.undo": "元に戻す"
-  ,"settings.fcitx.reset": "既定値に戻す"
-  ,"settings.fcitx.reset_all": "すべて既定値に戻す"
-  ,"settings.fcitx.loading": "設定を読み込んでいます…"
-  ,"settings.fcitx.saved": "保存して適用しました"
-  ,"settings.fcitx.save_failed": "保存できませんでした：{error}"
-  ,"settings.fcitx.load_failed": "設定を読み込めませんでした：{error}"
-  ,"settings.fcitx.unsupported": "ここではまだ変更できません"
-  ,"settings.fcitx.keys_hint": "複数のキーは空白で区切る"
-  ,"settings.fcitx.lines_hint": "1 行に 1 項目"
-  ,"settings.fcitx.empty": "表示できるコンポーネントがありません。入力メソッドが動作していることを確認して再読み込みしてください。"
-  ,"settings.fcitx.retry": "再読み込み"
-  ,"settings.fcitx.error.engine_unavailable": "入力メソッドエンジンが動作していません"
-  ,"settings.fcitx.error.no_response": "入力メソッドエンジンが応答しません"
-  ,"settings.fcitx.error.invalid": "エンジンから読み取れない設定が返されました"
-  ,"settings.input.options": "設定"
-  ,"settings.excluded_apps.section": "入力方式を使わないアプリ"
-  ,"settings.excluded_apps.hint": "1 行に 1 つのプログラム名（例: game.exe）。これらのアプリではキーがそのまま英字を入力します。入力方式と相性の悪いゲーム向けです。この後に起動したアプリから有効です。"
-  ,"settings.excluded_apps.save_failed": "アプリの一覧を保存できません: {error}"
-  ,"language.relaunch_failed": "言語を保存しました。設定を開き直すと反映されます。"
-  ,"nav.rime": "Rime"
-  ,"rime.subtitle": "スキームの選択・取り込み・ダウンロード"
-  ,"rime.status.loading": "Rime のフォルダーを読み込んでいます…"
-  ,"rime.status.engine_failed": "入力エンジンに接続できません：{error}"
-  ,"rime.status.no_shared": "Rime の標準スキームが見つかりません。取り込んだスキームだけを表示します。"
-  ,"rime.status.deploying": "Rime を再デプロイしています…"
-  ,"rime.status.deployed": "保存しました。Rime がデプロイ中で、数秒で反映されます。"
-  ,"rime.status.deploy_failed": "保存しましたが、Rime にデプロイを指示できません：{error}"
-  ,"rime.status.importing": "取り込んでいます…"
-  ,"rime.status.downloading": "{repository} をダウンロードしています…"
-  ,"rime.status.installed": "{files} 個のファイルを取り込みました（新しいスキーム {schemes} 個）。スキーム一覧でオンにすると使えます。"
-  ,"rime.status.nothing_imported": "取り込むものがありません：Rime のスキームファイルが見つかりません。"
-  ,"rime.error.engine": "エンジンの応答が不正です"
-  ,"rime.error.keep_one": "少なくとも 1 つのスキームをオンにしてください。"
-  ,"rime.error.save": "スキーム一覧を保存できません：{error}"
-  ,"rime.error.import": "取り込みに失敗しました：{error}"
-  ,"rime.error.download": "ダウンロードに失敗しました：{error}"
-  ,"rime.error.repository": "iDvel/rime-ice のような GitHub リポジトリを入力してください。"
-  ,"rime.schemes.section": "スキーム"
-  ,"rime.schemes.hint": "オンのスキームはスキーム切り替え（F4 または Ctrl+`）に表示され、先頭が起動時のスキームになります。"
-  ,"rime.schemes.empty": "スキームがありません。下でダウンロードするか、ファイルを取り込んでください。"
-  ,"rime.schemes.default": "既定"
-  ,"rime.schemes.make_default": "既定にする"
-  ,"rime.schemes.user": "取り込み済み"
-  ,"rime.plum.section": "スキーマを入手"
-  ,"rime.plum.hint": "Rime のインストーラー東風破（plum）と同じく、GitHub からスキームを Rime フォルダーにダウンロードします。"
-  ,"rime.plum.install": "インストール"
-  ,"rime.plum.custom_hint": "他のリポジトリ（例：owner/rime-xxx）"
-  ,"rime.recipe.ice": "雾凇拼音（Rime Ice）"
-  ,"rime.recipe.ice_hint": "語彙が豊富で更新が続くピンイン（双拼も含む）"
-  ,"rime.import.section": "この PC から読み込む"
-  ,"rime.import.hint": ".schema.yaml / .dict.yaml ファイル、スキームの ZIP、またはフォルダーを選ぶと Rime フォルダーにコピーします。"
-  ,"rime.import.files": "ファイルを取り込む…"
-  ,"rime.import.folder": "フォルダーを取り込む…"
-  ,"rime.import.title": "Rime スキームの取り込み"
-  ,"rime.import.filter": "Rime スキームファイル"
-  ,"rime.folder.section": "ユーザーデータ"
-  ,"rime.folder.open": "フォルダーを開く"
-  ,"rime.deploy": "再デプロイ"
-  ,"settings.plugins.installed": "インストール済み"
-  ,"settings.plugins.available": "インストール可能"
-  ,"settings.plugins.repair_hint": "インストール済みプラグインを確認し、壊れたファイルを修復します"
-  ,"settings.fcitx.group.input_methods": "入力メソッド"
-  ,"settings.fcitx.group.modules": "機能"
-  ,"settings.fcitx.group.system": "システム"
-  ,"rime.recipe.wanxiang": "万象拼音"
-  ,"rime.recipe.wanxiang_hint": "全拼と各種双拼に対応し、補助コードも使える"
-  ,"rime.recipe.wanxiang_grammar": "万象文法モデル"
-  ,"rime.recipe.wanxiang_grammar_hint": "万象の標準モデル（約 400 MB）"
-  ,"rime.plum.download": "ダウンロード"
-  ,"rime.plum.update": "更新"
-  ,"rime.status.file_installed": "{name} をダウンロードしました。「使用」で有効にできます。"
-  ,"rime.recipe.moran": "魔然"
-  ,"rime.recipe.moran_hint": "自然碼双拼と補助コード（簡体字版）"
-  ,"rime.recipe.onion": "洋葱方案"
-  ,"rime.recipe.onion_hint": "注音・拼音・字形入力など繁体字向けの方案集"
-  ,"rime.recipe.keytao": "键道"
-  ,"rime.recipe.keytao_hint": "星空键道：音と字形を組み合わせた高速入力コード"
-  ,"rime.recipe.wubi06": "新世紀五筆"
-  ,"rime.recipe.wubi06_hint": "新世紀五筆。86/98 五筆、倉頡、粤拼なども収録"
-  ,"rime.recipe.wubi": "Rime 五筆"
-  ,"rime.recipe.wubi_hint": "既定は 86 版。98・06 版の表と拼音逆引き付き"
-  ,"rime.recipe.wubi86_jidian": "五筆 86 極点"
-  ,"rime.recipe.wubi86_jidian_hint": "極点コード表の 86 五筆。拼音との混合入力も可"
-  ,"rime.recipe.yuhao_xingchen": "宇浩·星陳"
-  ,"rime.recipe.yuhao_xingchen_hint": "宇浩字形コード・星陳版（簡繁混合）"
-  ,"rime.recipe.yuhao_guanghua": "宇浩·光華"
-  ,"rime.recipe.yuhao_guanghua_hint": "宇浩字形コード・光華版"
-  ,"rime.recipe.yuhao_qingyun": "宇浩·卿雲"
-  ,"rime.recipe.yuhao_qingyun_hint": "宇浩字形コード・卿雲版"
-  ,"rime.recipe.yuhao_riyue": "宇浩·日月"
-  ,"rime.recipe.yuhao_riyue_hint": "宇浩字形コード・日月版"
-  ,"rime.recipe.yuhao_lingming": "宇浩·靈明"
-  ,"rime.recipe.yuhao_lingming_hint": "宇浩字形コード・靈明版"
-  ,"rime.recipe.xmjd6": "星猫键道"
-  ,"rime.recipe.xmjd6_hint": "键道 6 の音形コード。頻繁に更新"
-  ,"rime.recipe.eosphoros": "晨星键道"
-  ,"rime.recipe.eosphoros_hint": "键道 6、約 117 万語（完全版）"
-  ,"rime.recipe.snow": "冰雪拼音"
-  ,"rime.recipe.snow_hint": "冰雪四拼などを収録。声調付きの自動確定拼音"
-  ,"rime.recipe.qwen_grammar": "Qwen 文法モデル"
-  ,"rime.recipe.qwen_grammar_hint": "小さく（11 MB）、文変換が正確"
-  ,"rime.grammar.use": "使用"
-  ,"rime.grammar.stop": "停止"
-  ,"rime.grammar.delete": "削除"
-  ,"rime.grammar.in_use": "使用中"
-  ,"rime.grammar.missing": "ファイルなし"
-  ,"rime.status.grammar_on": "白霜・霧凇・万象で{name}を使用します。Rime を再デプロイしています…"
-  ,"rime.status.grammar_off": "文法モデルを停止し、各方案は元の設定に戻りました。Rime を再デプロイしています…"
-  ,"rime.status.file_deleted": "{name} を削除しました。"
-  ,"rime.error.grammar": "文法モデルを変更できません：{error}"
-  ,"rime.grammar.hint": "文法モデルで文変換がより正確になります。ダウンロード後「使用」を選ぶと白霜・霧凇・万象が切り替わり、Rime を再デプロイします。「停止」で各方案の元の設定に戻ります。"
-  ,"rime.sync.section": "ユーザーデータの同期"
-  ,"rime.sync.hint": "学習した語を同期フォルダーの内容と統合し、設定もそこへバックアップします。OneDrive などのクラウドフォルダーを指定し、各 PC で同期してください。"
-  ,"rime.sync.now": "今すぐ同期"
-  ,"rime.sync.choose": "同期フォルダーを選択"
-  ,"rime.sync.reset": "既定に戻す"
-  ,"rime.sync.pick": "Rime の同期フォルダーを選択"
-  ,"rime.status.syncing": "バックグラウンドでユーザーデータを同期しています…"
-  ,"rime.status.sync_folder": "同期フォルダーを変更しました。"
-  ,"rime.error.sync": "同期に失敗しました：{error}"
-  ,"rime.options": "Rime のその他のオプション"
-  ,"rime.grammar.section": "文法モデル"
-  ,"update.section": "アップデート"
-  ,"update.automatic": "自動アップデート"
-  ,"update.automatic_hint": "1 日 1 回新しいバージョンを確認し、バックグラウンドでダウンロードして公式署名を検証し、次回サインイン時にインストールします。Windows が管理者の承認を 1 回求めます。入力メソッドは閉じる必要はありません。"
-  ,"update.prereleases": "プレリリースを含める"
-  ,"update.prereleases_hint": "リリースページでプレリリースとされたバージョンも受け取ります。"
-  ,"update.check": "アップデートを確認"
-  ,"update.install": "今すぐアップデート"
-  ,"update.status.loading": "アップデートの状態を読み込んでいます…"
-  ,"update.status.checking": "アップデートを確認してダウンロードしています…"
-  ,"update.status.current": "バージョン {current} は最新です。"
-  ,"update.status.unchecked": "バージョン {current}。まだアップデートを確認していません。"
-  ,"update.status.available": "新しいバージョン {version} があります。"
-  ,"update.status.ready": "バージョン {version} をダウンロードし、署名を検証しました。"
-  ,"update.status.installing": "セットアップを開始しました。Windows の確認で［はい］を選んでください。"
-  ,"update.status.error": "アップデートに失敗しました: {error}"
-  ,"update.unsupported.portable": "ポータブル版は自動でアップデートしません。リリースページから新しいバージョンをダウンロードしてください。"
-  ,"update.unsupported.managed": "このインストールは winget、Chocolatey または管理者が管理しています。そちらでアップデートしてください。"
-  ,"update.unsupported.channel": "プレビュービルドは自動でアップデートしません。"
+  "settings.plugins.error.control_unavailable": "プラグインサービスを利用できません",
+  "settings.plugins.error.repository_invalid": "プラグインリポジトリの検証に失敗しました（期限切れの可能性があります）。後で再試行するか、Fcitx5 を更新してください",
+  "settings.plugins.error.control_failed": "プラグインサービスでエラーが発生しました: {detail}",
+  "settings.plugins.error.network": "プラグインリポジトリに接続できません。ネットワークを確認して、もう一度お試しください。",
+  "settings.plugins.error.elevated": "管理者として実行中はプラグインをダウンロードできません。設定を通常どおり開いて、もう一度お試しください。",
+  "settings.plugins.error.download_rejected": "ダウンロードした内容は検証に失敗したため破棄されました。後でもう一度お試しください。",
+  "settings.input.list_hint": "有効な入力メソッド。「次の入力メソッド」ショートカットはこの順に切り替えます。",
+  "settings.input.default": "既定",
+  "settings.input.make_default": "既定にする",
+  "settings.input.unavailable": "未インストール",
+  "settings.input.move_up": "上へ",
+  "settings.input.remove": "削除",
+  "settings.input.add": "追加",
+  "settings.input.add_hint": "インストール済みプラグインの入力メソッドもここに表示されます。",
+  "settings.input.applied": "保存しました。入力メソッドエンジンを再起動しています。",
+  "settings.input.restart_failed": "保存しましたが、入力メソッドエンジンを再起動できませんでした: {error}",
+  "settings.shortcuts.toggle_input_method": "キーボードと既定の入力メソッドを切り替え",
+  "settings.shortcuts.next_input_method": "次の入力メソッド",
+  "settings.shortcuts.same": "2 つのショートカットは別のキーにしてください。",
+  "settings.startup.section": "起動",
+  "settings.startup.sign_in": "サインイン時に起動",
+  "settings.startup.sign_in_hint": "サインイン直後から、ストア アプリを含むすべてのアプリで入力できます。",
+  "nav.fcitx": "詳細設定",
+  "settings.fcitx.subtitle": "Fcitx の全体設定と各コンポーネントの設定",
+  "settings.fcitx.global": "全体設定",
+  "settings.fcitx.global_hint": "Fcitx 自体の動作とショートカット",
+  "settings.fcitx.addons_hint": "設定項目のある入力メソッドとコンポーネント。インストールしたプラグインもここに表示されます。",
+  "settings.fcitx.open": "設定",
+  "settings.fcitx.back": "戻る",
+  "settings.fcitx.undo": "元に戻す",
+  "settings.fcitx.reset": "既定値に戻す",
+  "settings.fcitx.reset_all": "すべて既定値に戻す",
+  "settings.fcitx.loading": "設定を読み込んでいます…",
+  "settings.fcitx.saved": "保存して適用しました",
+  "settings.fcitx.save_failed": "保存できませんでした：{error}",
+  "settings.fcitx.load_failed": "設定を読み込めませんでした：{error}",
+  "settings.fcitx.unsupported": "ここではまだ変更できません",
+  "settings.fcitx.keys_hint": "複数のキーは空白で区切る",
+  "settings.fcitx.lines_hint": "1 行に 1 項目",
+  "settings.fcitx.empty": "表示できるコンポーネントがありません。入力メソッドが動作していることを確認して再読み込みしてください。",
+  "settings.fcitx.retry": "再読み込み",
+  "settings.fcitx.error.engine_unavailable": "入力メソッドエンジンが動作していません",
+  "settings.fcitx.error.no_response": "入力メソッドエンジンが応答しません",
+  "settings.fcitx.error.invalid": "エンジンから読み取れない設定が返されました",
+  "settings.input.options": "設定",
+  "settings.excluded_apps.section": "入力方式を使わないアプリ",
+  "settings.excluded_apps.hint": "1 行に 1 つのプログラム名（例: game.exe）。これらのアプリではキーがそのまま英字を入力します。入力方式と相性の悪いゲーム向けです。この後に起動したアプリから有効です。",
+  "settings.excluded_apps.save_failed": "アプリの一覧を保存できません: {error}",
+  "language.relaunch_failed": "言語を保存しました。設定を開き直すと反映されます。",
+  "nav.rime": "Rime",
+  "rime.subtitle": "スキームの選択・取り込み・ダウンロード",
+  "rime.status.loading": "Rime のフォルダーを読み込んでいます…",
+  "rime.status.engine_failed": "入力エンジンに接続できません：{error}",
+  "rime.status.no_shared": "Rime の標準スキームが見つかりません。取り込んだスキームだけを表示します。",
+  "rime.status.deploying": "Rime を再デプロイしています…",
+  "rime.status.deployed": "保存しました。Rime がデプロイ中で、数秒で反映されます。",
+  "rime.status.deploy_failed": "保存しましたが、Rime にデプロイを指示できません：{error}",
+  "rime.status.importing": "取り込んでいます…",
+  "rime.status.downloading": "{repository} をダウンロードしています…",
+  "rime.status.installed": "{files} 個のファイルを取り込みました（新しいスキーム {schemes} 個）。スキーム一覧でオンにすると使えます。",
+  "rime.status.nothing_imported": "取り込むものがありません：Rime のスキームファイルが見つかりません。",
+  "rime.error.engine": "エンジンの応答が不正です",
+  "rime.error.keep_one": "少なくとも 1 つのスキームをオンにしてください。",
+  "rime.error.save": "スキーム一覧を保存できません：{error}",
+  "rime.error.import": "取り込みに失敗しました：{error}",
+  "rime.error.download": "ダウンロードに失敗しました：{error}",
+  "rime.error.repository": "iDvel/rime-ice のような GitHub リポジトリを入力してください。",
+  "rime.schemes.section": "スキーム",
+  "rime.schemes.hint": "オンのスキームはスキーム切り替え（F4 または Ctrl+`）に表示され、先頭が起動時のスキームになります。",
+  "rime.schemes.empty": "スキームがありません。下でダウンロードするか、ファイルを取り込んでください。",
+  "rime.schemes.default": "既定",
+  "rime.schemes.make_default": "既定にする",
+  "rime.schemes.user": "取り込み済み",
+  "rime.plum.section": "スキーマを入手",
+  "rime.plum.hint": "Rime のインストーラー東風破（plum）と同じく、GitHub からスキームを Rime フォルダーにダウンロードします。",
+  "rime.plum.install": "インストール",
+  "rime.plum.custom_hint": "他のリポジトリ（例：owner/rime-xxx）",
+  "rime.recipe.ice": "雾凇拼音（Rime Ice）",
+  "rime.recipe.ice_hint": "語彙が豊富で更新が続くピンイン（双拼も含む）",
+  "rime.import.section": "この PC から読み込む",
+  "rime.import.hint": ".schema.yaml / .dict.yaml ファイル、スキームの ZIP、またはフォルダーを選ぶと Rime フォルダーにコピーします。",
+  "rime.import.files": "ファイルを取り込む…",
+  "rime.import.folder": "フォルダーを取り込む…",
+  "rime.import.title": "Rime スキームの取り込み",
+  "rime.import.filter": "Rime スキームファイル",
+  "rime.folder.section": "ユーザーデータ",
+  "rime.folder.open": "フォルダーを開く",
+  "rime.deploy": "再デプロイ",
+  "settings.plugins.installed": "インストール済み",
+  "settings.plugins.available": "インストール可能",
+  "settings.plugins.repair_hint": "インストール済みプラグインを確認し、壊れたファイルを修復します",
+  "settings.fcitx.group.input_methods": "入力メソッド",
+  "settings.fcitx.group.modules": "機能",
+  "settings.fcitx.group.system": "システム",
+  "rime.recipe.wanxiang": "万象拼音",
+  "rime.recipe.wanxiang_hint": "全拼と各種双拼に対応し、補助コードも使える",
+  "rime.recipe.wanxiang_grammar": "万象文法モデル",
+  "rime.recipe.wanxiang_grammar_hint": "万象の標準モデル（約 400 MB）",
+  "rime.plum.download": "ダウンロード",
+  "rime.plum.update": "更新",
+  "rime.status.file_installed": "{name} をダウンロードしました。「使用」で有効にできます。",
+  "rime.recipe.moran": "魔然",
+  "rime.recipe.moran_hint": "自然碼双拼と補助コード（簡体字版）",
+  "rime.recipe.onion": "洋葱方案",
+  "rime.recipe.onion_hint": "注音・拼音・字形入力など繁体字向けの方案集",
+  "rime.recipe.keytao": "键道",
+  "rime.recipe.keytao_hint": "星空键道：音と字形を組み合わせた高速入力コード",
+  "rime.recipe.wubi06": "新世紀五筆",
+  "rime.recipe.wubi06_hint": "新世紀五筆。86/98 五筆、倉頡、粤拼なども収録",
+  "rime.recipe.wubi": "Rime 五筆",
+  "rime.recipe.wubi_hint": "既定は 86 版。98・06 版の表と拼音逆引き付き",
+  "rime.recipe.wubi86_jidian": "五筆 86 極点",
+  "rime.recipe.wubi86_jidian_hint": "極点コード表の 86 五筆。拼音との混合入力も可",
+  "rime.recipe.yuhao_xingchen": "宇浩·星陳",
+  "rime.recipe.yuhao_xingchen_hint": "宇浩字形コード・星陳版（簡繁混合）",
+  "rime.recipe.yuhao_guanghua": "宇浩·光華",
+  "rime.recipe.yuhao_guanghua_hint": "宇浩字形コード・光華版",
+  "rime.recipe.yuhao_qingyun": "宇浩·卿雲",
+  "rime.recipe.yuhao_qingyun_hint": "宇浩字形コード・卿雲版",
+  "rime.recipe.yuhao_riyue": "宇浩·日月",
+  "rime.recipe.yuhao_riyue_hint": "宇浩字形コード・日月版",
+  "rime.recipe.yuhao_lingming": "宇浩·靈明",
+  "rime.recipe.yuhao_lingming_hint": "宇浩字形コード・靈明版",
+  "rime.recipe.xmjd6": "星猫键道",
+  "rime.recipe.xmjd6_hint": "键道 6 の音形コード。頻繁に更新",
+  "rime.recipe.eosphoros": "晨星键道",
+  "rime.recipe.eosphoros_hint": "键道 6、約 117 万語（完全版）",
+  "rime.recipe.snow": "冰雪拼音",
+  "rime.recipe.snow_hint": "冰雪四拼などを収録。声調付きの自動確定拼音",
+  "rime.recipe.qwen_grammar": "Qwen 文法モデル",
+  "rime.recipe.qwen_grammar_hint": "小さく（11 MB）、文変換が正確",
+  "rime.grammar.use": "使用",
+  "rime.grammar.stop": "停止",
+  "rime.grammar.delete": "削除",
+  "rime.grammar.in_use": "使用中",
+  "rime.grammar.missing": "ファイルなし",
+  "rime.status.grammar_on": "白霜・霧凇・万象で{name}を使用します。Rime を再デプロイしています…",
+  "rime.status.grammar_off": "文法モデルを停止し、各方案は元の設定に戻りました。Rime を再デプロイしています…",
+  "rime.status.file_deleted": "{name} を削除しました。",
+  "rime.error.grammar": "文法モデルを変更できません：{error}",
+  "rime.grammar.hint": "文法モデルで文変換がより正確になります。ダウンロード後「使用」を選ぶと白霜・霧凇・万象が切り替わり、Rime を再デプロイします。「停止」で各方案の元の設定に戻ります。",
+  "rime.sync.section": "ユーザーデータの同期",
+  "rime.sync.hint": "学習した語を同期フォルダーの内容と統合し、設定もそこへバックアップします。OneDrive などのクラウドフォルダーを指定し、各 PC で同期してください。",
+  "rime.sync.now": "今すぐ同期",
+  "rime.sync.choose": "同期フォルダーを選択",
+  "rime.sync.reset": "既定に戻す",
+  "rime.sync.pick": "Rime の同期フォルダーを選択",
+  "rime.status.syncing": "バックグラウンドでユーザーデータを同期しています…",
+  "rime.status.sync_folder": "同期フォルダーを変更しました。",
+  "rime.error.sync": "同期に失敗しました：{error}",
+  "rime.options": "Rime のその他のオプション",
+  "rime.grammar.section": "文法モデル",
+  "update.section": "アップデート",
+  "update.automatic": "自動アップデート",
+  "update.automatic_hint": "1 日 1 回新しいバージョンを確認し、バックグラウンドでダウンロードして公式署名を検証し、次回サインイン時にインストールします。Windows が管理者の承認を 1 回求めます。入力メソッドは閉じる必要はありません。",
+  "update.prereleases": "プレリリースを含める",
+  "update.prereleases_hint": "リリースページでプレリリースとされたバージョンも受け取ります。",
+  "update.check": "アップデートを確認",
+  "update.install": "今すぐアップデート",
+  "update.status.loading": "アップデートの状態を読み込んでいます…",
+  "update.status.checking": "アップデートを確認してダウンロードしています…",
+  "update.status.current": "バージョン {current} は最新です。",
+  "update.status.unchecked": "バージョン {current}。まだアップデートを確認していません。",
+  "update.status.available": "新しいバージョン {version} があります。",
+  "update.status.ready": "バージョン {version} をダウンロードし、署名を検証しました。",
+  "update.status.installing": "セットアップを開始しました。Windows の確認で［はい］を選んでください。",
+  "update.status.error": "アップデートに失敗しました: {error}",
+  "update.unsupported.portable": "ポータブル版は自動でアップデートしません。リリースページから新しいバージョンをダウンロードしてください。",
+  "update.unsupported.managed": "このインストールは winget、Chocolatey または管理者が管理しています。そちらでアップデートしてください。",
+  "update.unsupported.channel": "プレビュービルドは自動でアップデートしません。"
 }
