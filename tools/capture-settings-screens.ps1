@@ -146,7 +146,13 @@ function Stop-PortableProcesses {
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+# Hosted runners start at 1024x768, smaller than the Settings window.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Write-Warning "Display resolution unchanged: $_" }
+
 try {
+  # The engine reads the language when it starts.
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $configPath) | Out-Null
+  Invoke-Config @('set', 'ui.language', $Locale)
   & (Join-Path $root 'bin/fcitx5-updater.exe') --materialize-runtime-generation $root | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Portable runtime materialization failed.' }
   Start-Process -FilePath (Join-Path $root 'bin/fcitx5-launcher.exe') -ArgumentList '--background' | Out-Null
@@ -159,7 +165,6 @@ try {
   }
   if (-not $ready) { Write-Warning 'The input method service did not answer; capturing Settings without it.' }
 
-  Invoke-Config @('set', 'ui.language', $Locale)
   foreach ($mode in @('light', 'dark')) {
     Invoke-Config @('set', 'appearance.mode', $mode)
     Start-Process -FilePath $settings | Out-Null
