@@ -80,9 +80,8 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "--status|--diagnostics-plan|--restart-engine|--validate-config FILE|--apply-config FILE|",
     "--reset-config|--get-startup|--set-startup enabled|disabled|",
     "--get-input-methods|--set-input-method ID|--shutdown|--retire-generations|",
-    "--themes-list|--themes-detail ID|--themes-export ID|--themes-export-to ID FILE|",
+    "--themes-list|--themes-detail ID|",
     "--themes-import FILE|--themes-check FILE|--themes-convert FILE|",
-    "--themes-duplicate SOURCE_ID NEW_ID|--themes-delete ID|",
     "--addons-list|",
     "--packages-list|--packages-detail ID|--packages-refresh [HTTPS_BASE]|",
     "--packages-install ID|--packages-update ID|",
@@ -790,42 +789,6 @@ fn theme_operation_error(status: i32) -> &'static str {
     }
 }
 
-fn theme_install_root() -> Result<PathBuf, &'static str> {
-    control_install_root().map_err(|_| "unable to resolve installation root")
-}
-
-pub fn control_theme_export(data_root: &std::path::Path, id: &str) -> Result<String, &'static str> {
-    control_theme_export_for_paths(&theme_install_root()?, data_root, id)
-}
-
-pub fn control_theme_export_for_paths(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    id: &str,
-) -> Result<String, &'static str> {
-    let bytes = export_theme(install_root, data_root, id).map_err(theme_operation_error)?;
-    String::from_utf8(bytes).map_err(|_| "theme is not UTF-8")
-}
-
-pub fn control_theme_export_to(
-    data_root: &std::path::Path,
-    id: &str,
-    destination: &std::path::Path,
-) -> Result<String, &'static str> {
-    control_theme_export_to_for_paths(&theme_install_root()?, data_root, id, destination)
-}
-
-pub fn control_theme_export_to_for_paths(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    id: &str,
-    destination: &std::path::Path,
-) -> Result<String, &'static str> {
-    let bytes = export_theme_to_file(install_root, data_root, id, destination)
-        .map_err(theme_operation_error)?;
-    String::from_utf8(bytes).map_err(|_| "unable to format theme operation")
-}
-
 /// Checks a theme file the way the candidate window loads it and returns a line-per-finding
 /// report with whether the theme is usable.
 ///
@@ -914,30 +877,6 @@ pub fn control_theme_import_for_paths(
     source: &std::path::Path,
 ) -> Result<String, &'static str> {
     let bytes = import_theme(data_root, source).map_err(theme_operation_error)?;
-    String::from_utf8(bytes).map_err(|_| "unable to format theme operation")
-}
-
-pub fn control_theme_duplicate(
-    data_root: &std::path::Path,
-    source_id: &str,
-    new_id: &str,
-) -> Result<String, &'static str> {
-    control_theme_duplicate_for_paths(&theme_install_root()?, data_root, source_id, new_id)
-}
-
-pub fn control_theme_duplicate_for_paths(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    source_id: &str,
-    new_id: &str,
-) -> Result<String, &'static str> {
-    let bytes = duplicate_theme(install_root, data_root, source_id, new_id)
-        .map_err(theme_operation_error)?;
-    String::from_utf8(bytes).map_err(|_| "unable to format theme operation")
-}
-
-pub fn control_theme_delete(data_root: &std::path::Path, id: &str) -> Result<String, &'static str> {
-    let bytes = delete_theme(data_root, id).map_err(theme_operation_error)?;
     String::from_utf8(bytes).map_err(|_| "unable to format theme operation")
 }
 
@@ -1876,25 +1815,6 @@ fn theme_file_path(theme_dir: &std::path::Path) -> Option<PathBuf> {
     Some(theme_dir.join(THEME_FILE_NAME))
 }
 
-fn resolve_theme_path(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    requested_id: &str,
-    builtin: bool,
-) -> Option<PathBuf> {
-    if builtin {
-        return fcitx5_config_core::builtin_theme_file(install_root, requested_id);
-    }
-    if !theme_id_valid(requested_id) {
-        return None;
-    }
-    Some(
-        user_themes_dir(data_root)?
-            .join(requested_id)
-            .join(THEME_FILE_NAME),
-    )
-}
-
 fn user_theme_file(data_root: &std::path::Path, id: &str) -> Option<PathBuf> {
     if !theme_id_valid(id) {
         return None;
@@ -1931,36 +1851,6 @@ fn validate_theme_import_text(text: &[u8]) -> Result<ThemeSummary, i32> {
     Ok(summary)
 }
 
-fn rewrite_theme_id(text: &[u8], new_id: &str) -> Option<Vec<u8>> {
-    if !theme_id_valid(new_id) {
-        return None;
-    }
-    let mut document = parse_theme_document(text)?;
-    let metadata = document["theme"].as_table_mut()?;
-    metadata["id"] = toml_edit::value(new_id);
-    Some(document.to_string().into_bytes())
-}
-
-fn export_theme(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    id: &str,
-) -> Result<Vec<u8>, i32> {
-    let builtin = fcitx5_config_core::builtin_theme_name(id).is_some();
-    if !builtin && !theme_id_valid(id) {
-        return Err(CONTROL_THEME_OPERATION_INVALID);
-    }
-    let path = resolve_theme_path(install_root, data_root, id, builtin)
-        .ok_or(CONTROL_THEME_OPERATION_INVALID)?;
-    read_file_bounded(path, 512 * 1024).map_err(|status| {
-        if status == CONTROL_FILE_READ_INVALID_FILE {
-            CONTROL_THEME_OPERATION_NOT_FOUND
-        } else {
-            CONTROL_THEME_OPERATION_IO_ERROR
-        }
-    })
-}
-
 fn import_theme(
     data_root: &std::path::Path,
     source_path: &std::path::Path,
@@ -1975,57 +1865,6 @@ fn import_theme(
     }
     atomic_write_utf8_file(destination, &text).map_err(|_| CONTROL_THEME_OPERATION_IO_ERROR)?;
     Ok(theme_operation_ok_json(&summary.id, "import"))
-}
-
-fn export_theme_to_file(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    id: &str,
-    destination_path: &std::path::Path,
-) -> Result<Vec<u8>, i32> {
-    let text = export_theme(install_root, data_root, id)?;
-    atomic_write_utf8_file(destination_path.to_path_buf(), &text)
-        .map_err(|_| CONTROL_THEME_OPERATION_IO_ERROR)?;
-    Ok(theme_operation_ok_json(id, "export"))
-}
-
-fn duplicate_theme(
-    install_root: &std::path::Path,
-    data_root: &std::path::Path,
-    source_id: &str,
-    new_id: &str,
-) -> Result<Vec<u8>, i32> {
-    if !theme_id_valid(new_id) {
-        return Err(CONTROL_THEME_OPERATION_INVALID);
-    }
-    let destination = user_theme_file(data_root, new_id).ok_or(CONTROL_THEME_OPERATION_INVALID)?;
-    if destination.exists() {
-        return Err(CONTROL_THEME_OPERATION_ALREADY_EXISTS);
-    }
-    let source = export_theme(install_root, data_root, source_id)?;
-    validate_theme_import_text(&source)?;
-    let rewritten =
-        rewrite_theme_id(&source, new_id).ok_or(CONTROL_THEME_OPERATION_UNSAFE_IMPORT)?;
-    atomic_write_utf8_file(destination, &rewritten)
-        .map_err(|_| CONTROL_THEME_OPERATION_IO_ERROR)?;
-    Ok(theme_operation_ok_json(new_id, "duplicate"))
-}
-
-fn delete_theme(data_root: &std::path::Path, id: &str) -> Result<Vec<u8>, i32> {
-    let theme_dir = theme_id_valid(id)
-        .then(|| user_themes_dir(data_root).map(|dir| dir.join(id)))
-        .flatten()
-        .ok_or(CONTROL_THEME_OPERATION_READ_ONLY)?;
-    if !theme_dir.exists() {
-        return Err(CONTROL_THEME_OPERATION_NOT_FOUND);
-    }
-    let metadata =
-        std::fs::symlink_metadata(&theme_dir).map_err(|_| CONTROL_THEME_OPERATION_IO_ERROR)?;
-    if !metadata.is_dir() || metadata.file_type().is_symlink() {
-        return Err(CONTROL_THEME_OPERATION_INVALID);
-    }
-    std::fs::remove_dir_all(&theme_dir).map_err(|_| CONTROL_THEME_OPERATION_IO_ERROR)?;
-    Ok(theme_operation_ok_json(id, "delete"))
 }
 
 fn is_lower_theme_id(value: &str) -> bool {

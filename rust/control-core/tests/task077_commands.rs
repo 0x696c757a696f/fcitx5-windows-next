@@ -6,9 +6,7 @@ use std::process::Command;
 
 use fcitx5_control_core::{
     control_addons_list_json_for_path, control_package_detail_json_for_paths,
-    control_packages_list_json_for_paths, control_theme_delete,
-    control_theme_detail_json_for_paths, control_theme_duplicate_for_paths,
-    control_theme_export_for_paths, control_theme_export_to_for_paths,
+    control_packages_list_json_for_paths, control_theme_detail_json_for_paths,
     control_theme_import_for_paths, control_themes_list_json_for_paths,
 };
 
@@ -195,39 +193,6 @@ fn theme_mutations_are_validated_atomic_and_scoped() {
         r#"{"format_version":1,"operation":"import","theme":"solar","result":"ok"}"#
     );
 
-    let exported = control_theme_export_for_paths(&install, &data, "solar").expect("export");
-    assert!(exported.contains("name = \"Solar\""));
-    let output = fixture.join("exported/theme.toml");
-    assert_eq!(
-        control_theme_export_to_for_paths(&install, &data, "solar", &output).expect("export to"),
-        r#"{"format_version":1,"operation":"export","theme":"solar","result":"ok"}"#
-    );
-    assert_eq!(
-        fs::read_to_string(&output).expect("exported file"),
-        exported
-    );
-
-    let duplicate = control_theme_duplicate_for_paths(&install, &data, "builtin:default", "copy")
-        .expect("duplicate");
-    assert!(duplicate.contains(r#""operation":"duplicate"#));
-    assert!(data.join("themes/copy/theme.toml").is_file());
-    assert_eq!(
-        control_theme_delete(&data, "copy").expect("delete"),
-        r#"{"format_version":1,"operation":"delete","theme":"copy","result":"ok"}"#
-    );
-    assert!(!data.join("themes/copy").exists());
-    assert_eq!(
-        control_theme_delete(&data, "builtin:default"),
-        Err("theme_read_only")
-    );
-    assert_eq!(
-        control_theme_export_for_paths(&install, &data, "../escape"),
-        Err("invalid_theme")
-    );
-    assert_eq!(
-        control_theme_duplicate_for_paths(&install, &data, "solar", "../escape"),
-        Err("invalid_theme")
-    );
     let _ = fs::remove_dir_all(fixture);
 }
 

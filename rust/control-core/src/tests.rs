@@ -394,41 +394,6 @@ background = "#101820ff"
         .join(THEME_FILE_NAME)
         .exists());
 
-    let exported = export_theme(&install, &data, "soft-blue").expect("export user theme");
-    assert!(std::str::from_utf8(&exported)
-        .expect("utf-8")
-        .contains("Soft Blue"));
-    let exported_file = root.join("exported-soft-blue.toml");
-    let export_json = export_theme_to_file(&install, &data, "soft-blue", &exported_file)
-        .expect("export user theme to file");
-    assert!(String::from_utf8(export_json)
-        .expect("json")
-        .contains(r#""operation":"export""#));
-    assert!(std::fs::read_to_string(&exported_file)
-        .expect("read exported theme")
-        .contains("Soft Blue"));
-
-    duplicate_theme(&install, &data, "builtin:default", "default-copy")
-        .expect("duplicate builtin theme into user scope");
-    let copied = std::fs::read_to_string(
-        data.join("themes")
-            .join("default-copy")
-            .join(THEME_FILE_NAME),
-    )
-    .expect("read duplicate");
-    assert!(copied.contains("id = \"default-copy\""));
-    assert_eq!(
-        duplicate_theme(&install, &data, "builtin:default", "default-copy"),
-        Err(CONTROL_THEME_OPERATION_ALREADY_EXISTS)
-    );
-
-    assert_eq!(
-        delete_theme(&data, "builtin:default"),
-        Err(CONTROL_THEME_OPERATION_READ_ONLY)
-    );
-    delete_theme(&data, "soft-blue").expect("delete user theme");
-    assert!(!data.join("themes").join("soft-blue").exists());
-
     let unsafe_import = root.join("unsafe.toml");
     std::fs::write(
         &unsafe_import,
@@ -891,21 +856,6 @@ version = "1"
 "##
     )
     .is_none());
-}
-
-#[test]
-fn theme_path_resolve_matches_windinput_style_contract() {
-    let install = std::path::PathBuf::from(r"C:\Program Files\Fcitx5");
-    let data = std::path::PathBuf::from(r"C:\Users\Alice\AppData\Local\Fcitx5");
-
-    let builtin = resolve_theme_path(&install, &data, "builtin:default", true).unwrap();
-    assert!(builtin.ends_with(r"themes\default\theme.toml"));
-    assert!(resolve_theme_path(&install, &data, "solar", true).is_none());
-
-    let user = resolve_theme_path(&install, &data, "eosphoros-night", false).unwrap();
-    assert!(user.ends_with(r"themes\eosphoros-night\theme.toml"));
-    assert!(resolve_theme_path(&install, &data, "Bad ID", false).is_none());
-    assert!(resolve_theme_path(&install, &std::path::PathBuf::new(), "solar", false).is_none());
 }
 
 #[test]

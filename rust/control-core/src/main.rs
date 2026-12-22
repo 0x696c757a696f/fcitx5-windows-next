@@ -14,8 +14,7 @@ use fcitx5_control_core::{
     control_packages_list_json, control_repository_default_base_url,
     control_repository_metadata_url, control_schema_json, control_startup_json,
     control_startup_query, control_startup_set, control_status_json, control_theme_check,
-    control_theme_convert, control_theme_delete, control_theme_detail_json,
-    control_theme_duplicate, control_theme_export, control_theme_export_to, control_theme_import,
+    control_theme_convert, control_theme_detail_json, control_theme_import,
     control_themes_list_json, control_tsf_guard_json, control_tsf_guard_reset, control_usage_text,
     ControlLiveStatus,
 };
@@ -51,13 +50,9 @@ enum Command {
     Validate(PathBuf),
     Apply(PathBuf),
     ResetConfig,
-    ThemesExport(String),
-    ThemesExportTo(String, PathBuf),
     ThemesImport(PathBuf),
     ThemesCheck(PathBuf),
     ThemesConvert(PathBuf),
-    ThemesDuplicate(String, String),
-    ThemesDelete(String),
     GetInputMethods,
     SetInputMethod(String),
     RestartEngine,
@@ -213,17 +208,6 @@ fn parse() -> Result<(PathBuf, Command), ()> {
                 command = Some(Command::ResetConfig);
                 index += 1;
             }
-            Some("--themes-export") if command.is_none() => {
-                command = Some(Command::ThemesExport(text_argument(&arguments, index + 1)?));
-                index += 2;
-            }
-            Some("--themes-export-to") if command.is_none() => {
-                command = Some(Command::ThemesExportTo(
-                    text_argument(&arguments, index + 1)?,
-                    PathBuf::from(text_argument(&arguments, index + 2)?),
-                ));
-                index += 3;
-            }
             Some("--themes-import") if command.is_none() => {
                 command = Some(Command::ThemesImport(PathBuf::from(text_argument(
                     &arguments,
@@ -243,17 +227,6 @@ fn parse() -> Result<(PathBuf, Command), ()> {
                     &arguments,
                     index + 1,
                 )?)));
-                index += 2;
-            }
-            Some("--themes-duplicate") if command.is_none() => {
-                command = Some(Command::ThemesDuplicate(
-                    text_argument(&arguments, index + 1)?,
-                    text_argument(&arguments, index + 2)?,
-                ));
-                index += 3;
-            }
-            Some("--themes-delete") if command.is_none() => {
-                command = Some(Command::ThemesDelete(text_argument(&arguments, index + 1)?));
                 index += 2;
             }
             Some("--get-input-methods") if command.is_none() => {
@@ -813,10 +786,6 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
             control_config_reset(&data_root)?;
             broadcast_visual_config_changed();
         }
-        Command::ThemesExport(id) => print!("{}", control_theme_export(&data_root, &id)?),
-        Command::ThemesExportTo(id, path) => {
-            println!("{}", control_theme_export_to(&data_root, &id, &path)?)
-        }
         Command::ThemesImport(path) => println!("{}", control_theme_import(&data_root, &path)?),
         Command::ThemesConvert(path) => print!("{}", control_theme_convert(&data_root, &path)?),
         Command::ThemesCheck(path) => {
@@ -826,10 +795,6 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
                 return Err("theme is not usable".into());
             }
         }
-        Command::ThemesDuplicate(source, id) => {
-            println!("{}", control_theme_duplicate(&data_root, &source, &id)?)
-        }
-        Command::ThemesDelete(id) => println!("{}", control_theme_delete(&data_root, &id)?),
         Command::Validate(source) => {
             let store = FileStore::new();
             let mut core = ConfigCore::compiled_defaults();
