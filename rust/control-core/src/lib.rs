@@ -81,7 +81,7 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "--reset-config|--get-startup|--set-startup enabled|disabled|",
     "--get-input-methods|--set-input-method ID|--shutdown|--retire-generations|",
     "--themes-list|--themes-detail ID|--themes-export ID|--themes-export-to ID FILE|",
-    "--themes-import FILE|",
+    "--themes-import FILE|--themes-check FILE|",
     "--themes-duplicate SOURCE_ID NEW_ID|--themes-delete ID|",
     "--addons-list|",
     "--packages-list|--packages-detail ID|--packages-refresh [HTTPS_BASE]|",
@@ -824,6 +824,37 @@ pub fn control_theme_export_to_for_paths(
     let bytes = export_theme_to_file(install_root, data_root, id, destination)
         .map_err(theme_operation_error)?;
     String::from_utf8(bytes).map_err(|_| "unable to format theme operation")
+}
+
+/// Checks a theme file the way the candidate window loads it and returns a line-per-finding
+/// report with whether the theme is usable.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be read as a theme-sized UTF-8 text.
+pub fn control_theme_check(source: &std::path::Path) -> Result<(String, bool), &'static str> {
+    const MAX_THEME_BYTES: u64 = 512 * 1024;
+    let metadata = std::fs::metadata(source).map_err(|_| "theme file was not found")?;
+    if !metadata.is_file() || metadata.len() > MAX_THEME_BYTES {
+        return Err("theme file must be a regular file of at most 512 KiB");
+    }
+    let text = std::fs::read_to_string(source).map_err(|_| "theme file is not UTF-8 text")?;
+    let check = fcitx5_config_core::check_theme_text(&text, None);
+    let mut report = String::new();
+    for error in &check.errors {
+        report.push_str("error: ");
+        report.push_str(error);
+        report.push('\n');
+    }
+    for warning in &check.warnings {
+        report.push_str("warning: ");
+        report.push_str(warning);
+        report.push('\n');
+    }
+    if check.errors.is_empty() && check.warnings.is_empty() {
+        report.push_str("ok: the theme loads and every color is readable\n");
+    }
+    Ok((report, check.is_usable()))
 }
 
 pub fn control_theme_import(
