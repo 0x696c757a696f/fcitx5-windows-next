@@ -675,8 +675,21 @@ fn localized_plugin_error(locale: &LocaleCatalog, error: &str) -> String {
             .map(str::trim)
             .rfind(|line| !line.is_empty())
             .unwrap_or(output);
-        if detail.starts_with("invalid_repository:") {
-            return locale.text("settings.plugins.error.repository_invalid");
+        let code = detail.split_once(':').map_or("", |(code, _)| code);
+        let key = match code {
+            "invalid_repository" => Some("settings.plugins.error.repository_invalid"),
+            "network_error" => Some("settings.plugins.error.network"),
+            "privilege_boundary" => Some("settings.plugins.error.elevated"),
+            "hash_mismatch"
+            | "invalid_download"
+            | "redirect_http_downgrade"
+            | "redirect_limit_exceeded"
+            | "redirect_location_invalid"
+            | "redirect_location_missing" => Some("settings.plugins.error.download_rejected"),
+            _ => None,
+        };
+        if let Some(key) = key {
+            return locale.text(key);
         }
         return locale.format(
             "settings.plugins.error.control_failed",
@@ -4036,6 +4049,23 @@ mod tests {
                 ),
                 "{locale} did not keep the Control error detail"
             );
+            for (detail, key) in [
+                ("network_error: x", "settings.plugins.error.network"),
+                ("privilege_boundary: x", "settings.plugins.error.elevated"),
+                (
+                    "hash_mismatch: x",
+                    "settings.plugins.error.download_rejected",
+                ),
+            ] {
+                assert_eq!(
+                    localized_plugin_error(
+                        &catalog,
+                        &format!("fcitx5-control.exe 返回失败：{detail}")
+                    ),
+                    catalog.text(key),
+                    "{locale} did not explain {detail}"
+                );
+            }
         }
     }
 

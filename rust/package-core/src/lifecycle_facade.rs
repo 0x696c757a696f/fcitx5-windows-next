@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -191,6 +191,50 @@ fn downloader_arguments(
     arguments
 }
 
+const DOWNLOADER_REPORT_LIMIT: u64 = 1024;
+
+/// Codes the downloader may report. Anything else is treated as a network failure so an
+/// unexpected child can not invent error classes.
+const DOWNLOADER_FAILURE_CODES: [&str; 8] = [
+    "hash_mismatch",
+    "invalid_download",
+    "io_error",
+    "privilege_boundary",
+    "redirect_http_downgrade",
+    "redirect_limit_exceeded",
+    "redirect_location_invalid",
+    "redirect_location_missing",
+];
+
+fn downloader_failure(report: &[u8]) -> PackageFacadeError {
+    let report = String::from_utf8_lossy(report);
+    let reported = report
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .and_then(|line| line.split_once(": "))
+        .and_then(|(code, message)| {
+            DOWNLOADER_FAILURE_CODES
+                .iter()
+                .find(|known| **known == code)
+                .map(|known| (*known, message))
+        });
+    match reported {
+        Some((code, message)) => PackageFacadeError::new(
+            code,
+            message
+                .chars()
+                .filter(|character| !character.is_control())
+                .take(160)
+                .collect::<String>(),
+        ),
+        None => PackageFacadeError::new(
+            "network_error",
+            "repository download failed; check the network connection",
+        ),
+    }
+}
+
 impl DownloaderRepositoryTransport {
     fn download(
         &mut self,
@@ -228,18 +272,30 @@ impl DownloaderRepositoryTransport {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        let status = command.status().map_err(|error| {
+        command.stderr(Stdio::piped());
+        let mut child = command.spawn().map_err(|error| {
             PackageFacadeError::new(
                 "network_error",
                 format!("repository downloader could not start: {error}"),
             )
         })?;
+        // The downloader reports one "<code>: <message>" line. Read a bounded prefix and
+        // close the pipe so a misbehaving child can neither grow memory nor block on it.
+        let mut report = Vec::with_capacity(256);
+        if let Some(stderr) = child.stderr.take() {
+            let _ = stderr
+                .take(DOWNLOADER_REPORT_LIMIT)
+                .read_to_end(&mut report);
+        }
+        let status = child.wait().map_err(|error| {
+            PackageFacadeError::new(
+                "network_error",
+                format!("repository downloader did not finish: {error}"),
+            )
+        })?;
         if !status.success() {
             let _ = fs::remove_file(&destination);
-            return Err(PackageFacadeError::new(
-                "network_error",
-                "repository downloader rejected the endpoint",
-            ));
+            return Err(downloader_failure(&report));
         }
         let result = read_bounded_file(&destination, maximum_bytes)
             .map_err(|error| PackageFacadeError::new(error.code, error.message));
@@ -1842,6 +1898,28 @@ fn read_transaction_state(
 #[cfg(test)]
 mod downloader_argument_tests {
     use super::*;
+
+    #[test]
+    fn a_downloader_failure_keeps_its_reported_code() {
+        let error =
+            downloader_failure(b"privilege_boundary: downloader refuses to run elevated\r\n");
+        assert_eq!(error.code(), "privilege_boundary");
+        assert_eq!(error.to_string(), "downloader refuses to run elevated");
+    }
+
+    #[test]
+    fn an_unknown_downloader_report_is_a_bounded_network_failure() {
+        for report in [
+            &b""[..],
+            b"\xff\xfe",
+            b"made_up_code: anything",
+            b"no separator",
+        ] {
+            assert_eq!(downloader_failure(report).code(), "network_error");
+        }
+        let long = format!("io_error: {}", "x".repeat(4096));
+        assert_eq!(downloader_failure(long.as_bytes()).to_string().len(), 160);
+    }
 
     #[test]
     fn package_archives_are_downloaded_by_hash_not_as_signed_metadata() {
