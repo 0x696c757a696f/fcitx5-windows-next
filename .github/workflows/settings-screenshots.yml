@@ -84,20 +84,6 @@ jobs:
           Copy-Item -LiteralPath $built -Destination "$portable/bin/fcitx5-config.exe" -Force
           Copy-Item -Path locales/* -Destination "$portable/bin/locales" -Recurse -Force
 
-      - name: TEMP diagnose plugin refresh
-        continue-on-error: true
-        run: |
-          $portable = "$env:RUNNER_TEMP/portable/Fcitx5"
-          $out = Join-Path $env:RUNNER_TEMP 'index-test.json'
-          foreach ($url in @('https://github.com/${{ github.repository }}/releases/download/v0.1.7/index.json',
-                             'https://github.com/${{ github.repository }}/releases/latest/download/index.json')) {
-            Remove-Item $out -ErrorAction SilentlyContinue
-            & "$portable/bin/fcitx5-downloader.exe" --download-signed-metadata $url $out 2>&1 | ForEach-Object { "downloader: $_" }
-            "exit=$LASTEXITCODE url=$url exists=$(Test-Path $out)"
-          }
-          & "$portable/bin/fcitx5-control.exe" --packages-refresh 2>&1 | ForEach-Object { "control: $_" } | Select-Object -First 20
-          "control exit=$LASTEXITCODE"
-
       - name: Capture the Settings window
         env:
           SETTINGS_LOCALE: ${{ inputs.locale || 'zh-CN' }}
