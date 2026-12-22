@@ -1104,6 +1104,26 @@ fn run_typing_fuzz(client: &mut EngineClient) -> Result<(), String> {
             ));
         }
     }
+    // Per key position (letter, letter, space): shows which step of a syllable is slow.
+    for (position, name) in ["first-letter", "second-letter", "commit"]
+        .iter()
+        .enumerate()
+    {
+        let mut samples: Vec<i64> = latencies
+            .iter()
+            .skip(position)
+            .step_by(3)
+            .copied()
+            .collect();
+        samples.sort_unstable();
+        let at = |value: usize| samples[(samples.len() - 1) * value / 100];
+        println!(
+            "continuous-typing-{name} p50-us={} p99-us={} max-us={}",
+            at(50),
+            at(99),
+            samples[samples.len() - 1]
+        );
+    }
     latencies.sort_unstable();
     let percentile = |value: usize| -> i64 { latencies[(latencies.len() - 1) * value / 100] };
     println!(
@@ -1115,6 +1135,14 @@ fn run_typing_fuzz(client: &mut EngineClient) -> Result<(), String> {
         percentile(99),
         latencies[latencies.len() - 1]
     );
+    // docs/requirements.md: a key round trip stays under one 60 Hz frame at the 99th percentile.
+    const KEY_ROUND_TRIP_P99_BUDGET_US: i64 = 16_000;
+    if percentile(99) > KEY_ROUND_TRIP_P99_BUDGET_US {
+        return Err(format!(
+            "key round trip p99 is {} us, over the {KEY_ROUND_TRIP_P99_BUDGET_US} us budget",
+            percentile(99)
+        ));
+    }
 
     const ITERATIONS: u32 = 4_000;
     const CONTEXT_BASE: u64 = 0xF022_0000;
