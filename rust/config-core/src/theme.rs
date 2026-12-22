@@ -57,8 +57,6 @@ struct ThemeMetadata {
     description: String,
     #[serde(default)]
     author: String,
-    #[serde(default)]
-    homepage: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -302,7 +300,6 @@ fn check_metadata(theme: &ThemeDocument, expected: Expected<'_>, errors: &mut Ve
         ("version", &metadata.version, true),
         ("license", &metadata.license, true),
         ("author", &metadata.author, false),
-        ("homepage", &metadata.homepage, false),
     ] {
         if required && value.trim().is_empty() {
             errors.push(format!("[theme] {field} must not be empty"));
@@ -317,9 +314,6 @@ fn check_metadata(theme: &ThemeDocument, expected: Expected<'_>, errors: &mut Ve
         errors.push(format!(
             "[theme] description must be at most {MAX_DESCRIPTION} bytes"
         ));
-    }
-    if !metadata.homepage.is_empty() && !metadata.homepage.starts_with("https://") {
-        errors.push("[theme] homepage must be an https:// link".to_owned());
     }
     match expected {
         Expected::Builtin(name) => {

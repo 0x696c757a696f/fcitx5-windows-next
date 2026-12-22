@@ -132,7 +132,8 @@ background = "#222222FF"
 
     assert_eq!(visual.recovery_source(), RecoverySource::Current);
     let snapshot = visual.snapshot();
-    assert_eq!(snapshot.candidate().orientation(), "horizontal");
+    // Layout is the user's setting; the theme's orientation is ignored.
+    assert_eq!(snapshot.candidate().orientation(), "automatic");
     assert_eq!(snapshot.candidate().page_size(), 7);
     assert_eq!(snapshot.candidate().label().sequence(), ["一", "二", "三"]);
     // Text size is the user's setting; the theme's size_dip is ignored.

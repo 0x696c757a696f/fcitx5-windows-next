@@ -1848,6 +1848,10 @@ fn validate_theme_import_text(text: &[u8]) -> Result<ThemeSummary, i32> {
     {
         return Err(CONTROL_THEME_OPERATION_UNSAFE_IMPORT);
     }
+    // Config Core decides what a loadable theme is; never install one it would reject.
+    if !fcitx5_config_core::check_theme_text(text, None).is_usable() {
+        return Err(CONTROL_THEME_OPERATION_UNSAFE_IMPORT);
+    }
     Ok(summary)
 }
 
@@ -2154,7 +2158,7 @@ fn theme_summary_from_root(root: &toml_edit::Table) -> Option<ThemeSummary> {
     let metadata = root.get("theme")?.as_table()?;
     if !table_has_only(
         metadata,
-        &["id", "name", "version", "license", "description"],
+        &["id", "name", "version", "license", "description", "author"],
     ) {
         return None;
     }
