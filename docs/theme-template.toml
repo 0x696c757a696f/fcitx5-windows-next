@@ -77,7 +77,8 @@ scale = 0.80                 # 注释相对候选文字的大小
 
 # ---------------------------------------------------------------------------
 # 颜色。明暗各一套，两套都要写全，否则缺的一套会用默认皮肤的颜色。
-# 文字和它的背景的对比度至少 4.5:1，否则检查时会给出警告。
+# 候选文字和背景的对比度至少 4.5:1，序号、注释和选中项的文字至少 3:1，
+# 否则检查时会给出警告。检查命令：fcitx5-config theme-check <theme.toml>
 # ---------------------------------------------------------------------------
 [light.candidate.colors]
 background = "${surface}"                # 候选窗背景
@@ -91,7 +92,6 @@ selected_candidate_text = "${on-accent}" # 选中项的文字
 selected_label_text = "${on-accent}"     # 选中项的序号
 selected_comment_text = "${on-accent}"   # 选中项的注释
 # hover_background = "#16A34A22"         # 鼠标悬停的背景；可省略，省略时由选中色自动推导
-# shadow = "#00000040"                   # 阴影颜色；可省略
 
 [dark.candidate.colors]
 background = "${surface}"
@@ -105,4 +105,3 @@ selected_candidate_text = "${on-accent}"
 selected_label_text = "${on-accent}"
 selected_comment_text = "${on-accent}"
 # hover_background = "#16A34A33"
-# shadow = "#00000080"
