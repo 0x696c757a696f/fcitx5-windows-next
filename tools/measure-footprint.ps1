@@ -1,0 +1,111 @@
+[CmdletBinding()]
+param(
+  # An extracted portable package: the directory holding portable.flag and bin/.
+  [Parameter(Mandatory)] [string] $PortableRoot,
+  # Where the JSON report goes; the table is always printed.
+  [string] $ReportPath = '',
+  [int] $SettleSeconds = 20,
+  [int] $IdleSeconds = 30
+)
+
+# Measures what the resident processes of a portable copy cost while nobody
+# types: memory, threads, handles, and the CPU time and context switches they
+# use over an idle window. A process that sleeps in the kernel shows next to
+# no context switches; one that polls shows its timer.
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$root = [IO.Path]::GetFullPath($PortableRoot)
+$control = Join-Path $root 'bin/fcitx5-control.exe'
+foreach ($required in @($control, (Join-Path $root 'portable.flag'))) {
+  if (-not (Test-Path -LiteralPath $required)) { throw "Portable package is missing: $required" }
+}
+$prefix = $root.TrimEnd('\') + '\'
+
+function Get-PortableProcesses {
+  Get-CimInstance Win32_Process | Where-Object {
+    $_.ExecutablePath -and
+    [IO.Path]::GetFullPath($_.ExecutablePath).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+  }
+}
+
+function Get-ContextSwitches([int] $processId) {
+  $threads = Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "IDProcess = $processId" `
+    -ErrorAction SilentlyContinue
+  [uint64](($threads | Measure-Object -Property ContextSwitchesPersec -Sum).Sum)
+}
+
+function Get-Sample {
+  foreach ($process in Get-PortableProcesses) {
+    $live = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+    if (-not $live) { continue }
+    [pscustomobject]@{
+      Id = [int]$process.ProcessId
+      Name = $process.Name
+      WorkingSetKiB = [int]($live.WorkingSet64 / 1024)
+      PrivateKiB = [int]($live.PrivateMemorySize64 / 1024)
+      Threads = $live.Threads.Count
+      Handles = $live.HandleCount
+      CpuMilliseconds = [int]$live.TotalProcessorTime.TotalMilliseconds
+      ContextSwitches = Get-ContextSwitches ([int]$process.ProcessId)
+    }
+  }
+}
+
+$started = $false
+try {
+  if (-not (Get-PortableProcesses | Where-Object Name -eq 'fcitx5-launcher.exe')) {
+    & (Join-Path $root 'bin/fcitx5-updater.exe') --materialize-runtime-generation $root | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Portable runtime materialization failed.' }
+    Start-Process -FilePath (Join-Path $root 'bin/fcitx5-launcher.exe') -ArgumentList '--background' | Out-Null
+    $started = $true
+  }
+  $deadline = [DateTime]::UtcNow.AddSeconds(90)
+  $ready = $false
+  while (-not $ready -and [DateTime]::UtcNow -lt $deadline) {
+    $line = @(& $control --status 2>$null) | Where-Object { "$_".StartsWith('{') } | Select-Object -Last 1
+    $ready = $line -and ($line | ConvertFrom-Json).current_input_method_id
+    if (-not $ready) { Start-Sleep -Milliseconds 500 }
+  }
+  if (-not $ready) { throw 'The input method service did not answer.' }
+
+  Start-Sleep -Seconds $SettleSeconds
+  $before = @(Get-Sample)
+  Start-Sleep -Seconds $IdleSeconds
+  $after = @(Get-Sample)
+
+  $rows = foreach ($process in $after) {
+    $earlier = $before | Where-Object Id -eq $process.Id | Select-Object -First 1
+    if (-not $earlier) { continue }
+    [pscustomobject]@{
+      process = $process.Name
+      working_set_kib = $process.WorkingSetKiB
+      private_kib = $process.PrivateKiB
+      threads = $process.Threads
+      handles = $process.Handles
+      idle_cpu_ms = $process.CpuMilliseconds - $earlier.CpuMilliseconds
+      idle_context_switches_per_second =
+        [math]::Round(($process.ContextSwitches - $earlier.ContextSwitches) / $IdleSeconds, 1)
+    }
+  }
+  $rows = @($rows | Sort-Object process)
+  $rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+  $total = [pscustomobject]@{
+    idle_seconds = $IdleSeconds
+    total_working_set_kib = ($rows | Measure-Object working_set_kib -Sum).Sum
+    total_private_kib = ($rows | Measure-Object private_kib -Sum).Sum
+    total_idle_cpu_ms = ($rows | Measure-Object idle_cpu_ms -Sum).Sum
+    processes = $rows
+  }
+  Write-Host ("Total: working set {0:N1} MiB, private {1:N1} MiB, idle CPU {2} ms in {3} s" -f
+    ($total.total_working_set_kib / 1024), ($total.total_private_kib / 1024),
+    $total.total_idle_cpu_ms, $IdleSeconds)
+  if ($ReportPath) {
+    $total | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ReportPath -Encoding utf8
+  }
+} finally {
+  if ($started) {
+    Get-PortableProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+}

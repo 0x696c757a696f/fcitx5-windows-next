@@ -84,6 +84,10 @@ jobs:
           Copy-Item -LiteralPath $built -Destination "$portable/bin/fcitx5-config.exe" -Force
           Copy-Item -Path locales/* -Destination "$portable/bin/locales" -Recurse -Force
 
+      - name: Measure the idle footprint
+        continue-on-error: true
+        run: ./tools/measure-footprint.ps1 -PortableRoot "$env:RUNNER_TEMP/portable/Fcitx5"
+
       - name: Capture the Settings window
         env:
           SETTINGS_LOCALE: ${{ inputs.locale || 'zh-CN' }}
