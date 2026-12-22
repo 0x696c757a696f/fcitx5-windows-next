@@ -368,9 +368,9 @@ impl PaintColors {
             background,
             candidate_text,
             selected_background: named("selected_background").unwrap_or(Rgba {
-                r: 0.027,
-                g: 0.757,
-                b: 0.376,
+                r: 0.020,
+                g: 0.627,
+                b: 0.314,
                 a: 1.0,
             }),
             selected_candidate_text,

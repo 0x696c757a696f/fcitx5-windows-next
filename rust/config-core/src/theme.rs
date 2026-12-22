@@ -622,13 +622,7 @@ mod tests {
         for name in BUILTIN_THEME_NAMES {
             let check = check_theme_text(&shipped(name), Some(&format!("builtin:{name}")));
             assert_eq!(check.errors, Vec::<String>::new(), "{name}");
-            // The stock green keeps white text by the owner's choice; see docs/requirements.md.
-            let warnings: Vec<_> = check
-                .warnings
-                .iter()
-                .filter(|warning| !(*name == "default" && warning.contains("selected_background")))
-                .collect();
-            assert!(warnings.is_empty(), "{name}: {warnings:?}");
+            assert!(check.warnings.is_empty(), "{name}: {:?}", check.warnings);
         }
     }
 

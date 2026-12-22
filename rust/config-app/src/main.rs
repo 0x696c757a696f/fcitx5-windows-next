@@ -155,7 +155,7 @@ fn sync_settings_shell_theme(adapter: WindUiSignal<WindUiConfigAdapter>) {
 }
 
 fn apply_wechat_green_palette(theme: &mut WindUiTheme, dark: bool) {
-    theme.palette.accent = WindUiColor::hex(0x07C160);
+    theme.palette.accent = WindUiColor::hex(0x05A050);
     theme.palette.accent_hover = WindUiColor::hex(0x12D070);
     theme.palette.accent_active = WindUiColor::hex(0x06AD56);
     if dark {

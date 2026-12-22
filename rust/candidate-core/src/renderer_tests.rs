@@ -7,7 +7,7 @@ use crate::axis_layout::{
 
 const WHITE: RenderColor = RenderColor::rgba(255, 255, 255, 255);
 const GREEN: RenderColor = RenderColor::rgba(255, 255, 255, 255);
-const GREEN_BG: RenderColor = RenderColor::rgba(7, 193, 96, 255);
+const GREEN_BG: RenderColor = RenderColor::rgba(5, 160, 80, 255);
 
 fn vertical_input(sizes: &[(f32, f32)]) -> AxisLayoutInput {
     AxisLayoutInput {
