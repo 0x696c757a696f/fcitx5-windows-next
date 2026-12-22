@@ -36,7 +36,9 @@ extern "C" std::uint8_t fcitx5_windows_common_allow_app_container_peer_queries()
 
 namespace {
 
-using namespace fcitx::windows;
+namespace engine = fcitx::windows::engine;
+namespace ipc = fcitx::windows::ipc;
+namespace platform = fcitx::windows::platform;
 
 constexpr std::size_t kWireHeaderSize = 64;
 constexpr DWORD kWirePipeBufferSize = 256U * 1024U;

@@ -55,6 +55,33 @@ saying why, or it is not ready.
   `tools/measure-footprint.ps1` (memory, threads, handles, idle CPU and context switches of the
   resident processes) and `tools/benchmark.ps1` (codec and key round trip).
 
+### Power (CPU and GPU)
+
+An input method runs all day in every application, so its idle cost is paid on every laptop
+battery. Idle means zero: no CPU time, no wake-ups, no GPU work.
+
+- A resident process with nothing to do is blocked in the kernel on handles. Target wake-ups per
+  second while idle: launcher 0, candidate window 0, engine below 1.
+  `tools/measure-footprint.ps1` reports them and the Preview Package workflow runs it.
+- A timer exists only while the thing it serves is visible or pending, and is killed when that
+  ends. Timers that tolerate delay are coalescable and say how much delay they tolerate.
+- Watch for change with notifications (events, `ReadDirectoryChangesW`, registry notifications,
+  process handles), not by re-reading state on a schedule.
+- The candidate window paints only when its content, position or theme changed, and only the
+  window it owns. No animation loop, no per-frame redraw, no continuous composition, no layered
+  effects that keep the compositor busy while nothing moves. A hidden window holds no timers and
+  does no painting.
+- Rendering is the software path sized to the window. Do not create a GPU device, swap chain or
+  hardware-accelerated surface for the candidate window or Settings; a discrete GPU must never be
+  woken by typing.
+- Background work that is not typing (update checks, repository refresh, dictionary deployment,
+  cleanup) runs at low priority, is batched, backs off, and waits when the machine is on battery
+  saver or in a full-screen application. It never runs because a key was pressed.
+- Never keep the display or the system awake, and never spin while waiting: no busy loops, no
+  `Sleep(0)`, no retry without a growing delay.
+- Per key, do the work once: one IPC round trip, one layout, one paint. Do not measure text twice
+  or repaint a frame that did not change.
+
 ### Memory and size
 
 - A resident process holds only what typing needs. Load fonts, themes, images, dictionaries and

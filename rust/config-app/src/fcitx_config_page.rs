@@ -178,7 +178,7 @@ fn flatten(
         }
         let mut path = parent.to_vec();
         path.push(option.name.clone());
-        let current = value.get_path(&path);
+        let current = value.at_path(&path);
         let kind = match &option.kind {
             OptionKind::Group => RowKind::Heading,
             OptionKind::External {
@@ -553,7 +553,7 @@ impl FcitxConfigPages {
                 let Some(value) = row_value(row).filter(|_| touched) else {
                     continue;
                 };
-                if saved.get_path(&row.path) != Some(&value) {
+                if saved.at_path(&row.path) != Some(&value) {
                     *changes.entry_path(&row.path) = value.clone();
                     *next.entry_path(&row.path) = value;
                 }
@@ -591,7 +591,7 @@ impl FcitxConfigPages {
         self.undoing.set(true);
         self.rows.with(|rows| {
             for row in rows {
-                if let Some(value) = previous.get_path(&row.path) {
+                if let Some(value) = previous.at_path(&row.path) {
                     show_value(row, value);
                 }
             }

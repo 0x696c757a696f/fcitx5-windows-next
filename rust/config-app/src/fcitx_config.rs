@@ -60,7 +60,7 @@ impl Tree {
         self.get(name).map_or("", |tree| tree.value.as_str())
     }
 
-    pub(crate) fn get_path(&self, path: &[String]) -> Option<&Tree> {
+    pub(crate) fn at_path(&self, path: &[String]) -> Option<&Tree> {
         path.iter().try_fold(self, |tree, name| tree.get(name))
     }
 

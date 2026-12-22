@@ -1478,7 +1478,7 @@ impl Host {
 }
 
 #[inline]
-fn get_window_long_ptr(window: *mut c_void, index: i32) -> isize {
+fn window_long_ptr(window: *mut c_void, index: i32) -> isize {
     #[cfg(target_pointer_width = "64")]
     {
         // SAFETY: plain Win32 style query.
@@ -1546,9 +1546,7 @@ fn create_host_window(host: &mut Host, instance: *mut c_void, visible: bool) -> 
         }
     }
     enable_native_window_effects(window);
-    // SAFETY: window is a valid HWND.
-    #[allow(unused_unsafe)]
-    let styles = unsafe { get_window_long_ptr(window, GWL_EXSTYLE) };
+    let styles = window_long_ptr(window, GWL_EXSTYLE);
     if (styles & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
         || (styles & WS_EX_APPWINDOW) != 0
     {
