@@ -17,6 +17,7 @@ on:
       - tools/build-online-installer.ps1
       - tools/check-plugin-inventory.py
       - tools/fork-plugin-inventory.json
+      - tools/measure-footprint.ps1
       - tools/prepare-fork-plugins.ps1
       - tools/release-plugin-inventory.json
       - tools/stage-package.ps1
@@ -182,6 +183,17 @@ jobs:
           path: out/settings-flow-evidence
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Measure the idle footprint of the resident processes
+        timeout-minutes: 10
+        run: |
+          $zip = Get-ChildItem -LiteralPath out/package/artifacts -Filter '*-portable.zip' | Select-Object -First 1
+          $root = Join-Path $env:RUNNER_TEMP 'footprint'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $root
+          ./tools/measure-footprint.ps1 -PortableRoot (Join-Path $root 'Fcitx5') `
+            -ReportPath (Join-Path $env:RUNNER_TEMP 'footprint.json')
+          "### Idle footprint`n`n``````json`n$(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'footprint.json') -Raw)`n``````" |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 
       - name: Update the installed input method while it runs
         timeout-minutes: 20

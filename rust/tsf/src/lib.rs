@@ -1822,7 +1822,9 @@ impl EngineClient {
         {
             trace_format!(
                 "engine_client_launcher_transact_failed status={} error={} response_len={}",
-                transferred.status, transferred.failure_error, transferred.response_len
+                transferred.status,
+                transferred.failure_error,
+                transferred.response_len
             );
             return false;
         }
