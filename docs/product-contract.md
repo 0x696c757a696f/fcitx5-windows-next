@@ -26,7 +26,7 @@ Status: current. This is the compact, long-lived product contract. Task files ma
 
 ## 4. Settings and theme contract
 
-- Settings have typed `Current`, `Draft`, and `Defaults` state. Every visible control declares Live, Deferred, or Restart-required behavior; Deferred changes expose Apply/Cancel and persistence is atomic.
+- Settings have typed `Current`, `Draft`, and `Defaults` state. Every visible control saves and takes effect as it changes; there are no Apply/Save buttons. A control whose change needs an engine restart performs it and says so. Persistence is atomic.
 - A visible control is fully bound, read-only status, explicitly unavailable, or clearly fake/demo—never silently decorative.
 - Preview consumes the same production CandidateModel/layout/theme render contract as the candidate window; no independent preview renderer is permitted.
 - Themes use strict `theme.toml` and bounded assets. Third-party themes execute no code. Typed resolution precedes rendering; light/dark token parity, unit-aware geometry, valid numeric input and system-font fallback are required.

@@ -5,10 +5,11 @@
 ## 先读什么
 
 1. [product-contract.md](product-contract.md)：长期产品、安全、所有权和发布不变量。
-2. [current.md](current.md)：当前实现事实、已知外部门禁与下一步边界。
-3. [tasks/current.md](tasks/current.md)：唯一正在授权的工作项。
-4. [tasks/status.md](tasks/status.md)：按任务 ID 检索的历史执行证据；它不是当前规格。
-5. 对应的 [ADR](adr)、[product-test-plan.md](product-test-plan.md)、
+2. [requirements.md](requirements.md)：需求总览、已定的决定、预算和按优先级排列的待办。
+3. [current.md](current.md)：当前实现事实、已知外部门禁与下一步边界。
+4. [tasks/current.md](tasks/current.md)：唯一正在授权的工作项。
+5. [tasks/status.md](tasks/status.md)：按任务 ID 检索的历史执行证据；它不是当前规格。
+6. 对应的 [ADR](adr)、[product-test-plan.md](product-test-plan.md)、
    [config-ui-test-cases.md](config-ui-test-cases.md) 和
    [ssdlc-verification-matrix.md](ssdlc-verification-matrix.md)。
 

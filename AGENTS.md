@@ -93,6 +93,38 @@ saying why, or it is not ready.
   the old or the new file.
 - State that two processes share has one owner; the others ask it.
 
+### Code style
+
+Follow the published guides below. Where two disagree, the earlier entry in each list wins, and a
+tool configuration checked into this repository wins over any prose.
+
+Rust:
+
+- The Rust Style Guide as `rustfmt` applies it with default settings (`cargo fmt`), and Clippy with
+  `-D warnings` (`clippy.toml`).
+- The Rust API Guidelines: naming (`as_`/`to_`/`into_`, no `get_` prefix), common traits on public
+  types, errors that implement `std::error::Error`, no out-parameters, documented panics.
+- Google's Rust guidance for mixed C++/Rust code bases: `unsafe` only at FFI seams with a `SAFETY`
+  comment per block, safe wrappers around every foreign call, no `unwrap`/`expect` outside tests
+  and start-up invariants, newtypes instead of bare integers for ids, handles and units.
+- Errors are typed (`enum` or a struct with a stable code), not strings matched by callers.
+- Modules stay small enough to read: split a file before it passes about a thousand lines.
+
+C++ (only `src/engine` and the build glue):
+
+- Google C++ Style Guide for language use: no exceptions across the adapter boundary, no RTTI
+  tricks, `explicit` single-argument constructors, no non-trivial globals, `const` and references
+  by default, ownership through `std::unique_ptr`, fixed-width integer types at the ABI, includes
+  for what is used.
+- C++ Core Guidelines for resource and lifetime rules: RAII for every handle, no owning raw
+  pointers, no `new`/`delete`, `std::span`/`std::string_view` for non-owning views, no C casts.
+- Formatting comes from `.clang-format` (LLVM base, four spaces, 100 columns); naming follows the
+  Fcitx5 code the adapter talks to. Do not reformat lines a change does not touch.
+
+Everywhere, from Google's engineering practices: small single-purpose changes, a description that
+says why, comments that explain intent instead of restating code, tests in the same change, and
+no dead code or commented-out code left behind.
+
 ## UI/UX standards
 
 The Settings window and the candidate window are part of the product's quality bar, not decoration.
