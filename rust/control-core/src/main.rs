@@ -14,9 +14,10 @@ use fcitx5_control_core::{
     control_packages_list_json, control_repository_default_base_url,
     control_repository_metadata_url, control_schema_json, control_startup_json,
     control_startup_query, control_startup_set, control_status_json, control_theme_check,
-    control_theme_delete, control_theme_detail_json, control_theme_duplicate, control_theme_export,
-    control_theme_export_to, control_theme_import, control_themes_list_json,
-    control_tsf_guard_json, control_tsf_guard_reset, control_usage_text, ControlLiveStatus,
+    control_theme_convert, control_theme_delete, control_theme_detail_json,
+    control_theme_duplicate, control_theme_export, control_theme_export_to, control_theme_import,
+    control_themes_list_json, control_tsf_guard_json, control_tsf_guard_reset, control_usage_text,
+    ControlLiveStatus,
 };
 use fcitx5_package_core::{
     DownloaderRepositoryTransport, PackageCoreFacade, PackageId, PackageInstallRequest,
@@ -54,6 +55,7 @@ enum Command {
     ThemesExportTo(String, PathBuf),
     ThemesImport(PathBuf),
     ThemesCheck(PathBuf),
+    ThemesConvert(PathBuf),
     ThemesDuplicate(String, String),
     ThemesDelete(String),
     GetInputMethods,
@@ -231,6 +233,13 @@ fn parse() -> Result<(PathBuf, Command), ()> {
             }
             Some("--themes-check") if command.is_none() => {
                 command = Some(Command::ThemesCheck(PathBuf::from(text_argument(
+                    &arguments,
+                    index + 1,
+                )?)));
+                index += 2;
+            }
+            Some("--themes-convert") if command.is_none() => {
+                command = Some(Command::ThemesConvert(PathBuf::from(text_argument(
                     &arguments,
                     index + 1,
                 )?)));
@@ -809,6 +818,7 @@ fn run(data_root: PathBuf, command: Command) -> Result<(), Failure> {
             println!("{}", control_theme_export_to(&data_root, &id, &path)?)
         }
         Command::ThemesImport(path) => println!("{}", control_theme_import(&data_root, &path)?),
+        Command::ThemesConvert(path) => print!("{}", control_theme_convert(&data_root, &path)?),
         Command::ThemesCheck(path) => {
             let (report, usable) = control_theme_check(&path)?;
             print!("{report}");

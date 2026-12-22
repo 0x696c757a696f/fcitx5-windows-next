@@ -81,7 +81,7 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "--reset-config|--get-startup|--set-startup enabled|disabled|",
     "--get-input-methods|--set-input-method ID|--shutdown|--retire-generations|",
     "--themes-list|--themes-detail ID|--themes-export ID|--themes-export-to ID FILE|",
-    "--themes-import FILE|--themes-check FILE|",
+    "--themes-import FILE|--themes-check FILE|--themes-convert FILE|",
     "--themes-duplicate SOURCE_ID NEW_ID|--themes-delete ID|",
     "--addons-list|",
     "--packages-list|--packages-detail ID|--packages-refresh [HTTPS_BASE]|",
@@ -855,6 +855,51 @@ pub fn control_theme_check(source: &std::path::Path) -> Result<(String, bool), &
         report.push_str("ok: the theme loads and every color is readable\n");
     }
     Ok((report, check.is_usable()))
+}
+
+/// Converts the color schemes in a Rime/Weasel file or a Fcitx5 classic UI `theme.conf` and
+/// installs each as a user theme. Returns one line per scheme.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be read or holds no color scheme.
+pub fn control_theme_convert(
+    data_root: &std::path::Path,
+    source: &std::path::Path,
+) -> Result<String, &'static str> {
+    let bytes = read_file_bounded(
+        source.to_path_buf(),
+        fcitx5_config_core::MAX_THEME_IMPORT_BYTES as u64,
+    )
+    .map_err(|_| "color scheme file must be a readable file of at most 1 MiB")?;
+    let text = String::from_utf8(bytes).map_err(|_| "color scheme file is not UTF-8 text")?;
+    let themes = match fcitx5_config_core::convert_color_schemes(&text) {
+        Ok(themes) => themes,
+        Err(reason) => return Ok(format!("error: {reason}\n")),
+    };
+    let mut report = String::new();
+    for theme in themes {
+        let outcome = match user_theme_file(data_root, &theme.id) {
+            None => "skipped (invalid id)",
+            Some(destination) if destination.exists() => "skipped (already installed)",
+            Some(destination) => {
+                if validate_theme_import_text(theme.toml.as_bytes()).is_err() {
+                    "skipped (rejected by the theme check)"
+                } else if atomic_write_utf8_file(destination, theme.toml.as_bytes()).is_err() {
+                    "failed (could not write)"
+                } else {
+                    "installed"
+                }
+            }
+        };
+        report.push_str(&format!(
+            "{outcome}: {} ({}), {} readability warning(s)\n",
+            theme.id,
+            theme.name,
+            theme.warnings.len()
+        ));
+    }
+    Ok(report)
 }
 
 pub fn control_theme_import(

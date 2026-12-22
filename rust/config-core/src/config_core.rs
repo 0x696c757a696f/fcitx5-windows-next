@@ -1992,9 +1992,15 @@ fn apply_label_overrides(label: &mut CandidateLabel, overrides: &CandidateLabelO
 #[path = "theme.rs"]
 mod theme;
 
+#[path = "theme_import.rs"]
+mod theme_import;
+
 use theme::load_theme_overrides;
 pub use theme::{
     check_theme_text, list_user_themes, theme_problem, ThemeCheck, UserTheme, MAX_USER_THEMES,
+};
+pub use theme_import::{
+    convert_color_schemes, ImportedTheme, MAX_IMPORTED_THEMES, MAX_THEME_IMPORT_BYTES,
 };
 
 impl ConfigEdit {
