@@ -82,13 +82,49 @@ battery. Idle means zero: no CPU time, no wake-ups, no GPU work.
 - Per key, do the work once: one IPC round trip, one layout, one paint. Do not measure text twice
   or repaint a frame that did not change.
 
-### Memory and size
+### Memory
 
-- A resident process holds only what typing needs. Load fonts, themes, images, dictionaries and
-  optional addons when first used, and free what a closed window used.
-- New dependencies need a reason and a size: prefer the standard library and the `windows` crate.
-  No GUI runtime, web view, async runtime or heavy framework (see the contract's non-goals).
-- Features that are off by default ship as plugins or data packs, not in the installer.
+- A resident process holds only what typing needs. Budgets (idle, private bytes): engine 55 MiB,
+  launcher 2 MiB, candidate window 3 MiB; the TSF DLL adds well under 1 MiB to each host. A change
+  that raises one states the cost and the reason.
+- Load fonts, themes, images, dictionaries and optional addons when first used, and free what a
+  closed window or a disabled feature used. Settings exits fully when closed.
+- Buffers are sized to their content and capped; a cache has a size limit and an eviction rule.
+  Large files (dictionaries, data packs) are memory-mapped or streamed, never read whole.
+- No leaks across a long session: per-context state is removed when the context goes away, and
+  maps keyed by window, thread or process are bounded.
+- Few threads: a thread per client or per request is not acceptable. Idle threads are released.
+
+### Network
+
+- Typing never touches the network. No request is made from the TSF DLL, the engine's key path
+  or the candidate window, and none carries anything the user typed.
+- The product talks only to its release and plugin repository hosts, over HTTPS, through the
+  downloader process. No telemetry, no analytics, no third-party endpoints.
+- Background checks are rare and small: at most one update check a day, conditional requests,
+  signed metadata first and payloads only when something changed. Updates fetch only the parts
+  that differ (the data pack is skipped when its hash is unchanged).
+- Downloads resume or restart cleanly, are size-capped before the first byte is written, and are
+  verified before use. Failures back off; nothing retries in a loop.
+- Respect metered connections and battery saver: defer everything that is not user-initiated.
+- Offline is a normal state: every installed feature keeps working, and the UI says plainly what
+  needs a connection.
+
+### Disk
+
+- Small install: features that are off by default ship as plugins or data packs, not in the
+  installer. New dependencies need a reason and a size: prefer the standard library and the
+  `windows` crate. No GUI runtime, web view, async runtime or heavy framework (see the contract's
+  non-goals).
+- No disk access per key. Configuration is read once and re-read on change; user dictionaries are
+  written by their engine in batches, never on every commit.
+- Idle means no writes: no periodic state files, heartbeats or log lines. Diagnostics are off by
+  default, size-capped and rotated when on.
+- Write only when content changed, atomically, and to the user's own data directory. Program
+  files are read-only at run time.
+- Clean up after yourself: temporary files, old runtime generations, superseded packages and
+  download scratch are removed on success and on the next start after a failure. Uninstall
+  removes everything the product created except user dictionaries the user chooses to keep.
 
 ### Security and privacy
 
