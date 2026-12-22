@@ -337,6 +337,7 @@ struct PaintColors {
     selected_comment_text: Rgba,
     border: Rgba,
     preedit_text: Rgba,
+    hover_background: Option<Rgba>,
 }
 
 impl PaintColors {
@@ -384,6 +385,7 @@ impl PaintColors {
             // single surface rather than an accidental second outline.
             border: named("border").unwrap_or(background),
             preedit_text: named("preedit_text").unwrap_or(candidate_text),
+            hover_background: named("hover_background"),
         }
     }
 
@@ -1021,6 +1023,11 @@ impl Host {
         );
         let c = &resolved;
         let vc = &self.visual_config;
+        // A theme's hover color applies as written; without one the renderer derives a tint.
+        let hover = vc.colors.hover_background.map_or([0; 4], |color| {
+            let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+            [byte(color.r), byte(color.g), byte(color.b), byte(color.a)]
+        });
         let theme = Fcitx5CandidateRenderThemeInput {
             background_r: c.background[0],
             background_g: c.background[1],
@@ -1058,6 +1065,10 @@ impl Host {
             preedit_text_r: c.preedit_text[0],
             preedit_text_g: c.preedit_text[1],
             preedit_text_b: c.preedit_text[2],
+            hover_r: hover[0],
+            hover_g: hover[1],
+            hover_b: hover[2],
+            hover_a: hover[3],
             selection_inflate_x: self.selection_inflate_x,
             selection_inflate_y: self.selection_inflate_y,
             corner_radius: device_corner_radius(vc.corner_radius_dip, scale),

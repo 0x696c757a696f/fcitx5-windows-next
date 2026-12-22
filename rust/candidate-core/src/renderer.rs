@@ -69,6 +69,8 @@ pub(crate) struct RenderTheme {
     pub scrollbar: RenderColor,
     pub preedit_background: RenderColor,
     pub preedit_text: RenderColor,
+    /// Fill under the pointer; `None` derives a tint of the selection color.
+    pub hover_background: Option<RenderColor>,
     /// Rounded-rect inflation around the selected item (logical px).
     pub selection_inflate_x: f32,
     pub selection_inflate_y: f32,
@@ -97,6 +99,7 @@ impl Default for RenderTheme {
             scrollbar: RenderColor::rgba(128, 128, 128, 180),
             preedit_background: RenderColor::rgba(255, 255, 255, 255),
             preedit_text: RenderColor::rgba(32, 33, 36, 255),
+            hover_background: None,
             selection_inflate_x: 2.0,
             selection_inflate_y: 2.0,
             corner_radius: WECHAT_WINDOW_RADIUS_DIP,
@@ -750,8 +753,10 @@ pub(crate) fn render_candidate_window(input: &RenderWindowInput<'_>) -> RenderWi
         .filter(|hovered| !input.high_contrast && input.selected != Some(*hovered))
     {
         if let Some(item) = axis.items.get(hovered).filter(|item| item.visible) {
-            let mut color = input.theme.selected_background;
-            color.alpha = HOVER_ALPHA;
+            let color = input.theme.hover_background.unwrap_or(RenderColor {
+                alpha: HOVER_ALPHA,
+                ..input.theme.selected_background
+            });
             draw_selection(
                 &mut canvas,
                 input,

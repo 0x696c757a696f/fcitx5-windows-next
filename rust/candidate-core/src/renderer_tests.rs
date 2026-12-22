@@ -98,6 +98,7 @@ fn theme() -> RenderTheme {
         scrollbar: RenderColor::rgba(128, 128, 128, 180),
         preedit_background: WHITE,
         preedit_text: RenderColor::rgba(40, 40, 40, 255),
+        hover_background: None,
         selection_inflate_x: 2.0,
         selection_inflate_y: 2.0,
         corner_radius: WECHAT_WINDOW_RADIUS_DIP,
