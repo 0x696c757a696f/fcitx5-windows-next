@@ -1,429 +1,271 @@
 {
   "format_version": 1,
   "app.title": "Fcitx5 for Windows Next",
-  "status.label": "Status and diagnostics",
-  "action.refresh": "Refresh",
-  "action.restart": "Restart engine",
-  "action.reset_config": "Reset settings",
-  "language.hint": "Start with --lang=zh-CN or --lang=en-US to change language.",
-  "error.control_missing": "fcitx5-control.exe is missing. Run Repair from the installer.",
-  "error.command": "The operation failed. Input remains available."
-  ,"nav.general": "Input Methods"
-  ,"nav.appearance": "Appearance"
-  ,"nav.theme": "Shortcuts"
-  ,"nav.diagnostics": "Updates"
-  ,"nav.repair": "Diagnostics & Repair"
-  ,"general.startup": "Start after Windows sign-in"
-  ,"general.input_method": "Input method"
-  ,"input.pinyin": "Pinyin (current)"
-  ,"appearance.mode": "Appearance mode"
-  ,"mode.system": "Use system setting"
-  ,"mode.light": "Light"
-  ,"mode.dark": "Dark"
-  ,"theme.label": "Candidate theme"
-  ,"theme.default": "Default theme"
-  ,"theme.builtin.ink": "Ink"
-  ,"theme.builtin.azure": "Azure"
-  ,"theme.builtin.sakura": "Sakura"
-  ,"theme.builtin.nord": "Nord"
-  ,"theme.builtin.amber": "Amber"
-  ,"theme.library": "Theme library"
-  ,"theme.source.builtin": "Built-in"
-  ,"theme.source.user": "User"
-  ,"theme.source.package": "Package"
-  ,"theme.detail.source": "Source"
-  ,"theme.detail.version": "Version"
-  ,"theme.detail.license": "License"
-  ,"theme.detail.branches": "Branches"
-  ,"theme.detail.light": "light"
-  ,"theme.detail.dark": "dark"
-  ,"theme.detail.no_light": "no light"
-  ,"theme.detail.no_dark": "no dark"
-  ,"theme.detail.editable_fields": "Editable fields"
-  ,"theme.detail.security": "Security"
-  ,"theme.security.script_allowed": "script hooks allowed"
-  ,"theme.security.script_blocked": "no script hooks"
-  ,"theme.security.network_allowed": "network assets allowed"
-  ,"theme.security.network_blocked": "no network assets"
-  ,"theme.security.path_scope": "path scope"
-  ,"theme.security.path_scope.theme_directory": "theme directory only"
-  ,"theme.security.path_scope.package_directory": "package directory only"
-  ,"theme.security.path_scope.none": "no external paths"
-  ,"theme.action.duplicate": "Duplicate"
-  ,"theme.action.import": "Import"
-  ,"theme.action.export": "Export"
-  ,"theme.action.delete": "Delete"
-  ,"theme.operation.delete_readonly": "Built-in and package themes are read-only. Duplicate them before editing."
-  ,"theme.operation.duplicated": "Theme duplicated."
-  ,"theme.operation.imported": "Theme imported."
-  ,"theme.operation.exported": "Theme exported."
-  ,"theme.operation.deleted": "Theme deleted."
-  ,"theme.dialog.import.title": "Import theme"
-  ,"theme.dialog.export.title": "Export theme"
-  ,"theme.dialog.delete.title": "Delete theme"
-  ,"theme.dialog.delete.body": "Delete this user theme? Built-in and package themes are kept read-only."
-  ,"theme.detail_limited": "Detailed theme metadata is unavailable."
-  ,"font.label": "Candidate font"
-  ,"candidate.layout": "Candidate layout"
-  ,"candidate.automatic": "Auto"
-  ,"candidate.vertical": "Vertical"
-  ,"candidate.horizontal": "Horizontal"
-  ,"candidate.scroll": "Scroll mode (expanded grid)"
-  ,"candidate.page_size": "Candidates per row/column"
-  ,"candidate.max_width": "Candidate max width"
-  ,"candidate.scroll_cell_width": "Scroll cell width"
-  ,"candidate.font_size": "Candidate font size"
-  ,"candidate.corner_radius": "Candidate corner radius"
-  ,"candidate.opacity": "Candidate opacity"
-  ,"candidate.preedit_mode": "Preedit display"
-  ,"preedit.inline": "In app (inline)"
-  ,"preedit.panel": "Candidate window top"
-  ,"candidate.shadow": "Show candidate shadow"
-  ,"action.apply": "Apply"
-  ,"action.preview": "Preview candidates"
-  ,"action.reset_appearance": "Reset appearance"
-  ,"appearance.more": "More appearance settings"
-  ,"action.diagnostics": "Refresh diagnostics"
-  ,"action.repair": "Repair input method"
-  ,"shortcuts.placeholder": "Shortcuts are managed by the active input method for now. This page keeps keyboard/focus navigation in the Settings task model."
-  ,"status.saved": "Settings were saved safely."
-  ,"status.unsaved": "There are unapplied changes."
-  ,"restart.done": "The input engine was restarted."
-  ,"repair.started": "The elevated repair flow was started."
-  ,"nav.packages": "Add-ons & Extensions"
-  ,"packages.title": "Add-ons & Extensions"
-  ,"updates.title": "Updates"
-  ,"packages.refresh": "Refresh online"
-  ,"packages.install_update": "Install / Update"
-  ,"packages.enable_disable": "Enable / Disable"
-  ,"packages.uninstall": "Uninstall"
-  ,"packages.changed": "The plugin change was applied and the engine restarted."
-  ,"packages.bundled": "(bundled)"
-  ,"packages.disabled": "(disabled)"
-  ,"packages.state.bundled": "Bundled"
-  ,"packages.state.disabled": "Disabled"
-  ,"packages.state.enabled": "Enabled"
-  ,"packages.state.update_available": "Update available"
-  ,"packages.state.available_online": "Available online"
-  ,"packages.state.trust_failed": "Trust failed"
-  ,"packages.state.incompatible": "Incompatible"
-  ,"packages.state.pending_restart": "Restart required"
-  ,"packages.state.unavailable": "Unavailable"
-  ,"packages.type.addon": "Addon"
-  ,"packages.type.input_method_data": "Input data"
-  ,"packages.type.theme": "Theme"
-  ,"packages.type.translation": "Translation"
-  ,"packages.type.core": "Core"
-  ,"packages.type.component": "Component"
-  ,"packages.detail.type": "Type"
-  ,"packages.detail.repository": "Repository"
-  ,"packages.detail.available": "available"
-  ,"packages.detail.unavailable": "unavailable"
-  ,"packages.detail.available_version": "Available"
-  ,"packages.detail.installed_version": "Installed"
-  ,"packages.detail.state": "State"
-  ,"packages.detail.permissions": "Permissions"
-  ,"packages.detail.dependencies": "Dependencies"
-  ,"packages.detail.config_surface": "Config surface"
-  ,"packages.detail.source_commit": "Source commit"
-  ,"packages.detail.manifest": "Manifest SHA-256"
-  ,"packages.detail.none": "none"
-  ,"packages.detail_limited": "Detailed package metadata is unavailable."
-  ,"packages.bundled_readonly": "This component is bundled and tested with the whole product; manage it through a product update."
-  ,"packages.online_unavailable": "Bundled components are available; trusted online repository keys have not been provisioned."
-  ,"packages.online_error": "Online repository refresh failed; locally available components are still shown."
-  ,"language.selector": "Language"
-  ,"language.option.system": "System default"
-  ,"language.option.en-US": "English"
-  ,"language.option.zh-CN": "Simplified Chinese"
-  ,"language.restart_required": "Settings reopens in the chosen language, and Fcitx's option pages switch with it."
-  ,"operation.status.idle": "Ready"
-  ,"operation.status.running": "Working…"
-  ,"operation.status.success": "Completed"
-  ,"operation.status.warning": "Needs attention"
-  ,"operation.status.failure": "Failed"
-  ,"operation.settings.operation_inventory": "Settings operations are routed through the typed Control boundary and report localized results."
-  ,"operation.input_methods.refresh": "Refresh enabled input methods"
-  ,"operation.input_methods.set_default": "Set default input method"
-  ,"operation.appearance.apply": "Apply appearance"
-  ,"operation.appearance.reset": "Reset appearance"
-  ,"operation.packages.refresh_local": "Refresh local components"
-  ,"operation.packages.refresh_online": "Refresh trusted online repository"
-  ,"operation.packages.install_update": "Install or update selected component"
-  ,"operation.packages.enable_disable": "Enable or disable selected component"
-  ,"operation.packages.remove": "Remove selected component"
-  ,"operation.diagnostics.recheck": "Recheck diagnostics"
-  ,"operation.diagnostics.repair": "Start repair"
-  ,"packages.official_unconfigured": "Official add-on repository is not configured yet. Bundled components are still available."
-  ,"packages.missing_key": "Official repository signing key is missing or not trusted. Online add-ons stay hidden."
-  ,"packages.trust_failed": "Repository or package signature verification failed."
-  ,"packages.revoked_key": "The repository or package was signed by a revoked key."
-  ,"packages.rollback_blocked": "Repository rollback protection blocked this metadata."
-  ,"dialog.reset_appearance.title": "Reset appearance"
-  ,"dialog.reset_appearance.body": "Restore default candidate appearance settings. User dictionaries, input methods, and packages are preserved."
-  ,"dialog.remove_package.title": "Remove component"
-  ,"dialog.remove_package.body": "Remove the selected add-on package. User dictionaries and unrelated packages are preserved."
-  ,"dialog.repair.title": "Repair Fcitx5 for Windows Next"
-  ,"dialog.repair.body": "Re-register the input method and restore required components. User dictionaries and package data are preserved."
-  ,"dialog.language_restart.title": "Restart Settings"
-  ,"dialog.language_restart.body": "Restart Settings to apply the selected language. Input method data is preserved."
-  ,"dialog.trust_failure.title": "Repository trust failure"
-  ,"dialog.trust_failure.body": "The repository or package signature could not be verified. Installation and update actions are blocked until trusted metadata is available."
-  ,"dialog.button.ok": "OK"
-  ,"dialog.button.cancel": "Cancel"
-  ,"dialog.button.continue": "Continue"
-  ,"settings.search": "Search settings..."
-  ,"settings.input.subtitle": "Input methods, candidate window, and shortcuts"
-  ,"settings.input.section": "Input method"
-  ,"settings.input.profile_hint": "Switch engines inside Fcitx while keeping one Windows Fcitx5 profile"
-  ,"settings.shortcuts.section": "Shortcuts"
-  ,"settings.shortcuts.remove": "Remove {key}"
-  ,"settings.shortcuts.toggle_language": "Switch Chinese and English"
-  ,"settings.shortcuts.toggle_script": "Switch simplified and traditional Chinese"
-  ,"settings.shortcuts.toggle_width": "Switch full-width and half-width"
-  ,"settings.shortcuts.toggle_punctuation": "Switch punctuation"
-  ,"settings.appearance.subtitle": "Theme, typography, and candidate preview"
-  ,"settings.theme.section": "Theme"
-  ,"settings.theme.choice": "Candidate window theme"
-  ,"settings.theme.choice_hint": "Built-in, user and plugin themes for the candidate window"
-  ,"settings.candidate.text_section": "Candidate text"
-  ,"settings.candidate.font_size": "Font size"
-  ,"settings.candidate.font_size_hint": "Size of candidate text, in device-independent pixels"
-  ,"settings.candidate.font": "Candidate font"
-  ,"settings.candidate.font_hint": "Font of the candidate window only; Settings keeps its own font"
-  ,"settings.candidate.font_theme": "Follow theme"
-  ,"settings.candidate.opacity": "Opacity"
-  ,"settings.candidate.opacity_hint": "How opaque the candidate window is"
-  ,"settings.saved": "Settings saved"
-  ,"settings.theme.toggle": "Toggle light and dark theme"
-  ,"settings.placeholder.description": "This page is not available yet."
-  ,"settings.candidate.section": "Candidate window"
-  ,"settings.candidate.layout_hint": "Automatic, vertical, horizontal, scroll, or vertical text"
-  ,"settings.candidate.scroll_direction": "Scroll direction"
-  ,"settings.candidate.scroll_direction_hint": "Only available for scroll layout"
-  ,"settings.candidate.horizontal_scroll": "Horizontal scroll"
-  ,"settings.candidate.vertical_scroll": "Vertical scroll"
-  ,"settings.candidate.column_direction": "Vertical text column direction"
-  ,"settings.candidate.column_direction_hint": "Only available for vertical text layout"
-  ,"settings.candidate.right_to_left": "Right to left"
-  ,"settings.candidate.left_to_right": "Left to right"
-  ,"settings.candidate.orientation.horizontal": "Horizontal"
-  ,"settings.candidate.orientation.vertical": "Vertical"
-  ,"settings.candidate.orientation.horizontal_hint": "Arrange candidates horizontally in one or more rows"
-  ,"settings.candidate.orientation.vertical_hint": "Arrange candidates from top to bottom"
-  ,"settings.candidate.overflow.paging": "Paging"
-  ,"settings.candidate.overflow.scrolling": "Scrolling"
-  ,"settings.candidate.overflow.wrapping": "Automatic wrapping"
-  ,"settings.candidate.overflow_hint": "How to handle candidates outside the visible area"
-  ,"settings.candidate.writing.horizontal": "Horizontal text"
-  ,"settings.candidate.writing.vertical_rl": "Vertical text, right to left"
-  ,"settings.candidate.writing.vertical_lr": "Vertical text, left to right"
-  ,"settings.candidate.writing_hint": "Candidate text direction, independent of layout direction"
-  ,"settings.candidate.page_size_hint": "Maximum candidates per page (1–9)"
-  ,"settings.candidate.reset": "Reset"
-  ,"settings.candidate.draft_loaded": "Changes are saved and applied right away"
-  ,"settings.candidate.draft_reset": "Candidate layout restored to defaults"
-  ,"settings.plugins.subtitle": "More input methods and tables, all from signed packages"
-  ,"settings.plugins.repository.loading": "Official repository · Loading"
-  ,"settings.plugins.repository.ready": "Official repository · Signed catalog available"
-  ,"settings.plugins.repository.unavailable": "Official repository · Unavailable{detail}"
-  ,"settings.plugins.repository.not_downloaded": "Official repository · Catalog not downloaded yet; click Refresh online"
-  ,"settings.plugins.fallback_category": "Add-on"
-  ,"settings.plugins.fallback_metadata": "Metadata supplied by the official Control catalog"
-  ,"settings.plugins.operation.list": "List"
-  ,"settings.plugins.operation.refresh": "Refresh"
-  ,"settings.plugins.operation.install": "Install"
-  ,"settings.plugins.operation.update": "Update"
-  ,"settings.plugins.operation.enable": "Enable"
-  ,"settings.plugins.operation.disable": "Disable"
-  ,"settings.plugins.operation.remove": "Uninstall"
-  ,"settings.plugins.operation.repair": "Repair"
-  ,"settings.plugins.operation.running": "Running {operation} for {id}"
-  ,"settings.plugins.operation.repairing": "Repairing plugin package state"
-  ,"settings.plugins.catalog_count": "Plugin catalog · {count} items"
-  ,"settings.plugins.reference_note": "Upstream reference: fcitx5-plugins@{commit}\nAvailable operations and versions come only from the verified Control catalog."
-  ,"settings.plugins.refresh_signed": "Refreshing signed plugin catalog"
-  ,"settings.plugins.control_reading": "Reading plugin status through fcitx5-control.exe"
-  ,"settings.plugins.choose_operation": "Select a plugin to perform a trusted package operation"
-  ,"settings.plugins.completed": "{operation} completed; read {count} Windows package states from Control"
-  ,"settings.plugins.operation_failed": "Plugin operation {operation} failed"
-  ,"settings.candidate.draft_updated": "{control} saved and applied"
-  ,"settings.input.engine.wubi": "Wubi"
-  ,"settings.input.engine.pinyin": "Pinyin"
-  ,"settings.input.engine.rime": "Rime"
-  ,"settings.input.engine.mozc": "Mozc"
-  ,"settings.appearance.mode_hint": "Follow Windows Light/Dark by default; High Contrast takes priority"
-  ,"settings.candidate.mode.vertical_text": "Vertical text"
-  ,"settings.plugins.error.invalid_id": "Invalid plugin package ID: {id}"
-  ,"settings.plugins.error.catalog_too_large": "The plugin catalog exceeds the size limit"
-  ,"settings.plugins.error.catalog_version_invalid": "The plugin catalog version or item count is invalid"
-  ,"settings.plugins.error.catalog_fields_invalid": "The plugin catalog contains invalid fields"
-  ,"settings.plugins.error.control_unavailable": "The plugin service is unavailable"
-  ,"settings.plugins.error.repository_invalid": "The plugin repository failed verification (it may have expired). Try again later or update Fcitx5."
-  ,"settings.plugins.error.control_failed": "The plugin service failed: {detail}"
-  ,"settings.input.list_hint": "Enabled input methods. The next-input-method hotkey cycles through them in this order."
-  ,"settings.input.default": "Default"
-  ,"settings.input.make_default": "Make default"
-  ,"settings.input.unavailable": "Not installed"
-  ,"settings.input.move_up": "Move up"
-  ,"settings.input.remove": "Remove"
-  ,"settings.input.add": "Add"
-  ,"settings.input.add_hint": "Input methods from installed plugins are listed here too."
-  ,"settings.input.applied": "Saved. The input method engine is restarting."
-  ,"settings.input.restart_failed": "Saved, but the input method engine could not restart: {error}"
-  ,"settings.shortcuts.toggle_input_method": "Switch between keyboard and default input method"
-  ,"settings.shortcuts.next_input_method": "Next input method"
-  ,"settings.shortcuts.same": "The two hotkeys must be different."
-  ,"settings.startup.section": "Startup"
-  ,"settings.startup.sign_in": "Start at sign-in"
-  ,"settings.startup.sign_in_hint": "Lets Store (UWP) apps type right after you sign in."
-  ,"nav.fcitx": "Advanced"
-  ,"settings.fcitx.subtitle": "Fcitx options and component settings"
-  ,"settings.fcitx.global": "Global options"
-  ,"settings.fcitx.global_hint": "Fcitx's own behavior and shortcuts"
-  ,"settings.fcitx.addons": "Components"
-  ,"settings.fcitx.addons_hint": "Input methods and components with options. Plugins you install appear here too."
-  ,"settings.fcitx.open": "Options"
-  ,"settings.fcitx.back": "Back"
-  ,"settings.fcitx.undo": "Undo"
-  ,"settings.fcitx.reset": "Restore default"
-  ,"settings.fcitx.reset_all": "Restore all defaults"
-  ,"settings.fcitx.loading": "Reading options…"
-  ,"settings.fcitx.saved": "Saved and applied"
-  ,"settings.fcitx.save_failed": "Could not save: {error}"
-  ,"settings.fcitx.load_failed": "Could not read the options: {error}"
-  ,"settings.fcitx.unsupported": "Not editable here yet"
-  ,"settings.fcitx.keys_hint": "Keys separated by spaces"
-  ,"settings.fcitx.lines_hint": "One item per line"
-  ,"settings.fcitx.empty": "No components to show. Make sure the input method is running, then reload."
-  ,"settings.fcitx.retry": "Reload"
-  ,"settings.fcitx.error.engine_unavailable": "the input method engine is not running"
-  ,"settings.fcitx.error.no_response": "the input method engine did not respond"
-  ,"settings.fcitx.error.invalid": "the engine sent options Settings cannot read"
-  ,"settings.input.options": "Options"
-  ,"settings.excluded_apps.section": "Apps without the input method"
-  ,"settings.excluded_apps.hint": "One program name per line, such as game.exe. Keys in these apps type plain letters, which suits games that conflict with input methods. Applies to apps started afterwards."
-  ,"settings.excluded_apps.save_failed": "Could not save the app list: {error}"
-  ,"language.relaunch_failed": "Language saved. Open Settings again to see it."
-  ,"nav.rime": "Rime"
-  ,"rime.subtitle": "Schemes, imports and downloads"
-  ,"rime.status.loading": "Reading Rime's folders…"
-  ,"rime.status.engine_failed": "Could not reach the input engine: {error}"
-  ,"rime.status.no_shared": "Rime's built-in schemes were not found; only imported schemes are listed."
-  ,"rime.status.deploying": "Deploying Rime…"
-  ,"rime.status.deployed": "Saved. Rime is deploying the change; it takes effect in a few seconds."
-  ,"rime.status.deploy_failed": "Saved, but Rime could not be told to deploy: {error}"
-  ,"rime.status.importing": "Importing…"
-  ,"rime.status.downloading": "Downloading {repository}…"
-  ,"rime.status.installed": "Installed {files} files ({schemes} new schemes). Switch them on in the scheme list."
-  ,"rime.status.nothing_imported": "Nothing to import: no Rime scheme files were found."
-  ,"rime.error.engine": "the engine sent an invalid answer"
-  ,"rime.error.keep_one": "Keep at least one scheme on."
-  ,"rime.error.save": "Could not save the scheme list: {error}"
-  ,"rime.error.import": "Import failed: {error}"
-  ,"rime.error.download": "Download failed: {error}"
-  ,"rime.error.repository": "Enter a GitHub repository such as iDvel/rime-ice."
-  ,"rime.schemes.section": "Schemes"
-  ,"rime.schemes.hint": "Schemes that are on appear in the scheme switcher (F4 or Ctrl+`). The first one is used when Rime starts."
-  ,"rime.schemes.empty": "No schemes yet. Download one below or import scheme files."
-  ,"rime.schemes.default": "Default"
-  ,"rime.schemes.make_default": "Make default"
-  ,"rime.schemes.user": "imported"
-  ,"rime.plum.section": "Get schemes"
-  ,"rime.plum.hint": "Download scheme repositories from GitHub into your Rime folder, like Rime's plum installer."
-  ,"rime.plum.install": "Install"
-  ,"rime.plum.custom_hint": "Other repository, e.g. owner/rime-xxx"
-  ,"rime.recipe.ice": "Rime Ice (雾凇拼音)"
-  ,"rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included"
-  ,"rime.import.section": "Import from this computer"
-  ,"rime.import.hint": "Pick .schema.yaml / .dict.yaml files, a ZIP of a scheme repository, or a folder. They are copied into your Rime folder."
-  ,"rime.import.files": "Import files…"
-  ,"rime.import.folder": "Import folder…"
-  ,"rime.import.title": "Import Rime schemes"
-  ,"rime.import.filter": "Rime scheme files"
-  ,"rime.folder.section": "User data"
-  ,"rime.folder.open": "Open folder"
-  ,"rime.deploy": "Redeploy"
-  ,"settings.plugins.installed": "Installed"
-  ,"settings.plugins.available": "Available to install"
-  ,"settings.plugins.repair_hint": "Checks the installed plugins and restores damaged files"
-  ,"settings.fcitx.group.input_methods": "Input methods"
-  ,"settings.fcitx.group.modules": "Features"
-  ,"settings.fcitx.group.system": "System"
-  ,"rime.recipe.wanxiang": "Wanxiang Pinyin"
-  ,"rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes"
-  ,"rime.recipe.wanxiang_grammar": "Wanxiang grammar model"
-  ,"rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)"
-  ,"rime.plum.download": "Download"
-  ,"rime.plum.update": "Update"
-  ,"rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on."
-  ,"rime.recipe.moran": "Moran"
-  ,"rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)"
-  ,"rime.recipe.onion": "Onion schemes"
-  ,"rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese"
-  ,"rime.recipe.keytao": "KeyTao"
-  ,"rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)"
-  ,"rime.recipe.wubi06": "New Century Wubi"
-  ,"rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese"
-  ,"rime.recipe.wubi": "Rime Wubi"
-  ,"rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup"
-  ,"rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)"
-  ,"rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing"
-  ,"rime.recipe.yuhao_xingchen": "Yuhao Xingchen"
-  ,"rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)"
-  ,"rime.recipe.yuhao_guanghua": "Yuhao Guanghua"
-  ,"rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition"
-  ,"rime.recipe.yuhao_qingyun": "Yuhao Qingyun"
-  ,"rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition"
-  ,"rime.recipe.yuhao_riyue": "Yuhao Riyue"
-  ,"rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition"
-  ,"rime.recipe.yuhao_lingming": "Yuhao Lingming"
-  ,"rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition"
-  ,"rime.recipe.xmjd6": "Xingmao Jiandao"
-  ,"rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often"
-  ,"rime.recipe.eosphoros": "Eosphoros KeyTao"
-  ,"rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)"
-  ,"rime.recipe.snow": "Snow Pinyin"
-  ,"rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin"
-  ,"rime.recipe.qwen_grammar": "Qwen grammar model"
-  ,"rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences"
-  ,"rime.grammar.use": "Use"
-  ,"rime.grammar.stop": "Turn off"
-  ,"rime.grammar.delete": "Delete"
-  ,"rime.grammar.in_use": "In use"
-  ,"rime.grammar.missing": "File missing"
-  ,"rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…"
-  ,"rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…"
-  ,"rime.status.file_deleted": "{name} is deleted."
-  ,"rime.error.grammar": "Could not change the grammar model: {error}"
-  ,"rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting."
-  ,"rime.sync.section": "Sync user data"
-  ,"rime.sync.hint": "Merges your learned words with the sync folder and backs up your settings there. Point it at a cloud drive folder (such as OneDrive) and sync on each computer."
-  ,"rime.sync.now": "Sync now"
-  ,"rime.sync.choose": "Choose sync folder"
-  ,"rime.sync.reset": "Use default"
-  ,"rime.sync.pick": "Choose the Rime sync folder"
-  ,"rime.status.syncing": "Syncing user data in the background…"
-  ,"rime.status.sync_folder": "Sync folder changed."
-  ,"rime.error.sync": "Sync failed: {error}"
-  ,"rime.options": "More Rime options"
-  ,"rime.grammar.section": "Grammar models"
-  ,"update.section": "Updates"
-  ,"update.automatic": "Update automatically"
-  ,"update.automatic_hint": "Checks for a new version once a day, downloads it in the background, verifies the official signatures and installs it at your next sign-in. Windows asks for administrator approval once; the input method keeps running."
-  ,"update.prereleases": "Include pre-releases"
-  ,"update.prereleases_hint": "Also take versions marked as pre-release on the releases page."
-  ,"update.check": "Check for updates"
-  ,"update.install": "Update now"
-  ,"update.status.loading": "Reading update status…"
-  ,"update.status.checking": "Checking for and downloading updates…"
-  ,"update.status.current": "Version {current} is up to date."
-  ,"update.status.unchecked": "Version {current}; not checked for updates yet."
-  ,"update.status.available": "Version {version} is available."
-  ,"update.status.ready": "Version {version} is downloaded and its signatures check out."
-  ,"update.status.installing": "Setup has started. Choose Yes when Windows asks."
-  ,"update.status.error": "Update failed: {error}"
-  ,"update.unsupported.portable": "The portable version does not update itself. Download new versions from the releases page."
-  ,"update.unsupported.managed": "This installation is managed by winget, Chocolatey or your administrator; update it there."
-  ,"update.unsupported.channel": "Preview builds do not update themselves."
+  "nav.general": "Input Methods",
+  "nav.appearance": "Appearance",
+  "appearance.mode": "Appearance mode",
+  "mode.system": "Use system setting",
+  "mode.light": "Light",
+  "mode.dark": "Dark",
+  "theme.default": "Default theme",
+  "theme.builtin.ink": "Ink",
+  "theme.builtin.azure": "Azure",
+  "theme.builtin.sakura": "Sakura",
+  "theme.builtin.nord": "Nord",
+  "theme.builtin.amber": "Amber",
+  "candidate.layout": "Candidate layout",
+  "candidate.automatic": "Auto",
+  "candidate.vertical": "Vertical",
+  "candidate.horizontal": "Horizontal",
+  "candidate.scroll": "Scroll mode (expanded grid)",
+  "candidate.page_size": "Candidates per row/column",
+  "candidate.opacity": "Candidate opacity",
+  "candidate.preedit_mode": "Preedit display",
+  "action.apply": "Apply",
+  "nav.packages": "Add-ons & Extensions",
+  "packages.refresh": "Refresh online",
+  "packages.state.bundled": "Bundled",
+  "packages.state.disabled": "Disabled",
+  "packages.state.enabled": "Enabled",
+  "packages.state.update_available": "Update available",
+  "packages.state.trust_failed": "Trust failed",
+  "packages.state.incompatible": "Incompatible",
+  "packages.state.pending_restart": "Restart required",
+  "packages.state.unavailable": "Unavailable",
+  "packages.type.addon": "Addon",
+  "packages.type.input_method_data": "Input data",
+  "packages.type.theme": "Theme",
+  "packages.type.translation": "Translation",
+  "packages.type.core": "Core",
+  "packages.type.component": "Component",
+  "language.selector": "Language",
+  "language.option.system": "System default",
+  "language.option.en-US": "English",
+  "language.option.zh-CN": "Simplified Chinese",
+  "language.restart_required": "Settings reopens in the chosen language, and Fcitx's option pages switch with it.",
+  "settings.input.subtitle": "Input methods, candidate window, and shortcuts",
+  "settings.input.section": "Input method",
+  "settings.shortcuts.section": "Shortcuts",
+  "settings.appearance.subtitle": "Theme, typography, and candidate preview",
+  "settings.theme.section": "Theme",
+  "settings.theme.choice": "Candidate window theme",
+  "settings.theme.choice_hint": "Built-in, user and plugin themes for the candidate window",
+  "settings.candidate.text_section": "Candidate text",
+  "settings.candidate.font_size": "Font size",
+  "settings.candidate.font_size_hint": "Size of candidate text, in device-independent pixels",
+  "settings.candidate.font": "Candidate font",
+  "settings.candidate.font_hint": "Font of the candidate window only; Settings keeps its own font",
+  "settings.candidate.font_theme": "Follow theme",
+  "settings.candidate.opacity": "Opacity",
+  "settings.candidate.opacity_hint": "How opaque the candidate window is",
+  "settings.saved": "Settings saved",
+  "settings.candidate.section": "Candidate window",
+  "settings.candidate.layout_hint": "Automatic, vertical, horizontal, scroll, or vertical text",
+  "settings.candidate.scroll_direction": "Scroll direction",
+  "settings.candidate.scroll_direction_hint": "Only available for scroll layout",
+  "settings.candidate.horizontal_scroll": "Horizontal scroll",
+  "settings.candidate.vertical_scroll": "Vertical scroll",
+  "settings.candidate.column_direction": "Vertical text column direction",
+  "settings.candidate.column_direction_hint": "Only available for vertical text layout",
+  "settings.candidate.right_to_left": "Right to left",
+  "settings.candidate.left_to_right": "Left to right",
+  "settings.candidate.page_size_hint": "Maximum candidates per page (1–9)",
+  "settings.candidate.reset": "Reset",
+  "settings.candidate.draft_loaded": "Changes are saved and applied right away",
+  "settings.candidate.draft_reset": "Candidate layout restored to defaults",
+  "settings.plugins.subtitle": "More input methods and tables, all from signed packages",
+  "settings.plugins.repository.loading": "Official repository · Loading",
+  "settings.plugins.repository.ready": "Official repository · Signed catalog available",
+  "settings.plugins.repository.unavailable": "Official repository · Unavailable{detail}",
+  "settings.plugins.repository.not_downloaded": "Official repository · Catalog not downloaded yet; click Refresh online",
+  "settings.plugins.operation.list": "List",
+  "settings.plugins.operation.refresh": "Refresh",
+  "settings.plugins.operation.install": "Install",
+  "settings.plugins.operation.update": "Update",
+  "settings.plugins.operation.enable": "Enable",
+  "settings.plugins.operation.disable": "Disable",
+  "settings.plugins.operation.remove": "Uninstall",
+  "settings.plugins.operation.repair": "Repair",
+  "settings.plugins.operation.running": "Running {operation} for {id}",
+  "settings.plugins.operation.repairing": "Repairing plugin package state",
+  "settings.plugins.catalog_count": "Plugin catalog · {count} items",
+  "settings.plugins.refresh_signed": "Refreshing signed plugin catalog",
+  "settings.plugins.control_reading": "Reading plugin status through fcitx5-control.exe",
+  "settings.plugins.choose_operation": "Select a plugin to perform a trusted package operation",
+  "settings.plugins.completed": "{operation} completed; read {count} Windows package states from Control",
+  "settings.plugins.operation_failed": "Plugin operation {operation} failed",
+  "settings.candidate.draft_updated": "{control} saved and applied",
+  "settings.appearance.mode_hint": "Follow Windows Light/Dark by default; High Contrast takes priority",
+  "settings.candidate.mode.vertical_text": "Vertical text",
+  "settings.plugins.error.invalid_id": "Invalid plugin package ID: {id}",
+  "settings.plugins.error.catalog_too_large": "The plugin catalog exceeds the size limit",
+  "settings.plugins.error.catalog_version_invalid": "The plugin catalog version or item count is invalid",
+  "settings.plugins.error.catalog_fields_invalid": "The plugin catalog contains invalid fields",
+  "settings.plugins.error.control_unavailable": "The plugin service is unavailable",
+  "settings.plugins.error.repository_invalid": "The plugin repository failed verification (it may have expired). Try again later or update Fcitx5.",
+  "settings.plugins.error.control_failed": "The plugin service failed: {detail}",
+  "settings.input.list_hint": "Enabled input methods. The next-input-method hotkey cycles through them in this order.",
+  "settings.input.default": "Default",
+  "settings.input.make_default": "Make default",
+  "settings.input.unavailable": "Not installed",
+  "settings.input.move_up": "Move up",
+  "settings.input.remove": "Remove",
+  "settings.input.add": "Add",
+  "settings.input.add_hint": "Input methods from installed plugins are listed here too.",
+  "settings.input.applied": "Saved. The input method engine is restarting.",
+  "settings.input.restart_failed": "Saved, but the input method engine could not restart: {error}",
+  "settings.shortcuts.toggle_input_method": "Switch between keyboard and default input method",
+  "settings.shortcuts.next_input_method": "Next input method",
+  "settings.shortcuts.same": "The two hotkeys must be different.",
+  "settings.startup.section": "Startup",
+  "settings.startup.sign_in": "Start at sign-in",
+  "settings.startup.sign_in_hint": "Lets Store (UWP) apps type right after you sign in.",
+  "nav.fcitx": "Advanced",
+  "settings.fcitx.subtitle": "Fcitx options and component settings",
+  "settings.fcitx.global": "Global options",
+  "settings.fcitx.global_hint": "Fcitx's own behavior and shortcuts",
+  "settings.fcitx.addons_hint": "Input methods and components with options. Plugins you install appear here too.",
+  "settings.fcitx.open": "Options",
+  "settings.fcitx.back": "Back",
+  "settings.fcitx.undo": "Undo",
+  "settings.fcitx.reset": "Restore default",
+  "settings.fcitx.reset_all": "Restore all defaults",
+  "settings.fcitx.loading": "Reading options…",
+  "settings.fcitx.saved": "Saved and applied",
+  "settings.fcitx.save_failed": "Could not save: {error}",
+  "settings.fcitx.load_failed": "Could not read the options: {error}",
+  "settings.fcitx.unsupported": "Not editable here yet",
+  "settings.fcitx.keys_hint": "Keys separated by spaces",
+  "settings.fcitx.lines_hint": "One item per line",
+  "settings.fcitx.empty": "No components to show. Make sure the input method is running, then reload.",
+  "settings.fcitx.retry": "Reload",
+  "settings.fcitx.error.engine_unavailable": "the input method engine is not running",
+  "settings.fcitx.error.no_response": "the input method engine did not respond",
+  "settings.fcitx.error.invalid": "the engine sent options Settings cannot read",
+  "settings.input.options": "Options",
+  "settings.excluded_apps.section": "Apps without the input method",
+  "settings.excluded_apps.hint": "One program name per line, such as game.exe. Keys in these apps type plain letters, which suits games that conflict with input methods. Applies to apps started afterwards.",
+  "settings.excluded_apps.save_failed": "Could not save the app list: {error}",
+  "language.relaunch_failed": "Language saved. Open Settings again to see it.",
+  "nav.rime": "Rime",
+  "rime.subtitle": "Schemes, imports and downloads",
+  "rime.status.loading": "Reading Rime's folders…",
+  "rime.status.engine_failed": "Could not reach the input engine: {error}",
+  "rime.status.no_shared": "Rime's built-in schemes were not found; only imported schemes are listed.",
+  "rime.status.deploying": "Deploying Rime…",
+  "rime.status.deployed": "Saved. Rime is deploying the change; it takes effect in a few seconds.",
+  "rime.status.deploy_failed": "Saved, but Rime could not be told to deploy: {error}",
+  "rime.status.importing": "Importing…",
+  "rime.status.downloading": "Downloading {repository}…",
+  "rime.status.installed": "Installed {files} files ({schemes} new schemes). Switch them on in the scheme list.",
+  "rime.status.nothing_imported": "Nothing to import: no Rime scheme files were found.",
+  "rime.error.engine": "the engine sent an invalid answer",
+  "rime.error.keep_one": "Keep at least one scheme on.",
+  "rime.error.save": "Could not save the scheme list: {error}",
+  "rime.error.import": "Import failed: {error}",
+  "rime.error.download": "Download failed: {error}",
+  "rime.error.repository": "Enter a GitHub repository such as iDvel/rime-ice.",
+  "rime.schemes.section": "Schemes",
+  "rime.schemes.hint": "Schemes that are on appear in the scheme switcher (F4 or Ctrl+`). The first one is used when Rime starts.",
+  "rime.schemes.empty": "No schemes yet. Download one below or import scheme files.",
+  "rime.schemes.default": "Default",
+  "rime.schemes.make_default": "Make default",
+  "rime.schemes.user": "imported",
+  "rime.plum.section": "Get schemes",
+  "rime.plum.hint": "Download scheme repositories from GitHub into your Rime folder, like Rime's plum installer.",
+  "rime.plum.install": "Install",
+  "rime.plum.custom_hint": "Other repository, e.g. owner/rime-xxx",
+  "rime.recipe.ice": "Rime Ice (雾凇拼音)",
+  "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
+  "rime.import.section": "Import from this computer",
+  "rime.import.hint": "Pick .schema.yaml / .dict.yaml files, a ZIP of a scheme repository, or a folder. They are copied into your Rime folder.",
+  "rime.import.files": "Import files…",
+  "rime.import.folder": "Import folder…",
+  "rime.import.title": "Import Rime schemes",
+  "rime.import.filter": "Rime scheme files",
+  "rime.folder.section": "User data",
+  "rime.folder.open": "Open folder",
+  "rime.deploy": "Redeploy",
+  "settings.plugins.installed": "Installed",
+  "settings.plugins.available": "Available to install",
+  "settings.plugins.repair_hint": "Checks the installed plugins and restores damaged files",
+  "settings.fcitx.group.input_methods": "Input methods",
+  "settings.fcitx.group.modules": "Features",
+  "settings.fcitx.group.system": "System",
+  "rime.recipe.wanxiang": "Wanxiang Pinyin",
+  "rime.recipe.wanxiang_hint": "Full pinyin and every double pinyin layout, with stroke-shape helper codes",
+  "rime.recipe.wanxiang_grammar": "Wanxiang grammar model",
+  "rime.recipe.wanxiang_grammar_hint": "Wanxiang's own model (about 400 MB)",
+  "rime.plum.download": "Download",
+  "rime.plum.update": "Update",
+  "rime.status.file_installed": "{name} is downloaded. Choose Use to turn it on.",
+  "rime.recipe.moran": "Moran",
+  "rime.recipe.moran_hint": "Ziranma double pinyin with shape helper codes (simplified edition)",
+  "rime.recipe.onion": "Onion schemes",
+  "rime.recipe.onion_hint": "Bopomofo, pinyin and shape-based schemes for Traditional Chinese",
+  "rime.recipe.keytao": "KeyTao",
+  "rime.recipe.keytao_hint": "Shape-and-sound code for fast touch typing (星空键道)",
+  "rime.recipe.wubi06": "New Century Wubi",
+  "rime.recipe.wubi06_hint": "Wubi 06 with 86/98 variants, plus Cangjie and Cantonese",
+  "rime.recipe.wubi": "Rime Wubi",
+  "rime.recipe.wubi_hint": "Wubi 86 by default, with 98 and 06 tables and pinyin lookup",
+  "rime.recipe.wubi86_jidian": "Wubi 86 (Jidian)",
+  "rime.recipe.wubi86_jidian_hint": "Wubi 86 with the Jidian code table, plus pinyin mixing",
+  "rime.recipe.yuhao_xingchen": "Yuhao Xingchen",
+  "rime.recipe.yuhao_xingchen_hint": "Yuhao shape code, Xingchen edition (simplified and traditional mixed)",
+  "rime.recipe.yuhao_guanghua": "Yuhao Guanghua",
+  "rime.recipe.yuhao_guanghua_hint": "Yuhao shape code, Guanghua edition",
+  "rime.recipe.yuhao_qingyun": "Yuhao Qingyun",
+  "rime.recipe.yuhao_qingyun_hint": "Yuhao shape code, Qingyun edition",
+  "rime.recipe.yuhao_riyue": "Yuhao Riyue",
+  "rime.recipe.yuhao_riyue_hint": "Yuhao shape code, Riyue edition",
+  "rime.recipe.yuhao_lingming": "Yuhao Lingming",
+  "rime.recipe.yuhao_lingming_hint": "Yuhao shape code, Lingming edition",
+  "rime.recipe.xmjd6": "Xingmao Jiandao",
+  "rime.recipe.xmjd6_hint": "Jiandao 6 shape-and-sound code, updated often",
+  "rime.recipe.eosphoros": "Eosphoros KeyTao",
+  "rime.recipe.eosphoros_hint": "Jiandao 6 with about 1.17 million entries (full edition)",
+  "rime.recipe.snow": "Snow Pinyin",
+  "rime.recipe.snow_hint": "Snow schemes incl. Bingxue Sipin: tone-aware, auto-commit pinyin",
+  "rime.recipe.qwen_grammar": "Qwen grammar model",
+  "rime.recipe.qwen_grammar_hint": "Small (11 MB) and accurate for whole sentences",
+  "rime.grammar.use": "Use",
+  "rime.grammar.stop": "Turn off",
+  "rime.grammar.delete": "Delete",
+  "rime.grammar.in_use": "In use",
+  "rime.grammar.missing": "File missing",
+  "rime.status.grammar_on": "White Frost, Rime Ice and Wanxiang now use {name}. Redeploying Rime…",
+  "rime.status.grammar_off": "Grammar model turned off; schemes use their own settings again. Redeploying Rime…",
+  "rime.status.file_deleted": "{name} is deleted.",
+  "rime.error.grammar": "Could not change the grammar model: {error}",
+  "rime.grammar.hint": "Grammar models make whole sentences more accurate. After downloading one, choose Use: White Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. Turn off to go back to each scheme's own setting.",
+  "rime.sync.section": "Sync user data",
+  "rime.sync.hint": "Merges your learned words with the sync folder and backs up your settings there. Point it at a cloud drive folder (such as OneDrive) and sync on each computer.",
+  "rime.sync.now": "Sync now",
+  "rime.sync.choose": "Choose sync folder",
+  "rime.sync.reset": "Use default",
+  "rime.sync.pick": "Choose the Rime sync folder",
+  "rime.status.syncing": "Syncing user data in the background…",
+  "rime.status.sync_folder": "Sync folder changed.",
+  "rime.error.sync": "Sync failed: {error}",
+  "rime.options": "More Rime options",
+  "rime.grammar.section": "Grammar models",
+  "update.section": "Updates",
+  "update.automatic": "Update automatically",
+  "update.automatic_hint": "Checks for a new version once a day, downloads it in the background, verifies the official signatures and installs it at your next sign-in. Windows asks for administrator approval once; the input method keeps running.",
+  "update.prereleases": "Include pre-releases",
+  "update.prereleases_hint": "Also take versions marked as pre-release on the releases page.",
+  "update.check": "Check for updates",
+  "update.install": "Update now",
+  "update.status.loading": "Reading update status…",
+  "update.status.checking": "Checking for and downloading updates…",
+  "update.status.current": "Version {current} is up to date.",
+  "update.status.unchecked": "Version {current}; not checked for updates yet.",
+  "update.status.available": "Version {version} is available.",
+  "update.status.ready": "Version {version} is downloaded and its signatures check out.",
+  "update.status.installing": "Setup has started. Choose Yes when Windows asks.",
+  "update.status.error": "Update failed: {error}",
+  "update.unsupported.portable": "The portable version does not update itself. Download new versions from the releases page.",
+  "update.unsupported.managed": "This installation is managed by winget, Chocolatey or your administrator; update it there.",
+  "update.unsupported.channel": "Preview builds do not update themselves."
 }

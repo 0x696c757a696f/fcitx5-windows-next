@@ -51,6 +51,9 @@ use windui::prelude::{
     WindowButtonKind as WindUiWindowButtonKind,
 };
 
+/// The Windows icon font: on every supported Windows, and drawn in the text
+/// color, so the sidebar icons match in light, dark and high contrast.
+const ICON_FONT: &str = "Segoe MDL2 Assets";
 const PRODUCT_NAME: &str = "Fcitx5 for Windows Next";
 const CONFIG_DEV_COMPONENT: &str = "fcitx5-config-dev";
 const CONFIG_SHIPPING_COMPONENT: &str = "fcitx5-config";
@@ -270,6 +273,7 @@ fn windui_settings_nav_item(
             })
             .child(
                 WindUiElement::label(glyph)
+                    .font_family(ICON_FONT)
                     .font_size(TEXT_SM)
                     .fg_role(if active {
                         WindUiRole::OnAccent
@@ -739,30 +743,6 @@ enum CandidateLayoutMode {
     VerticalText,
 }
 
-impl CandidateLayoutMode {
-    #[cfg_attr(not(test), allow(dead_code))]
-    fn label(self) -> &'static str {
-        match self {
-            Self::Automatic => "自动",
-            Self::Stacked => "纵排",
-            Self::Flow => "横排",
-            Self::Scroll => "卷轴",
-            Self::VerticalText => "竖排文字",
-        }
-    }
-
-    #[cfg_attr(not(test), allow(dead_code))]
-    fn preview_description(self, page_size: u8) -> String {
-        match self {
-            Self::Automatic => "自动布局".to_owned(),
-            Self::Stacked => "纵排布局（候选逐行）".to_owned(),
-            Self::Flow => "横排布局（多行分页）".to_owned(),
-            Self::Scroll => format!("卷轴布局（每页最多 {page_size} 个候选）"),
-            Self::VerticalText => "竖排文字布局".to_owned(),
-        }
-    }
-}
-
 /// UI-side mirror of `fcitx5_config_core::CandidateOrientation`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum CandidateLayoutOrientation {
@@ -802,21 +782,6 @@ struct CandidateLayoutUiOptions {
 }
 
 impl CandidateLayoutUiOptions {
-    #[allow(dead_code)]
-    fn overflow_choices(self) -> &'static [CandidateLayoutOverflow] {
-        match self.orientation {
-            CandidateLayoutOrientation::Horizontal => &[
-                CandidateLayoutOverflow::Paging,
-                CandidateLayoutOverflow::Scrolling,
-                CandidateLayoutOverflow::Wrapping,
-            ],
-            CandidateLayoutOrientation::Vertical => &[
-                CandidateLayoutOverflow::Paging,
-                CandidateLayoutOverflow::Scrolling,
-            ],
-        }
-    }
-
     /// Encodes back to the single legacy `layout_type` string Config Core
     /// accepts, mirroring the decode table: V+Paging→stacked, H+Wrapping→flow,
     /// (H|V)+Scrolling→scroll, VerticalRl/Lr→vertical_text, H+Paging→automatic.
@@ -840,22 +805,6 @@ impl CandidateLayoutUiOptions {
                 }
             },
             CandidateWritingMode::VerticalRl | CandidateWritingMode::VerticalLr => "vertical_text",
-        }
-    }
-
-    #[allow(dead_code)]
-    fn with_writing(self, writing_mode: CandidateWritingMode) -> Self {
-        match writing_mode {
-            CandidateWritingMode::Horizontal => Self {
-                writing_mode,
-                ..self
-            },
-            _ => Self {
-                orientation: CandidateLayoutOrientation::Vertical,
-                overflow: CandidateLayoutOverflow::Paging,
-                writing_mode,
-                ..self
-            },
         }
     }
 }
@@ -904,32 +853,7 @@ impl CandidateLayoutMode {
     }
 }
 
-impl CandidateLayoutUiOptions {
-    #[allow(dead_code)]
-    fn preview_description(self, page_size: u8) -> String {
-        match self.writing_mode {
-            CandidateWritingMode::Horizontal => match (self.orientation, self.overflow) {
-                (CandidateLayoutOrientation::Horizontal, CandidateLayoutOverflow::Paging) => {
-                    format!("横排布局（分页，每页最多 {page_size} 个候选）")
-                }
-                (CandidateLayoutOrientation::Vertical, CandidateLayoutOverflow::Paging) => {
-                    format!("纵排布局（分页，每页最多 {page_size} 个候选）")
-                }
-                (_, CandidateLayoutOverflow::Scrolling) => {
-                    "卷轴布局（视口滚动，选中项始终可见）".to_owned()
-                }
-                (CandidateLayoutOrientation::Horizontal, CandidateLayoutOverflow::Wrapping) => {
-                    "横排自动换行（按实际宽度折行，行满后分页）".to_owned()
-                }
-                (CandidateLayoutOrientation::Vertical, CandidateLayoutOverflow::Wrapping) => {
-                    format!("纵排布局（分页，每页最多 {page_size} 个候选）")
-                }
-            },
-            CandidateWritingMode::VerticalRl => "竖排文字（从右到左）".to_owned(),
-            CandidateWritingMode::VerticalLr => "竖排文字（从左到右）".to_owned(),
-        }
-    }
-}
+impl CandidateLayoutUiOptions {}
 
 /// Control's error code when no verified repository cache exists yet.
 const REPOSITORY_NOT_DOWNLOADED: &str = "repository_unavailable";
@@ -1914,7 +1838,8 @@ fn windui_settings_root(
         windui_settings_language_controls(candidate_adapter, candidate_status, &locale);
     let plugin_locale = locale.clone();
 
-    const NAV_GLYPHS: [&str; 5] = ["\u{270E}", "\u{25D0}", "\u{25A4}", "\u{25C8}", "\u{2699}"];
+    // Segoe MDL2 Assets: Keyboard, Color, Puzzle, Characters, Settings.
+    const NAV_GLYPHS: [&str; 5] = ["\u{E765}", "\u{E790}", "\u{EA86}", "\u{E8C1}", "\u{E713}"];
     let mut nav_col = WindUiElement::col().width_match().spacing(SPACE_XS);
     for (i, (name, glyph)) in locale
         .navigation_labels()
@@ -2494,27 +2419,6 @@ fn candidate_layout_ui_options(snapshot: &ConfigSnapshot) -> CandidateLayoutUiOp
     }
 }
 
-/// Re-encodes the edited two-axis state to the single legacy `layout_type`
-/// string and writes it to the Draft as one `CandidateLayoutType` edit.
-#[allow(dead_code)]
-fn commit_candidate_layout_ui(
-    adapter: WindUiSignal<WindUiConfigAdapter>,
-    status: WindUiSignal<String>,
-    control: &str,
-    edit: impl Fn(CandidateLayoutUiOptions) -> CandidateLayoutUiOptions + 'static,
-    locale: &LocaleCatalog,
-) -> Result<(), String> {
-    apply_config_edits(adapter, |adapter| {
-        let current = candidate_layout_ui_options(&adapter.preview());
-        let next = edit(current);
-        adapter.set(ConfigEdit::CandidateLayoutType(
-            next.layout_type().to_owned(),
-        ))
-    })?;
-    status.set(locale.format("settings.candidate.draft_updated", &[("control", control)]));
-    Ok(())
-}
-
 fn candidate_layout_mode_button(
     mode: CandidateLayoutMode,
     selected: WindUiSignal<CandidateLayoutMode>,
@@ -2673,219 +2577,6 @@ fn candidate_vertical_text_column_button(
             mode.get() == CandidateLayoutMode::VerticalText
                 && selected.get().vertical_text_column_direction != direction
         });
-    WindUiElement::stack().child(active).child(inactive)
-}
-
-/// Two clickable orientation cards (横向 / 纵向) with a clear selected state.
-#[allow(dead_code)]
-fn candidate_layout_orientation_card(
-    orientation: CandidateLayoutOrientation,
-    options: WindUiSignal<CandidateLayoutUiOptions>,
-    adapter: WindUiSignal<WindUiConfigAdapter>,
-    status: WindUiSignal<String>,
-    locale: &LocaleCatalog,
-) -> WindUiElement {
-    let label = match orientation {
-        CandidateLayoutOrientation::Horizontal => {
-            locale.text("settings.candidate.orientation.horizontal")
-        }
-        CandidateLayoutOrientation::Vertical => {
-            locale.text("settings.candidate.orientation.vertical")
-        }
-    };
-    let description = match orientation {
-        CandidateLayoutOrientation::Horizontal => {
-            locale.text("settings.candidate.orientation.horizontal_hint")
-        }
-        CandidateLayoutOrientation::Vertical => {
-            locale.text("settings.candidate.orientation.vertical_hint")
-        }
-    };
-    let active = WindUiElement::col()
-        .padding(SPACE_MD)
-        .corner(RADIUS_LG)
-        .bg_role(WindUiRole::Accent)
-        .spacing(SPACE_2XS)
-        .width(122)
-        .child(
-            WindUiElement::label(label.clone())
-                .font_size(TEXT_SM)
-                .font_weight(WEIGHT_SEMIBOLD)
-                .fg_role(WindUiRole::OnAccent),
-        )
-        .child(
-            WindUiElement::label(description.clone())
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::OnAccent)
-                .width_match(),
-        )
-        .visible_when(move || options.get().orientation == orientation);
-    let callback_locale = (*locale).clone();
-    let inactive = WindUiElement::col()
-        .clickable()
-        .on_click(move |ctx| {
-            if let Err(error) = commit_candidate_layout_ui(
-                adapter,
-                status,
-                &callback_locale.text("candidate.layout"),
-                move |current| CandidateLayoutUiOptions {
-                    orientation,
-                    overflow: if orientation == CandidateLayoutOrientation::Vertical
-                        && current.overflow == CandidateLayoutOverflow::Wrapping
-                    {
-                        CandidateLayoutOverflow::Paging
-                    } else {
-                        current.overflow
-                    },
-                    writing_mode: CandidateWritingMode::Horizontal,
-                    ..current
-                },
-                &callback_locale,
-            ) {
-                ctx.toast_err(error);
-            }
-        })
-        .padding(SPACE_MD)
-        .corner(RADIUS_LG)
-        .border_role(WindUiRole::Border, 1)
-        .bg_role(WindUiRole::SurfaceAlt)
-        .spacing(SPACE_2XS)
-        .width(122)
-        .child(
-            WindUiElement::label(label)
-                .font_size(TEXT_SM)
-                .font_weight(WEIGHT_SEMIBOLD)
-                .fg_role(WindUiRole::Text),
-        )
-        .child(
-            WindUiElement::label(description)
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted)
-                .width_match(),
-        )
-        .visible_when(move || {
-            options.get().writing_mode == CandidateWritingMode::Horizontal
-                && options.get().orientation != orientation
-        });
-    WindUiElement::stack().child(active).child(inactive)
-}
-
-/// One overflow option. Options not allowed for the current orientation, and
-/// any overflow change while a vertical writing mode is active (which legacy
-/// `vertical_text` fixes to Vertical+Paging), are never offered.
-#[allow(dead_code)]
-fn candidate_layout_overflow_button(
-    overflow: CandidateLayoutOverflow,
-    options: WindUiSignal<CandidateLayoutUiOptions>,
-    adapter: WindUiSignal<WindUiConfigAdapter>,
-    status: WindUiSignal<String>,
-    locale: &LocaleCatalog,
-) -> WindUiElement {
-    let label = match overflow {
-        CandidateLayoutOverflow::Paging => locale.text("settings.candidate.overflow.paging"),
-        CandidateLayoutOverflow::Scrolling => locale.text("settings.candidate.overflow.scrolling"),
-        CandidateLayoutOverflow::Wrapping => locale.text("settings.candidate.overflow.wrapping"),
-    };
-    let available = options.map(move |current| current.overflow_choices().contains(&overflow));
-    let callback_locale = (*locale).clone();
-    let hint = locale.text("settings.candidate.overflow_hint");
-    let active = WindUiElement::button(label.clone())
-        .small()
-        .tooltip(hint.clone())
-        .on_click(move |ctx| {
-            if let Err(error) = commit_candidate_layout_ui(
-                adapter,
-                status,
-                &callback_locale.text("settings.candidate.overflow_hint"),
-                move |current| CandidateLayoutUiOptions {
-                    overflow,
-                    writing_mode: CandidateWritingMode::Horizontal,
-                    ..current
-                },
-                &callback_locale,
-            ) {
-                ctx.toast_err(error);
-            }
-        })
-        .visible_when(move || available.get() && options.get().overflow == overflow);
-    let callback_locale = (*locale).clone();
-    let inactive = WindUiElement::button(label)
-        .small()
-        .outline_soft()
-        .neutral()
-        .tooltip(hint)
-        .on_click(move |ctx| {
-            if let Err(error) = commit_candidate_layout_ui(
-                adapter,
-                status,
-                &callback_locale.text("settings.candidate.overflow_hint"),
-                move |current| CandidateLayoutUiOptions {
-                    overflow,
-                    writing_mode: CandidateWritingMode::Horizontal,
-                    ..current
-                },
-                &callback_locale,
-            ) {
-                ctx.toast_err(error);
-            }
-        })
-        .visible_when(move || {
-            available.get()
-                && options.get().writing_mode == CandidateWritingMode::Horizontal
-                && options.get().overflow != overflow
-        });
-    WindUiElement::stack().child(active).child(inactive)
-}
-
-/// One advanced writing-mode option (高级 · 文字方向), set apart from layout.
-#[allow(dead_code)]
-fn candidate_layout_writing_button(
-    writing: CandidateWritingMode,
-    options: WindUiSignal<CandidateLayoutUiOptions>,
-    adapter: WindUiSignal<WindUiConfigAdapter>,
-    status: WindUiSignal<String>,
-    locale: &LocaleCatalog,
-) -> WindUiElement {
-    let label = match writing {
-        CandidateWritingMode::Horizontal => locale.text("settings.candidate.writing.horizontal"),
-        CandidateWritingMode::VerticalRl => locale.text("settings.candidate.writing.vertical_rl"),
-        CandidateWritingMode::VerticalLr => locale.text("settings.candidate.writing.vertical_lr"),
-    };
-    let callback_locale = (*locale).clone();
-    let hint = locale.text("settings.candidate.writing_hint");
-    let active = WindUiElement::button(label.clone())
-        .small()
-        .tooltip(hint.clone())
-        .on_click(move |ctx| {
-            if let Err(error) = commit_candidate_layout_ui(
-                adapter,
-                status,
-                &callback_locale.text("settings.candidate.writing_hint"),
-                move |current| current.with_writing(writing),
-                &callback_locale,
-            ) {
-                ctx.toast_err(error);
-            }
-        })
-        .visible_when(move || options.get().writing_mode == writing);
-    let callback_locale = (*locale).clone();
-    let inactive = WindUiElement::button(label)
-        .small()
-        .outline_soft()
-        .neutral()
-        .tooltip(hint)
-        .on_click(move |ctx| {
-            if let Err(error) = commit_candidate_layout_ui(
-                adapter,
-                status,
-                &callback_locale.text("settings.candidate.writing_hint"),
-                move |current| current.with_writing(writing),
-                &callback_locale,
-            ) {
-                ctx.toast_err(error);
-            }
-        })
-        .visible_when(move || options.get().writing_mode != writing);
     WindUiElement::stack().child(active).child(inactive)
 }
 
@@ -3849,39 +3540,6 @@ mod tests {
     }
 
     #[test]
-    fn candidate_layout_uses_frozen_names_and_migrated_semantics() {
-        assert_eq!(CandidateLayoutMode::Automatic.label(), "自动");
-        assert_eq!(CandidateLayoutMode::Stacked.label(), "纵排");
-        assert_eq!(CandidateLayoutMode::Flow.label(), "横排");
-        assert_eq!(CandidateLayoutMode::Scroll.label(), "卷轴");
-        assert_eq!(CandidateLayoutMode::VerticalText.label(), "竖排文字");
-        assert!(CandidateLayoutMode::Scroll
-            .preview_description(5)
-            .contains("5"));
-    }
-
-    #[test]
-    fn candidate_page_size_is_authoritative_and_strictly_bounded() {
-        for page_size in 1..=9 {
-            let visible_slots = (1..=9).filter(|slot| *slot <= page_size).count();
-            assert_eq!(visible_slots, usize::from(page_size));
-            assert!(CandidateLayoutMode::Scroll
-                .preview_description(page_size)
-                .contains(&page_size.to_string()));
-        }
-    }
-
-    #[test]
-    fn layout_labels_follow_authoritative_page_size() {
-        for page_size in [3, 5, 9] {
-            assert_eq!(
-                CandidateLayoutMode::Scroll.preview_description(page_size),
-                format!("卷轴布局（每页最多 {page_size} 个候选）")
-            );
-        }
-    }
-
-    #[test]
     fn candidate_page_size_control_is_not_scroll_visibility_guarded() {
         let source = include_str!("../src/main.rs");
         let controls = source
@@ -4089,32 +3747,6 @@ mod tests {
                 "{legacy} must decode to the frozen two-axis pair"
             );
         }
-    }
-
-    #[test]
-    fn vertical_preview_description_is_never_wrapping() {
-        let vertical_paging = ui_options(
-            CandidateLayoutOrientation::Vertical,
-            CandidateLayoutOverflow::Paging,
-            CandidateWritingMode::Horizontal,
-        );
-        assert!(vertical_paging.preview_description(5).contains("纵排"));
-        assert!(vertical_paging.preview_description(5).contains("分页"));
-        assert!(vertical_paging
-            .preview_description(5)
-            .contains(&5.to_string()));
-        let writing = ui_options(
-            CandidateLayoutOrientation::Vertical,
-            CandidateLayoutOverflow::Paging,
-            CandidateWritingMode::VerticalLr,
-        );
-        assert!(writing.preview_description(5).contains("从左到右"));
-        let horizontal_wrap = ui_options(
-            CandidateLayoutOrientation::Horizontal,
-            CandidateLayoutOverflow::Wrapping,
-            CandidateWritingMode::Horizontal,
-        );
-        assert!(horizontal_wrap.preview_description(5).contains("自动换行"));
     }
 
     #[test]

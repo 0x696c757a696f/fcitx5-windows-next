@@ -8,10 +8,7 @@ $repoRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $localeFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot 'locales') -Filter '*.json' -File
 if ($localeFiles.Count -lt 2) { throw 'At least en-US.json and zh-CN.json are required.' }
 
-$required = @(
-  'app.title', 'status.label', 'action.refresh', 'action.restart',
-  'action.reset_config', 'language.hint', 'error.control_missing', 'error.command'
-)
+$required = @('format_version', 'app.title', 'nav.general')
 $referenceKeys = $null
 foreach ($file in $localeFiles) {
   $bytes = [IO.File]::ReadAllBytes($file.FullName)
