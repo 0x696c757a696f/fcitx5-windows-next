@@ -72,8 +72,6 @@ try {
   if ($engineProcess -and -not $engineProcess.HasExited) { $engineProcess.Kill() }
 }
 
-$control = Join-Path $installRoot 'bin\fcitx5-control.exe'
-& $control --shutdown
 Invoke-Program (Join-Path $installRoot 'unins000.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 if (Test-Path -LiteralPath $registration) { throw 'Uninstalling left the registration behind.' }
 Write-Host 'ARM64 install, typing and uninstall passed.'
