@@ -73,6 +73,7 @@ public static class AppTyping {
   public static void TypeKeys(string letters) { foreach (char letter in letters) Tap(letter, 25); }
   public static bool Focus(IntPtr window) {
     for (int attempt = 0; attempt < 30; attempt++) {
+      if (HasKeyboard(window)) return true;
       uint process, thread = GetWindowThreadProcessId(GetForegroundWindow(), out process), own = GetCurrentThreadId();
       if (thread != 0) AttachThreadInput(own, thread, true);
       Send(0x12, false); Send(0x12, true); SetForegroundWindow(window);
@@ -82,6 +83,7 @@ public static class AppTyping {
     }
     return false;
   }
+  public static bool HasKeyboard(IntPtr window) { return GetForegroundWindow() == window; }
   public static string Front() { return "'" + Title(GetForegroundWindow()) + "'"; }
   public static string Title(IntPtr window) {
     var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); return text.ToString();
@@ -303,8 +305,9 @@ foreach ($app in $apps.Keys) {
       foreach ($letter in 1..3) { [AppTyping]::Tap($back, 25) }
       if ($ready -and (Wait-Text '' 1000)) { break }
       $ready = $false
-      # A first-run dialog may have taken the keyboard.
-      [AppTyping]::Focus($window) | Out-Null
+      # A first-run dialog may have taken the keyboard. Focus presses Alt, which
+      # opens the menu of a window that already has it.
+      if (-not [AppTyping]::HasKeyboard($window)) { [AppTyping]::Focus($window) | Out-Null }
     }
     if (-not $ready) { throw "no Chinese; it shows $(Get-Shown), $([AppTyping]::Front()) has the keyboard." }
 
