@@ -576,6 +576,7 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/main.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/appearance_page.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/appearance_preview.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/config_cli.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/input_methods_page.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-app/src/plugin_control.rs"

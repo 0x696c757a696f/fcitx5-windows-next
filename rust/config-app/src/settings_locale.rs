@@ -21,16 +21,21 @@ const CATALOGS: &[(&str, &str)] = &[
     ("th-TH", TH_TH),
     ("si-LK", SI_LK),
 ];
-const NAVIGATION_KEYS: [&str; 5] = [
+const NAVIGATION_KEYS: [&str; 6] = [
     "nav.general",
     "nav.appearance",
     "nav.packages",
     "nav.rime",
     "nav.fcitx",
+    "nav.system",
 ];
 #[cfg(test)]
 const WINDUI_SETTINGS_KEYS: &[&str] = &[
     "settings.input.subtitle",
+    "nav.system",
+    "settings.system.subtitle",
+    "settings.preview.section",
+    "rime.schemes.more",
     "settings.input.section",
     "settings.input.list_hint",
     "settings.input.default",
@@ -173,7 +178,7 @@ impl LocaleCatalog {
         self.tag
     }
 
-    pub(crate) fn navigation_labels(&self) -> [String; 5] {
+    pub(crate) fn navigation_labels(&self) -> [String; 6] {
         NAVIGATION_KEYS.map(|key| self.text(key))
     }
 

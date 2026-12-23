@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod app_update_card;
+mod appearance_preview;
 mod design;
 mod fcitx_config;
 mod fcitx_config_page;
@@ -103,7 +104,16 @@ fn shell_uses_dark(mode: &str, system_dark: bool) -> bool {
     }
 }
 
-/// Repaints the Settings shell for the draft's appearance mode.
+/// The accent color of the running Settings window's theme.
+fn shell_accent() -> WindUiColor {
+    SHELL_THEME.with(|slot| {
+        slot.borrow().as_ref().map_or_else(
+            || windui_settings_shell_theme(false).palette.accent,
+            |handle| handle.current().palette.accent,
+        )
+    })
+}
+
 fn on_settings_tick(tick: impl FnMut(&mut WindUiEventCtx) + 'static) {
     SETTINGS_TICKS.with(|ticks| ticks.borrow_mut().push(Box::new(tick)));
 }
@@ -548,16 +558,23 @@ fn windui_settings_root(
         windui_settings_language_controls(candidate_adapter, candidate_status, &locale);
     let plugin_locale = locale.clone();
 
-    // Segoe MDL2 Assets: Keyboard, Color, Puzzle, Characters, Settings.
-    const NAV_GLYPHS: [&str; 5] = ["\u{E765}", "\u{E790}", "\u{EA86}", "\u{E8C1}", "\u{E713}"];
+    // Segoe MDL2 Assets: Keyboard, Color, Puzzle, Characters, Settings, Repair.
+    const NAV_GLYPHS: [&str; 6] = [
+        "\u{E765}", "\u{E790}", "\u{EA86}", "\u{E8C1}", "\u{E713}", "\u{E90F}",
+    ];
+    // Shown from what people change most to least; page numbers stay stable
+    // for the code that jumps to a page.
+    const NAV_ORDER: [usize; 6] = [0, 1, RIME_NAV, PLUGINS_NAV, SYSTEM_NAV, FCITX_NAV];
+    let nav_labels = locale.navigation_labels();
     let mut nav_col = WindUiElement::col().width_match().spacing(SPACE_XS);
-    for (i, (name, glyph)) in locale
-        .navigation_labels()
-        .into_iter()
-        .zip(NAV_GLYPHS)
-        .enumerate()
-    {
-        nav_col = nav_col.child(windui_settings_nav_item(name, glyph, i, nav, fcitx_pages));
+    for page in NAV_ORDER {
+        nav_col = nav_col.child(windui_settings_nav_item(
+            nav_labels[page].clone(),
+            NAV_GLYPHS[page],
+            page,
+            nav,
+            fcitx_pages,
+        ));
     }
 
     let sidebar = WindUiElement::col()
@@ -577,7 +594,19 @@ fn windui_settings_root(
                 &locale.text("nav.general"),
                 &locale.text("settings.input.subtitle"),
             ))
-            .child(input_method_settings)
+            .child(input_method_settings),
+    );
+
+    let system_page = WindUiElement::scroll().fill().child(
+        WindUiElement::col()
+            .width_match()
+            .padding(SPACE_XL)
+            .spacing(SPACE_XL)
+            .child(windui_settings_page_title(
+                &locale.text("nav.system"),
+                &locale.text("settings.system.subtitle"),
+            ))
+            .child(windui_settings_card(language_controls))
             .child(windui_sign_in_startup_settings(&locale))
             .child(windui_excluded_apps_settings(&locale))
             .child(update_card.element(&locale)),
@@ -593,13 +622,16 @@ fn windui_settings_root(
                 &locale.text("settings.appearance.subtitle"),
             ))
             .child(windui_settings_card(
-                windui_config_core_candidate_layout_controls(
-                    candidate_adapter,
-                    candidate_status,
-                    locale.clone(),
-                ),
+                WindUiElement::col()
+                    .width_match()
+                    .spacing(SPACE_MD)
+                    .child(windui_settings_section_title(
+                        &locale.text("settings.preview.section"),
+                    ))
+                    .child(appearance_preview::windui_candidate_preview(
+                        candidate_adapter,
+                    )),
             ))
-            .child(windui_settings_card(language_controls))
             .child(windui_settings_card(
                 WindUiElement::col()
                     .width_match()
@@ -616,10 +648,15 @@ fn windui_settings_root(
                             &locale,
                         ),
                     ))
-                    .child(WindUiElement::setting_row_desc(
+                    .child(windui_settings_control_group(
                         locale.text("settings.theme.choice"),
                         locale.text("settings.theme.choice_hint"),
-                        WindUiElement::dropdown(theme_names, appearance.theme).width(220),
+                        appearance_preview::windui_theme_tiles(
+                            candidate_adapter,
+                            themes.clone(),
+                            theme_names,
+                            appearance.theme,
+                        ),
                     ))
                     .child(
                         WindUiElement::col()
@@ -637,6 +674,13 @@ fn windui_settings_root(
                             )
                             .visible_when(move || !theme_problem.with(String::is_empty)),
                     ),
+            ))
+            .child(windui_settings_card(
+                windui_config_core_candidate_layout_controls(
+                    candidate_adapter,
+                    candidate_status,
+                    locale.clone(),
+                ),
             ))
             .child(windui_settings_card(
                 WindUiElement::col()
@@ -684,14 +728,15 @@ fn windui_settings_root(
                 nav,
                 plugin_locale,
             )
-            .visible_when(move || shows(2)),
+            .visible_when(move || shows(PLUGINS_NAV)),
         )
         .child(
             rime_page
                 .page(fcitx_pages, &locale)
-                .visible_when(move || shows(3)),
+                .visible_when(move || shows(RIME_NAV)),
         )
-        .child(windui_fcitx_page(fcitx_pages, &locale).visible_when(move || shows(4)))
+        .child(windui_fcitx_page(fcitx_pages, &locale).visible_when(move || shows(FCITX_NAV)))
+        .child(system_page.visible_when(move || shows(SYSTEM_NAV)))
         .child(
             fcitx_pages
                 .page(&locale)

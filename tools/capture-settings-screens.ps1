@@ -26,7 +26,7 @@ foreach ($required in @($settings, $config, $control, (Join-Path $root 'portable
 }
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $labels = Get-Content -LiteralPath (Join-Path $repoRoot "locales/$Locale.json") -Raw | ConvertFrom-Json
-$pages = @('nav.general', 'nav.appearance', 'nav.packages', 'nav.rime', 'nav.fcitx') | ForEach-Object {
+$pages = @('nav.general', 'nav.appearance', 'nav.packages', 'nav.rime', 'nav.fcitx', 'nav.system') | ForEach-Object {
   [pscustomobject]@{ Key = $_.Substring(4); Label = [string]$labels.$_ }
 }
 $output = [IO.Path]::GetFullPath($OutputDirectory)

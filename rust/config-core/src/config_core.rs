@@ -1063,6 +1063,25 @@ impl ConfigCore {
         snapshot
     }
 
+    /// Returns the look of `theme_id` alone, without the Draft, for theme pickers.
+    ///
+    /// A theme that does not load yields the defaults, which is what the
+    /// Candidate window shows for it.
+    #[must_use]
+    pub fn theme_visual_snapshot(
+        &self,
+        installation_root: &Path,
+        data_root: &Path,
+        theme_id: &str,
+        dark: bool,
+    ) -> ConfigSnapshot {
+        let mut snapshot = self.defaults.clone();
+        if let Some(theme) = load_theme_overrides(installation_root, data_root, theme_id, dark) {
+            apply_overrides(&mut snapshot, &theme);
+        }
+        snapshot
+    }
+
     /// Validates the complete Draft before any write can occur.
     ///
     /// # Errors
