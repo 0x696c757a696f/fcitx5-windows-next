@@ -855,29 +855,31 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
 }
 
 /// The fixture schema names an icon the way Weasel schemas do; the engine
-/// must hand the indicator that file, and nothing for the Latin mode, which
-/// the schema gives no icon.
+/// must hand the indicator that file. The engine reads schema files in the
+/// background, so the icon may take a moment to appear.
 fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> Result<(), String> {
-    let area = client
-        .status_area(context)
-        .ok_or("Rime status area transport failed")?;
-    if area.input_method_id != "rime" {
-        return Err(format!(
-            "Rime status area names another input method: {}",
-            area.input_method_id
-        ));
+    let mut last = String::new();
+    for _ in 0..40 {
+        let area = client
+            .status_area(context)
+            .map_err(|step| format!("Rime status area failed: {step}"))?;
+        if area.input_method_id != "rime" {
+            return Err(format!(
+                "Rime status area names another input method: {}",
+                area.input_method_id
+            ));
+        }
+        let icon = Path::new(&area.icon);
+        if icon.is_absolute()
+            && icon.file_name().and_then(|name| name.to_str()) == Some("lua_probe.ico")
+            && icon.is_file()
+        {
+            return Ok(());
+        }
+        last = format!("icon={:?} mode={:?}", area.icon, area.sub_mode);
+        std::thread::sleep(Duration::from_millis(250));
     }
-    let icon = Path::new(&area.icon);
-    if !icon.is_absolute()
-        || icon.file_name().and_then(|name| name.to_str()) != Some("lua_probe.ico")
-        || !icon.is_file()
-    {
-        return Err(format!(
-            "Rime schema icon was not reported: {:?}",
-            area.icon
-        ));
-    }
-    Ok(())
+    Err(format!("Rime schema icon was not reported: {last}"))
 }
 
 /// In Rime, Enter and a Shift tap must both end the composition and commit

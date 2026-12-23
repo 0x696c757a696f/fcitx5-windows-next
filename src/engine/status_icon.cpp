@@ -3,13 +3,16 @@
 #include <fcitx-utils/standardpaths.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <stop_token>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -156,25 +159,80 @@ std::vector<std::filesystem::path> schemaFiles(const std::filesystem::path& user
     return files;
 }
 
-std::string rimeIcon(std::string_view schemaName, bool latin) {
-    if (schemaName.empty())
-        return {};
-    const auto& paths = StandardPaths::global();
-    const auto user = paths.userDirectory(StandardPathsType::PkgData) / "rime";
-    const auto defaultYaml = paths.locate(StandardPathsType::Data, "rime-data/default.yaml");
-    const auto shared = defaultYaml.empty() ? std::filesystem::path{} : defaultYaml.parent_path();
-    for (const auto& file : schemaFiles(user, shared)) {
-        const auto schema = readSchemaBlock(file);
-        if (schema.name != schemaName)
-            continue;
-        // A schema without a Latin icon keeps the glyph for that mode.
-        const auto& name = latin ? schema.asciiIcon : schema.icon;
-        if (auto found = iconInside(user, name); !found.empty())
-            return found;
+// Every schema's icons by display name, read on a worker thread: looking
+// through the schema files can take longer than a status query may. Until
+// the first reading ends, and for a schema installed since the last one,
+// the answer is "no icon" and the glyph shows.
+class RimeIcons {
+  public:
+    std::string find(std::string_view schemaName, bool latin) {
+        if (schemaName.empty())
+            return {};
+        std::filesystem::path user;
+        std::filesystem::path shared;
+        std::string name;
+        {
+            const std::lock_guard lock(mutex_);
+            const auto found = schemas_.find(std::string(schemaName));
+            if (found == schemas_.end()) {
+                const auto now = std::chrono::steady_clock::now();
+                if (!reading_ && (!read_ || now - readAt_ >= kRereadAfter))
+                    startReading();
+                return {};
+            }
+            // A schema without a Latin icon keeps the glyph for that mode.
+            name = latin ? found->second.asciiIcon : found->second.icon;
+            user = user_;
+            shared = shared_;
+        }
+        if (auto icon = iconInside(user, name); !icon.empty())
+            return icon;
         return iconInside(shared, name);
     }
-    return {};
-}
+
+  private:
+    static constexpr auto kRereadAfter = std::chrono::seconds(10);
+
+    // Called with the lock held. The previous reader, if any, has finished.
+    void startReading() {
+        reading_ = true;
+        reader_ = std::jthread([this](const std::stop_token& stop) {
+            const auto& paths = StandardPaths::global();
+            auto user = paths.userDirectory(StandardPathsType::PkgData) / "rime";
+            const auto defaultYaml =
+                paths.locate(StandardPathsType::Data, "rime-data/default.yaml");
+            auto shared = defaultYaml.empty() ? std::filesystem::path{} : defaultYaml.parent_path();
+            std::unordered_map<std::string, SchemaIcons> schemas;
+            for (const auto& file : schemaFiles(user, shared)) {
+                if (stop.stop_requested())
+                    break;
+                auto schema = readSchemaBlock(file);
+                if (!schema.name.empty()) {
+                    auto name = schema.name;
+                    // The first file wins: deployed schemas come first.
+                    schemas.try_emplace(std::move(name), std::move(schema));
+                }
+            }
+            const std::lock_guard lock(mutex_);
+            schemas_ = std::move(schemas);
+            user_ = std::move(user);
+            shared_ = std::move(shared);
+            read_ = true;
+            reading_ = false;
+            readAt_ = std::chrono::steady_clock::now();
+        });
+    }
+
+    std::mutex mutex_;
+    std::unordered_map<std::string, SchemaIcons> schemas_;
+    std::filesystem::path user_;
+    std::filesystem::path shared_;
+    std::chrono::steady_clock::time_point readAt_{};
+    bool read_{};
+    bool reading_{};
+    // Last, so that it stops and joins before the state it writes goes away.
+    std::jthread reader_;
+};
 
 std::string addonIcon(std::string_view inputMethodId) {
     const bool plain =
@@ -199,18 +257,19 @@ std::string statusIconPath(std::string_view inputMethodId, std::string_view sche
                            bool latin) {
     if (inputMethodId.empty() || inputMethodId.rfind("keyboard-", 0) == 0)
         return {};
-    const bool rime = inputMethodId == "rime";
-    std::string key(inputMethodId);
-    if (rime) {
-        key += latin ? "\tA\t" : "\t\t";
-        key += schemaName;
+    if (inputMethodId == "rime") {
+        static RimeIcons rime;
+        return rime.find(schemaName, latin);
     }
+    if (latin)
+        return {};
     static std::mutex mutex;
     static std::unordered_map<std::string, std::string> remembered;
     const std::lock_guard lock(mutex);
+    std::string key(inputMethodId);
     if (const auto found = remembered.find(key); found != remembered.end())
         return found->second;
-    auto icon = rime ? rimeIcon(schemaName, latin) : (latin ? std::string{} : addonIcon(key));
+    auto icon = addonIcon(key);
     if (remembered.size() >= kMaxRemembered)
         remembered.clear();
     remembered.emplace(std::move(key), icon);

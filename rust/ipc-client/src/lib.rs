@@ -368,11 +368,12 @@ impl EngineClient {
     }
 
     /// What the taskbar indicator shows for `context_id`: the input method,
-    /// its mode, its own icon and its menu.
-    pub fn status_area(&mut self, context_id: u64) -> Option<protocol::StatusArea> {
+    /// its mode, its own icon and its menu. The error names the step that
+    /// failed.
+    pub fn status_area(&mut self, context_id: u64) -> Result<protocol::StatusArea, &'static str> {
         let timeout = Duration::from_millis(u64::from(COLD_START_DEADLINE_MS));
         if !self.connect(timeout) || !self.handshake(timeout) {
-            return None;
+            return Err("connect");
         }
         let request_id = next_request_id();
         let request = protocol::StatusAreaRequest {
@@ -385,20 +386,19 @@ impl EngineClient {
             },
             activate: 0,
         };
-        let request_bytes = protocol::encode_status_area_request(&request)?;
-        let response = self.transact(request_bytes, timeout).and_then(|bytes| {
-            let frame = protocol::decode_frame(&bytes)?;
-            protocol::decode_status_area_response(&frame)
-        });
-        let Some(response) = response.filter(|response| {
-            response.status == protocol::Status::Ok && response.metadata.response_to == request_id
-        }) else {
+        let request_bytes = protocol::encode_status_area_request(&request).ok_or("encode")?;
+        let Some(bytes) = self.transact(request_bytes, timeout) else {
             self.disconnect();
-            return None;
+            return Err("no answer");
         };
-        Some(protocol::StatusArea::parse(
-            std::str::from_utf8(&response.payload).ok()?,
-        ))
+        let response = protocol::decode_frame(&bytes)
+            .and_then(|frame| protocol::decode_status_area_response(&frame))
+            .ok_or("decode")?;
+        if response.status != protocol::Status::Ok || response.metadata.response_to != request_id {
+            return Err("refused");
+        }
+        let payload = std::str::from_utf8(&response.payload).map_err(|_| "payload")?;
+        Ok(protocol::StatusArea::parse(payload))
     }
 
     /// Reads (`ConfigOperation::Get`) or writes one Fcitx configuration of the
