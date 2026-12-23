@@ -26,8 +26,9 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
-//! * `--elevated-client`      — this process is elevated, the engine is not:
-//!   apps run as administrator must still get their input method
+//! * `--running-engine`       — types through an engine something else started:
+//!   one with standard rights from an elevated app, or the emulated x64 engine
+//!   from an ARM64 app
 //! * `--safe-mode-fallback`   — a profile whose only input method is Rime still
 //!   starts in Safe Mode (no Rime addon) and types with Pinyin
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
@@ -83,7 +84,7 @@ struct Flags {
     hangul: bool,
     default_switch: bool,
     safe_mode_fallback: bool,
-    elevated_client: bool,
+    running_engine: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -106,7 +107,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
-            "--elevated-client" => flags.elevated_client = true,
+            "--running-engine" => flags.running_engine = true,
             _ => return None,
         }
     }
@@ -115,7 +116,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
         || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
         || flags.default_switch
             && (flags.safe_mode || flags.first_run_rime || flags.i18n || flags.hangul)
-        || (flags.safe_mode_fallback || flags.elevated_client)
+        || (flags.safe_mode_fallback || flags.running_engine)
             && (flags.safe_mode
                 || flags.first_run_rime
                 || flags.i18n
@@ -1572,9 +1573,9 @@ fn run_safe_mode_fallback_main(engine_path: &Path) -> Result<(), String> {
     result
 }
 
-/// Types through an engine that is already running with standard rights, from
-/// this elevated process (tools/test-elevated-client.ps1 starts both).
-fn run_elevated_client_main(engine_path: &Path) -> Result<(), String> {
+/// Types through an engine that is already running
+/// (tools/test-elevated-client.ps1, tools/test-arm64-install.ps1).
+fn run_running_engine_main(engine_path: &Path) -> Result<(), String> {
     let identity = identity_security()?;
     let mut client = connect_engine(&identity, engine_path)?;
     let context = 0x454C_4556_u64;
@@ -1584,7 +1585,7 @@ fn run_elevated_client_main(engine_path: &Path) -> Result<(), String> {
             break typed;
         }
         if !deadline_has_time_remaining(deadline) {
-            return Err("the engine did not answer an elevated app".to_owned());
+            return Err("the running engine did not answer".to_owned());
         }
         std::thread::sleep(Duration::from_millis(100));
     };
@@ -1592,7 +1593,7 @@ fn run_elevated_client_main(engine_path: &Path) -> Result<(), String> {
     client.close();
     if !typed.handled || typed.preedit != b"n" {
         return Err(format!(
-            "typing in an elevated app did not compose: handled={} preedit={}",
+            "typing through the running engine did not compose: handled={} preedit={}",
             typed.handled,
             utf8(&typed.preedit)
         ));
@@ -1610,8 +1611,8 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.default_switch {
         return run_default_switch_main(engine_path);
     }
-    if flags.elevated_client {
-        return run_elevated_client_main(engine_path);
+    if flags.running_engine {
+        return run_running_engine_main(engine_path);
     }
     if flags.safe_mode_fallback {
         return run_safe_mode_fallback_main(engine_path);

@@ -235,7 +235,7 @@ fn install_root_for_module(module_path: &Path) -> Option<PathBuf> {
     let parent_name = leaf_lower(directory);
     let grand_parent = directory.parent().unwrap_or_else(|| Path::new(""));
     let grand_parent_name = leaf_lower(grand_parent);
-    if matches!(parent_name.as_str(), "x64" | "x86") && grand_parent_name == "tsf" {
+    if matches!(parent_name.as_str(), "x64" | "x86" | "arm64") && grand_parent_name == "tsf" {
         return directory.parent()?.parent().map(Path::to_path_buf);
     }
     if parent_name == "bin"

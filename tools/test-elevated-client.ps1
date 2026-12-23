@@ -42,7 +42,7 @@ Set-Content -LiteralPath "$work\client.ps1" -Encoding utf8BOM -Value ($common + 
 try {
   Assert-Label '$highLabel'
   `$ErrorActionPreference = 'Continue'
-  & '$TestClient' '$Engine' --elevated-client *> '$work\client.log'
+  & '$TestClient' '$Engine' --running-engine *> '$work\client.log'
   `$result = "exit `$LASTEXITCODE"
 } catch { `$result = "`$_" }
 Set-Content -LiteralPath '$work\client-result.txt' -Value `$result

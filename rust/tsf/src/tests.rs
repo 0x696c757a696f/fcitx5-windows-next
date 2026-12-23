@@ -890,3 +890,21 @@ fn module_unload_uses_refcounted_s_false() {
     // SAFETY: this export has no arguments and only reads module state.
     assert_eq!(unsafe { DllCanUnloadNow() }, S_OK);
 }
+
+#[test]
+fn arm64_windows_registers_the_forwarding_dll() {
+    let registered = |path: &str| {
+        String::from_utf16(&registration::registered_server_path(
+            path.encode_utf16().collect(),
+        ))
+        .unwrap()
+    };
+    for own in ["fcitx5-tsf-arm64.dll", "fcitx5-tsf-x64.DLL"] {
+        assert_eq!(
+            registered(&format!(r"C:\Fcitx5\tsf\arm64\{own}")),
+            r"C:\Fcitx5\tsf\arm64\fcitx5-tsf.dll"
+        );
+    }
+    let x64 = r"C:\Fcitx5\tsf\x64\fcitx5-tsf.dll";
+    assert_eq!(registered(x64), x64);
+}

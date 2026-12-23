@@ -33,9 +33,32 @@ pub(super) fn set_string_value(path: &[u16], name: PCWSTR, value: &[u16]) -> HRE
     hresult_from_win32(set)
 }
 
+/// The DLL that hosts load. ARM64 Windows keeps one registration for native
+/// and emulated x64 apps, so tsf\arm64 holds a DLL per architecture and
+/// fcitx5-tsf.dll, which forwards each process to its own.
+pub(super) fn registered_server_path(module_path: Vec<u16>) -> Vec<u16> {
+    let Some(module) = module_path_buf(&module_path) else {
+        return module_path;
+    };
+    match module.parent() {
+        Some(directory)
+            if directory
+                .file_name()
+                .is_some_and(|name| name.eq_ignore_ascii_case("arm64")) =>
+        {
+            directory
+                .join("fcitx5-tsf.dll")
+                .to_string_lossy()
+                .encode_utf16()
+                .collect()
+        }
+        _ => module_path,
+    }
+}
+
 pub(super) fn register_com_server() -> HRESULT {
     let module_path = match current_module_path() {
-        Ok(path) => path,
+        Ok(path) => registered_server_path(path),
         Err(error) => return error.code(),
     };
     let class_path = wide_from_str(&format!(

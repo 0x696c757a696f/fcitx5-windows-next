@@ -14,6 +14,7 @@ on:
       - installer/**
       - third_party/patches/**
       - tools/bootstrap-fcitx.ps1
+      - tools/build-arm64-forwarder.ps1
       - tools/build-online-installer.ps1
       - tools/check-plugin-inventory.py
       - tools/fork-plugin-inventory.json
@@ -21,6 +22,7 @@ on:
       - tools/prepare-fork-plugins.ps1
       - tools/release-plugin-inventory.json
       - tools/stage-package.ps1
+      - tools/test-arm64-install.ps1
       - tools/test-installer-upgrade.ps1
       - tools/test-settings-flow.ps1
       - tools/write-data-pack-list.ps1
@@ -245,3 +247,40 @@ jobs:
           path: out/package/artifacts/*-portable.zip
           retention-days: 14
           if-no-files-found: error
+
+      - name: Upload the ARM64 test client
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: arm64-test-client-${{ github.sha }}
+          path: out/build/windows-arm64-release/Release/engine_e2e.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  arm64:
+    name: Install and type on ARM64 Windows
+    needs: package
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Download the installer
+        uses: actions/download-artifact@v7
+        with:
+          name: fcitx5-windows-setup-${{ github.sha }}
+          path: package
+
+      - name: Download the ARM64 test client
+        uses: actions/download-artifact@v7
+        with:
+          name: arm64-test-client-${{ github.sha }}
+          path: client
+
+      - name: Install, load both DLLs and type
+        run: |
+          $installer = Get-ChildItem -LiteralPath package -Filter '*-setup.exe' | Select-Object -First 1
+          ./tools/test-arm64-install.ps1 -Installer $installer.FullName `
+            -TestClient (Resolve-Path client/engine_e2e.exe).Path

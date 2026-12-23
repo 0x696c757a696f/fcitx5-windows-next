@@ -274,7 +274,8 @@ function Assert-FastWindowsToolchain {
   }
 }
 
-function Invoke-ConfigureAndBuild([string] $TargetArchitecture, [bool] $Analyze) {
+function Invoke-ConfigureAndBuild([string] $TargetArchitecture, [bool] $Analyze,
+    [string[]] $Targets = @()) {
   Import-MsvcEnvironment $TargetArchitecture
   Assert-FastWindowsToolchain
   Reset-BuildDirectoryIfToolchainChanged $TargetArchitecture
@@ -311,8 +312,10 @@ function Invoke-ConfigureAndBuild([string] $TargetArchitecture, [bool] $Analyze)
       throw 'FCITX_CMAKE_BUILD_PARALLEL must be an integer from 1 through 64.'
     }
   }
-  Invoke-Native $cmake @('--build', (Get-BuildDirectory $TargetArchitecture), '--config',
-                         $Configuration, '--parallel', ([string] $buildParallel))
+  $buildArguments = @('--build', (Get-BuildDirectory $TargetArchitecture), '--config',
+                      $Configuration, '--parallel', ([string] $buildParallel))
+  if ($Targets.Count -gt 0) { $buildArguments += @('--target') + $Targets }
+  Invoke-Native $cmake $buildArguments
 }
 
 function Invoke-Tests([string] $TargetArchitecture) {
@@ -468,6 +471,11 @@ try {
       if ($Architecture -ne 'all' -or $Configuration -ne 'Release') {
         throw 'Package requires -Architecture all -Configuration Release.'
       }
+      # ARM64 Windows runs the x64 programs; only the DLL that apps load has to
+      # exist for ARM64 too. The test client types through it on a real device.
+      Invoke-ConfigureAndBuild 'arm64' $false @('fcitx5_tsf', 'fcitx5_engine_e2e')
+      & (Join-Path $PSScriptRoot 'build-arm64-forwarder.ps1') `
+        -OutputPath (Join-Path (Get-BuildDirectory 'arm64') 'Release/fcitx5-tsf-forwarder.dll')
       foreach ($targetArchitecture in Get-Architectures) {
         Invoke-ConfigureAndBuild $targetArchitecture $true
         # Bootstrap is a package input, not an ALL target. Build it explicitly

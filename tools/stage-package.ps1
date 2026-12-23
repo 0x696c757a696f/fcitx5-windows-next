@@ -14,6 +14,7 @@ $outRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'out/package'))
 $core = Join-Path $repoRoot 'out/stage/fcitx5'
 $x64 = Join-Path $repoRoot 'out/build/windows-x64-release/Release'
 $x86 = Join-Path $repoRoot 'out/build/windows-x86-release/Release'
+$arm64 = Join-Path $repoRoot 'out/build/windows-arm64-release/Release'
 $bootstrap = Join-Path $x64 'fcitx5-bootstrap.exe'
 $approvedIcon = Join-Path $repoRoot 'resources/icons/fcitx5.ico'
 $work = Join-Path $outRoot ('stage-' + [guid]::NewGuid().ToString('N'))
@@ -37,7 +38,8 @@ $required = @(
   $bootstrap,
   (Join-Path $x64 'fcitx5-release-pqc-signer.exe'),
   (Join-Path $x64 'fcitx5-register.exe'), (Join-Path $x64 'fcitx5-tsf.dll'),
-  (Join-Path $x86 'fcitx5-register.exe'), (Join-Path $x86 'fcitx5-tsf.dll'))
+  (Join-Path $x86 'fcitx5-register.exe'), (Join-Path $x86 'fcitx5-tsf.dll'),
+  (Join-Path $arm64 'fcitx5-tsf.dll'), (Join-Path $arm64 'fcitx5-tsf-forwarder.dll'))
 foreach ($path in $required) {
   if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing package input: $path" }
 }
@@ -188,11 +190,21 @@ foreach ($name in @('Start Fcitx5.exe', 'Fcitx5 Settings.exe',
 Copy-Item -LiteralPath (Join-Path $x86 'fcitx5-register.exe') `
   -Destination (Join-Path $bin 'fcitx5-register-x86.exe') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'tsf/x64'),
-  (Join-Path $root 'tsf/x86'), (Join-Path $bin 'locales'),
+  (Join-Path $root 'tsf/x86'), (Join-Path $root 'tsf/arm64'), (Join-Path $bin 'locales'),
   (Join-Path $root 'themes'), (Join-Path $root 'data'),
   (Join-Path $root 'security') | Out-Null
 Copy-Item -LiteralPath (Join-Path $x64 'fcitx5-tsf.dll') -Destination (Join-Path $root 'tsf/x64')
 Copy-Item -LiteralPath (Join-Path $x86 'fcitx5-tsf.dll') -Destination (Join-Path $root 'tsf/x86')
+# ARM64 Windows registers one DLL for native and emulated x64 apps: a
+# forwarder that hands each process the DLL of its own architecture.
+Copy-Item -LiteralPath (Join-Path $arm64 'fcitx5-tsf-forwarder.dll') `
+  -Destination (Join-Path $root 'tsf/arm64/fcitx5-tsf.dll')
+Copy-Item -LiteralPath (Join-Path $arm64 'fcitx5-tsf.dll') `
+  -Destination (Join-Path $root 'tsf/arm64/fcitx5-tsf-arm64.dll')
+Copy-Item -LiteralPath (Join-Path $x64 'fcitx5-tsf.dll') `
+  -Destination (Join-Path $root 'tsf/arm64/fcitx5-tsf-x64.dll')
+[IO.File]::WriteAllText((Join-Path $root 'tsf/arm64/fcitx5-tsf.generation'),
+  "$Generation`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $root 'tsf/x64/fcitx5-tsf.generation'),
   "$Generation`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $root 'tsf/x86/fcitx5-tsf.generation'),
@@ -312,7 +324,7 @@ $manifest = [ordered]@{
   release_generation = $Generation
   source_commit = $sourceCommit
   source_tree_clean = @((git -C $repoRoot status --porcelain=v1 --untracked-files=all)).Count -eq 0
-  architecture = 'x64-with-x86-tsf'
+  architecture = 'x64-with-x86-arm64-tsf'
   files = @($files)
 }
 [IO.File]::WriteAllText((Join-Path $root 'manifest.json'),

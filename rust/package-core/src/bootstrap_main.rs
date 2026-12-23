@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn version() -> &'static str {
     option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
@@ -175,13 +175,20 @@ fn set_sign_in_startup(root: &Path, enabled: bool) {
     );
 }
 
+/// The DLL that 64-bit apps load: ARM64 Windows shares one registration between
+/// native and emulated x64 apps, which tsf/arm64 serves.
+fn tsf_dll_64(root: &Path) -> PathBuf {
+    let arm64 = root.join("tsf").join("arm64").join("fcitx5-tsf.dll");
+    if win32::runs_on_arm64() && arm64.is_file() {
+        return arm64;
+    }
+    root.join("tsf").join("x64").join("fcitx5-tsf.dll")
+}
+
 fn clear_user_registration_shadows(root: &Path) -> bool {
     let bin = root.join("bin");
     let helpers = [
-        (
-            bin.join("fcitx5-register.exe"),
-            root.join("tsf").join("x64").join("fcitx5-tsf.dll"),
-        ),
+        (bin.join("fcitx5-register.exe"), tsf_dll_64(root)),
         (
             bin.join("fcitx5-register-x86.exe"),
             root.join("tsf").join("x86").join("fcitx5-tsf.dll"),
@@ -196,7 +203,7 @@ fn clear_user_registration_shadows(root: &Path) -> bool {
 fn run_registration(root: &Path, unregister: bool) -> i32 {
     let register64 = root.join("bin").join("fcitx5-register.exe");
     let register32 = root.join("bin").join("fcitx5-register-x86.exe");
-    let dll64 = root.join("tsf").join("x64").join("fcitx5-tsf.dll");
+    let dll64 = tsf_dll_64(root);
     let dll32 = root.join("tsf").join("x86").join("fcitx5-tsf.dll");
     let operation = if unregister {
         "--unregister"
@@ -221,7 +228,7 @@ fn run_registration(root: &Path, unregister: bool) -> i32 {
 fn registration_healthy(root: &Path) -> bool {
     let register64 = root.join("bin").join("fcitx5-register.exe");
     let register32 = root.join("bin").join("fcitx5-register-x86.exe");
-    let dll64 = root.join("tsf").join("x64").join("fcitx5-tsf.dll");
+    let dll64 = tsf_dll_64(root);
     let dll32 = root.join("tsf").join("x86").join("fcitx5-tsf.dll");
     for (register, dll) in [(register64, dll64), (register32, dll32)] {
         if !register.is_file() || !dll.is_file() {
@@ -356,6 +363,40 @@ mod win32 {
         fn TerminateProcess(process: Handle, exit_code: u32) -> i32;
         fn MessageBoxW(hwnd: Handle, text: *const u16, caption: *const u16, kind: u32) -> i32;
         fn MessageBoxA(hwnd: Handle, text: *const u8, caption: *const u8, kind: u32) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    // SAFETY: declarations use the Windows system ABI; the call below passes NUL-terminated names and checks both results.
+    unsafe extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> Handle;
+        fn GetProcAddress(module: Handle, name: *const u8) -> *const c_void;
+        fn GetCurrentProcess() -> Handle;
+    }
+
+    type IsWow64Process2 = unsafe extern "system" fn(Handle, *mut u16, *mut u16) -> i32;
+
+    /// True on ARM64 Windows, where this x64 program runs emulated. Windows
+    /// versions without IsWow64Process2 have no x64 emulation either.
+    pub fn runs_on_arm64() -> bool {
+        const IMAGE_FILE_MACHINE_ARM64: u16 = 0xAA64;
+        let kernel32: Vec<u16> = "kernel32.dll\0".encode_utf16().collect();
+        // SAFETY: the name is NUL-terminated; kernel32 stays loaded for the
+        // life of the process, so the handle needs no release.
+        let module = unsafe { GetModuleHandleW(kernel32.as_ptr()) };
+        if module.is_null() {
+            return false;
+        }
+        // SAFETY: `module` is kernel32 and the export name is NUL-terminated.
+        let address = unsafe { GetProcAddress(module, c"IsWow64Process2".as_ptr().cast()) };
+        if address.is_null() {
+            return false;
+        }
+        // SAFETY: kernel32 exports IsWow64Process2 with exactly this signature.
+        let query = unsafe { std::mem::transmute::<*const c_void, IsWow64Process2>(address) };
+        let (mut process, mut native) = (0_u16, 0_u16);
+        // SAFETY: the pseudo handle is always valid and both outputs are writable.
+        let ok = unsafe { query(GetCurrentProcess(), &mut process, &mut native) };
+        ok != 0 && native == IMAGE_FILE_MACHINE_ARM64
     }
 
     #[link(name = "shell32")]

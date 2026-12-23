@@ -612,6 +612,11 @@ fn runtime_generation_and_install_roots_match_cpp_contract() {
     )
     .expect("write tsf generation");
     let tsf_module = root.join("tsf").join("x64").join("fcitx5-tsf.dll");
+    let arm64_module = root.join("tsf").join("arm64").join("fcitx5-tsf-arm64.dll");
+    assert_eq!(
+        install_root_for_module(&arm64_module).as_deref(),
+        Some(root.as_path())
+    );
     let runtime_module = root
         .join("runtime")
         .join("00000041")
