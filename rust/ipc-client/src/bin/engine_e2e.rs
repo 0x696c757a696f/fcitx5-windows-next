@@ -78,6 +78,7 @@ struct Flags {
     safe_mode: bool,
     first_run_rime: bool,
     rime_lua: bool,
+    rime_default_schema: bool,
     rime_scroll: bool,
     typing_fuzz: bool,
     chttrans: bool,
@@ -108,6 +109,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--i18n" => flags.i18n = true,
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
+            "--rime-default-schema" => flags.rime_default_schema = true,
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             "--running-engine" => flags.running_engine = true,
@@ -885,8 +887,7 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
         ));
     }
     run_rime_schema_icon(client, lua_context)?;
-    run_rime_leave_composition(client)?;
-    run_rime_default_schema(client)
+    run_rime_leave_composition(client)
 }
 
 /// Waits until the indicator names `schema` as the scheme in use. Deploying
@@ -943,6 +944,18 @@ fn run_rime_default_schema(client: &mut EngineClient) -> Result<(), String> {
         )
         .ok_or("the engine refused to use the default Rime scheme")?;
     wait_for_rime_schema(client, context, "Lua probe")
+}
+
+fn run_rime_default_schema_main(engine_path: &Path) -> Result<(), String> {
+    let mut process = start_and_settle(engine_path, 1, false, 0, None, true)?;
+    let identity = identity_security()?;
+    let mut client = connect_engine(&identity, engine_path)?;
+    let result = run_rime_default_schema(&mut client);
+    client.close();
+    if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+        return Err("real engine did not stop after the default scheme check".to_owned());
+    }
+    result
 }
 
 /// The fixture schema names an icon the way Weasel schemas do; the engine
@@ -1793,6 +1806,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.default_switch {
         return run_default_switch_main(engine_path);
+    }
+    if flags.rime_default_schema {
+        return run_rime_default_schema_main(engine_path);
     }
     if flags.input_method_release {
         return run_input_method_release_main(engine_path);
