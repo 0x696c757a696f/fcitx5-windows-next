@@ -18,7 +18,10 @@ const MAX_CONFIG_BYTES: u64 = 256 * 1024;
 const MAX_THEME_BYTES: u64 = 512 * 1024;
 /// Themes shipped with the package, each at `<install>/themes/<name>/theme.toml`
 /// and selected as `builtin:<name>` (metadata id `builtin.<name>`).
-pub const BUILTIN_THEME_NAMES: &[&str] = &["default", "ink", "azure", "sakura", "nord", "amber"];
+pub const BUILTIN_THEME_NAMES: &[&str] = &[
+    "default", "ink", "azure", "sakura", "nord", "amber", "graphite", "jade", "cinnabar", "indigo",
+    "lavender", "sunset",
+];
 
 /// The `<name>` of a shipped `builtin:<name>` theme id.
 #[must_use]

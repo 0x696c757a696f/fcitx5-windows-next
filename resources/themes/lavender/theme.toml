@@ -1,0 +1,47 @@
+# Fcitx5 内置候选主题。主题只管颜色和形状；布局、每页候选数和字号由用户设置决定。
+# 没写的项使用默认值。完整的字段说明见 docs/theme-template.toml。
+format_version = 1
+
+[theme]
+id = "builtin.lavender"
+name = "Lavender"
+version = "1.0.0"
+license = "MIT"
+description = "Gentle purple with generous rounding"
+
+[common.candidate.geometry]
+# 所有尺寸均为 DIP，会随每个显示器的 DPI 缩放。
+corner_radius_dip = 16.0
+padding_x_dip = 10.0
+padding_y_dip = 6.0
+item_padding_x_dip = 10.0
+
+[common.candidate.label]
+style = "dot"
+
+[common.fonts.candidate]
+families = ["Microsoft YaHei", "Microsoft YaHei UI", "system"]
+
+[light.candidate.colors]
+background = "#FAF7FFFF"
+border = "#E6DDF7FF"
+candidate_text = "#2A2140FF"
+label_text = "#75678FFF"
+comment_text = "#75678FFF"
+selected_background = "#7C5CC4FF"
+selected_candidate_text = "#FFFFFFFF"
+selected_label_text = "#E9E0FAFF"
+selected_comment_text = "#E9E0FAFF"
+preedit_text = "#6B4BB5FF"
+
+[dark.candidate.colors]
+background = "#1F1A2BFF"
+border = "#342B47FF"
+candidate_text = "#EEE8FAFF"
+label_text = "#A396BEFF"
+comment_text = "#A396BEFF"
+selected_background = "#B79CF2FF"
+selected_candidate_text = "#1B1330FF"
+selected_label_text = "#3A2A63FF"
+selected_comment_text = "#3A2A63FF"
+preedit_text = "#C4AEF7FF"
