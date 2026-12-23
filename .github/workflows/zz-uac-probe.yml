@@ -16,6 +16,7 @@ jobs:
     steps:
       - shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System |
             Select-Object EnableLUA, ConsentPromptBehaviorAdmin, FilterAdministratorToken | Format-List
           $dir = 'C:\probe'; New-Item -ItemType Directory $dir | Out-Null
@@ -53,10 +54,13 @@ jobs:
             Start-ScheduledTask -TaskName $task
           }
           Start-As 'probe-high' "$dir\target.ps1" 'Highest' "$dir\high.log"
-          Start-Sleep 12
-          "target level: $(Get-Content $dir\target-level.txt)"
+          for ($i = 0; $i -lt 40 -and -not (Test-Path $dir\target-level.txt); $i++) { Start-Sleep 1 }
+          Start-Sleep 1
+          Get-ScheduledTask probe-high | Get-ScheduledTaskInfo | Format-List LastRunTime, LastTaskResult
+          "target level: $(Get-Content $dir\target-level.txt -ErrorAction Continue)"
+          Get-Content $dir\high.log -ErrorAction Continue
           Start-As 'probe-limited' "$dir\check.ps1" 'Limited' "$dir\limited.log"
-          Start-Sleep 15
+          Start-Sleep 25
           'limited check:'; Get-Content $dir\limited.log
           "--- runas trustlevel against this step's process"
           "$PID" | Set-Content $dir\target.txt
