@@ -61,6 +61,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, ITfActiveLanguageProfileNotifySink,
     ITfActiveLanguageProfileNotifySink_Impl, ITfCandidateListUIElement,
+    ITfCandidateListUIElementBehavior, ITfCandidateListUIElementBehavior_Impl,
     ITfCandidateListUIElement_Impl, ITfCategoryMgr, ITfComposition, ITfCompositionSink,
     ITfCompositionSink_Impl, ITfContext, ITfContextComposition, ITfDocumentMgr, ITfEditSession,
     ITfEditSession_Impl, ITfInputProcessorProfileMgr, ITfInputProcessorProfiles,
@@ -408,7 +409,10 @@ unsafe extern "system" fn candidate_dispatch_window_procedure(
         return 1;
     }
 
-    if message == CANDIDATE_NOTIFICATION_MESSAGE {
+    if matches!(
+        message,
+        CANDIDATE_NOTIFICATION_MESSAGE | CANDIDATE_FINALIZE_MESSAGE | CANDIDATE_ABORT_MESSAGE
+    ) {
         // SAFETY: the user-data slot is either zero or the service pointer set
         // during WM_NCCREATE; the window is processed on the TSF thread.
         let service =
@@ -420,7 +424,12 @@ unsafe extern "system" fn candidate_dispatch_window_procedure(
                 // SAFETY: the window is destroyed before the service is
                 // released, and this callback runs on the TSF thread that owns
                 // its RefCells.
-                unsafe { (&*service).handle_candidate_notification() };
+                let service = unsafe { &*service };
+                match message {
+                    CANDIDATE_FINALIZE_MESSAGE => service.finalize_candidate(wparam, lparam),
+                    CANDIDATE_ABORT_MESSAGE => service.abort_candidates(lparam),
+                    _ => service.handle_candidate_notification(),
+                }
             }));
             if handled.is_err() {
                 trace_event("candidate_notification_panicked");
@@ -603,6 +612,8 @@ struct EngineContextState {
 
 #[derive(Clone, Debug, Default)]
 struct CandidateUiRecord {
+    /// The engine's name for this candidate, which a choice sends back.
+    id: u64,
     text: String,
 }
 
@@ -613,7 +624,6 @@ struct EngineKeyResult {
     preedit: String,
     candidates: Vec<CandidateUiRecord>,
     selected_candidate: u32,
-    candidate_page: u32,
     candidate_visibility: u8,
     delete_surrounding_text: bool,
     delete_surrounding_offset: i32,
@@ -1331,7 +1341,10 @@ impl EngineClient {
         let mut candidates = Vec::with_capacity(response.candidates.len());
         for candidate in response.candidates {
             let text = String::from_utf8(candidate.text_utf8).ok()?;
-            candidates.push(CandidateUiRecord { text });
+            candidates.push(CandidateUiRecord {
+                id: candidate.id,
+                text,
+            });
         }
         Some(
             EngineKeyResult {
@@ -1340,7 +1353,6 @@ impl EngineClient {
                 preedit,
                 candidates,
                 selected_candidate: scalars.selected_candidate,
-                candidate_page: scalars.candidate_page,
                 candidate_visibility: scalars.candidate_visibility,
                 delete_surrounding_text: scalars.delete_surrounding_text != 0,
                 delete_surrounding_offset: scalars.delete_surrounding_offset,
@@ -1395,7 +1407,10 @@ impl EngineClient {
         let mut candidates = Vec::with_capacity(response.candidates.len());
         for candidate in response.candidates {
             let text = String::from_utf8(candidate.text_utf8).ok()?;
-            candidates.push(CandidateUiRecord { text });
+            candidates.push(CandidateUiRecord {
+                id: candidate.id,
+                text,
+            });
         }
         Some(
             EngineKeyResult {
@@ -1404,7 +1419,6 @@ impl EngineClient {
                 preedit,
                 candidates,
                 selected_candidate: response.selected_candidate,
-                candidate_page: response.candidate_page,
                 candidate_visibility: response.candidate_visibility,
                 delete_surrounding_text: response.delete_surrounding_text,
                 delete_surrounding_offset: response.delete_surrounding_offset,
@@ -1414,6 +1428,34 @@ impl EngineClient {
             }
             .tap_trace(),
         )
+    }
+
+    /// Chooses a candidate the last answer for this context showed. The
+    /// engine then signals this thread, as after a click in the candidate
+    /// window, and the text arrives with that notification.
+    fn select_candidate(&mut self, context_id: u64, candidate_id: u64) -> Option<()> {
+        let context_state = self.contexts.get(&context_id).cloned()?;
+        let deadline = self.begin_request(false)?;
+        let request_id = common::engine_client::next_pipe_client_request_id();
+        let request = protocol::CandidateSelectRequest {
+            metadata: protocol::Metadata {
+                request_id,
+                engine_epoch: self.engine_epoch,
+                session_id: self.identity.session_id,
+                context_id,
+                composition_id: context_state.composition_id,
+                revision: context_state.revision,
+                ..protocol::Metadata::default()
+            },
+            target_process_id: std::process::id(),
+            candidate_id,
+        };
+        let request = protocol::encode_candidate_select_request(&request)?;
+        let response_bytes = self.transact(request, deadline)?;
+        let frame = protocol::decode_frame(&response_bytes)?;
+        let response = protocol::decode_candidate_select_response(&frame)?;
+        (response.status == protocol::Status::Ok && response.metadata.response_to == request_id)
+            .then_some(())
     }
 
     /// Reports or toggles the input method of one context for the taskbar
@@ -1645,6 +1687,10 @@ struct TsfRuntimeState {
     ui_element_manager: Option<ITfUIElementMgr>,
     candidate_ui_element_id: u32,
     candidate_ui_element: Option<ITfCandidateListUIElement>,
+    /// The candidates of the list the host was last given, and that list's
+    /// serial number: a choice made in an older list is ignored.
+    candidate_ids: Vec<u64>,
+    candidate_serial: isize,
     /// The engine's last answer showed candidates, which navigation keys
     /// (arrows, Page Up/Down, Home/End, Enter) may act on.
     engine_panel_open: bool,
@@ -1682,6 +1728,7 @@ impl TsfRuntimeState {
         self.ui_element_manager = None;
         self.candidate_ui_element_id = TF_INVALID_UIELEMENTID;
         self.candidate_ui_element = None;
+        self.candidate_ids = Vec::new();
         self.engine_panel_open = false;
         self.engine_down_shown = false;
         self.composition = None;
@@ -1746,22 +1793,58 @@ impl ITfCompositionSink_Impl for Fcitx5CompositionSink_Impl {
     }
 }
 
-#[implement(ITfUIElement, ITfCandidateListUIElement)]
+/// Where a host's choice in its own candidate list goes: the service's
+/// message window. The host may call from inside a TSF callback, so the choice
+/// is acted on after that callback has returned.
+#[derive(Clone, Copy)]
+struct CandidateChoiceTarget {
+    window: *mut c_void,
+    serial: isize,
+}
+
+impl CandidateChoiceTarget {
+    fn post(self, message: u32, index: u32) -> Result<()> {
+        if self.window.is_null() {
+            return Err(E_UNEXPECTED.into());
+        }
+        // SAFETY: Windows validates the window handle; posting to one that is
+        // gone fails without touching memory.
+        if unsafe { PostMessageW(self.window, message, index as usize, self.serial) } == 0 {
+            return Err(E_UNEXPECTED.into());
+        }
+        Ok(())
+    }
+}
+
+/// The page of candidates on display, for hosts that draw it themselves (many
+/// full-screen games) and let the user pick from it.
+#[implement(
+    ITfUIElement,
+    ITfCandidateListUIElement,
+    ITfCandidateListUIElementBehavior
+)]
 struct Fcitx5CandidateListUiElement {
     shown: RefCell<BOOL>,
     candidates: Vec<CandidateUiRecord>,
-    selection: u32,
-    page_start: u32,
+    selection: Cell<u32>,
+    document: Option<ITfDocumentMgr>,
+    target: CandidateChoiceTarget,
 }
 
 impl Fcitx5CandidateListUiElement {
-    fn new(candidates: Vec<CandidateUiRecord>, selection: u32, page_start: u32) -> Self {
+    fn new(
+        candidates: Vec<CandidateUiRecord>,
+        selection: u32,
+        document: Option<ITfDocumentMgr>,
+        target: CandidateChoiceTarget,
+    ) -> Self {
         module_add_ref();
         Self {
             shown: RefCell::new(BOOL(0)),
             candidates,
-            selection,
-            page_start,
+            selection: Cell::new(selection),
+            document,
+            target,
         }
     }
 }
@@ -1793,11 +1876,13 @@ impl ITfUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
 
 impl ITfCandidateListUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
     fn GetUpdatedFlags(&self) -> Result<u32> {
-        Ok(0)
+        // Each answer of the engine is a new element, so all of it is new:
+        // document, count, selection, strings, page index and current page.
+        Ok(0x3F)
     }
 
     fn GetDocumentMgr(&self) -> Result<ITfDocumentMgr> {
-        Err(E_NOTIMPL.into())
+        self.document.clone().ok_or_else(|| E_NOTIMPL.into())
     }
 
     fn GetCount(&self) -> Result<u32> {
@@ -1805,7 +1890,7 @@ impl ITfCandidateListUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
     }
 
     fn GetSelection(&self) -> Result<u32> {
-        Ok(self.selection)
+        Ok(self.selection.get())
     }
 
     fn GetString(&self, index: u32) -> Result<BSTR> {
@@ -1824,8 +1909,9 @@ impl ITfCandidateListUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
         }
         if !page_index.is_null() && size != 0 {
             // SAFETY: page_index points to a caller-provided array of at least
-            // `size` elements by COM contract; we write only the first page start.
-            unsafe { page_index.write(self.page_start) };
+            // `size` elements by COM contract; the element holds one
+            // page, which starts at its first candidate.
+            unsafe { page_index.write(0) };
         }
         Ok(())
     }
@@ -1836,6 +1922,28 @@ impl ITfCandidateListUIElement_Impl for Fcitx5CandidateListUiElement_Impl {
 
     fn GetCurrentPage(&self) -> Result<u32> {
         Ok(0)
+    }
+}
+
+impl ITfCandidateListUIElementBehavior_Impl for Fcitx5CandidateListUiElement_Impl {
+    fn SetSelection(&self, index: u32) -> Result<()> {
+        if index as usize >= self.candidates.len() {
+            return Err(E_INVALIDARG.into());
+        }
+        self.selection.set(index);
+        Ok(())
+    }
+
+    fn Finalize(&self) -> Result<()> {
+        let index = self.selection.get();
+        if index as usize >= self.candidates.len() {
+            return Err(E_UNEXPECTED.into());
+        }
+        self.target.post(CANDIDATE_FINALIZE_MESSAGE, index)
+    }
+
+    fn Abort(&self) -> Result<()> {
+        self.target.post(CANDIDATE_ABORT_MESSAGE, 0)
     }
 }
 
@@ -2532,6 +2640,45 @@ impl Fcitx5TsfService {
         Ok(applied || result.handled)
     }
 
+    /// The context whose candidate list with this serial number is still the
+    /// one on display.
+    fn current_candidate_context(&self, serial: isize) -> Option<(u64, ITfContext)> {
+        let runtime = self.runtime.borrow();
+        if !runtime.active || runtime.guard_fail_open || runtime.candidate_serial != serial {
+            return None;
+        }
+        Some((
+            runtime.candidate_context_id?,
+            runtime.candidate_context.clone()?,
+        ))
+    }
+
+    fn finalize_candidate(&self, index: usize, serial: isize) {
+        let Some((context_id, _)) = self.current_candidate_context(serial) else {
+            return;
+        };
+        let mut runtime = self.runtime.borrow_mut();
+        let Some(candidate_id) = runtime.candidate_ids.get(index).copied() else {
+            return;
+        };
+        let chosen = runtime
+            .engine_client
+            .as_mut()
+            .and_then(|client| client.select_candidate(context_id, candidate_id));
+        if chosen.is_none() {
+            trace_event("host_candidate_choice_failed");
+        }
+    }
+
+    fn abort_candidates(&self, serial: isize) {
+        let Some((_, context)) = self.current_candidate_context(serial) else {
+            return;
+        };
+        self.reset_engine_composition(&context);
+        let _ = self.request_edit(&context, TextEditAction::ClearComposition);
+        self.end_candidate_ui();
+    }
+
     fn handle_candidate_notification(&self) {
         let Some((context, result)) = ({
             let mut runtime = self.runtime.borrow_mut();
@@ -2633,10 +2780,22 @@ impl Fcitx5TsfService {
             self.end_candidate_ui();
             return;
         }
+        // SAFETY: `context` is a live TSF context on its own thread.
+        let document = unsafe { context.GetDocumentMgr() }.ok();
+        let target = {
+            let mut runtime = self.runtime.borrow_mut();
+            runtime.candidate_serial = runtime.candidate_serial.wrapping_add(1);
+            runtime.candidate_ids = result.candidates.iter().map(|record| record.id).collect();
+            CandidateChoiceTarget {
+                window: runtime.candidate_dispatch_window,
+                serial: runtime.candidate_serial,
+            }
+        };
         let candidate = ComObject::new(Fcitx5CandidateListUiElement::new(
             result.candidates.clone(),
             result.selected_candidate,
-            result.candidate_page,
+            document,
+            target,
         ));
         let candidate_list = candidate.to_interface::<ITfCandidateListUIElement>();
         let candidate_ui = candidate.to_interface::<ITfUIElement>();

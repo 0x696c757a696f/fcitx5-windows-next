@@ -529,6 +529,32 @@ fn run_candidate_ui_and_navigation(
         return Err("polled candidate commit missing".to_owned());
     }
 
+    // A game that draws the list itself chooses in its own process.
+    let own_context = 0x4F57_4E4C_4953_5454_u64;
+    client
+        .process_key(own_context, b'N' as u32, 0, 0)
+        .ok_or("own list N transport failed")?;
+    let own = client
+        .process_key(own_context, b'I' as u32, 0, 0)
+        .ok_or("own list I transport failed")?;
+    let wanted = own
+        .candidates
+        .get(1)
+        .ok_or("own list shows no second candidate")?;
+    if !client.select_candidate(own_context, wanted.id) {
+        return Err("the engine refused an app's choice in its own list".to_owned());
+    }
+    let chosen = client
+        .poll_state(own_context)
+        .ok_or("own list poll state failed")?;
+    if chosen.commit != wanted.text_utf8 {
+        return Err(format!(
+            "the app's own list committed {} instead of {}",
+            utf8(&chosen.commit),
+            utf8(&wanted.text_utf8)
+        ));
+    }
+
     let nav_context = 0x4E41_5649_4741_5445_u64;
     let type_ni = |client: &mut EngineClient| -> Result<KeyOutcome, String> {
         client
