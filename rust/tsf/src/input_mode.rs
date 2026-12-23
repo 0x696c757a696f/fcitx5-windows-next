@@ -41,7 +41,7 @@ const MENU_SETTINGS: usize = 2;
 /// Menu command of the input method's first own entry.
 const MENU_STATUS_BASE: usize = 0x100;
 const KEYBOARD_GLYPH: &str = "英";
-const UNKNOWN_GLYPH: &str = "中";
+const CHINESE_GLYPH: &str = "中";
 /// Shown while the engine cannot be reached and keys pass through untouched.
 const UNAVAILABLE_GLYPH: &str = "!";
 
@@ -104,9 +104,11 @@ impl InputModeStatus {
         }
     }
 
-    /// One glyph for a 16-pixel icon: keyboard layouts and Latin modes read
-    /// as English, everything else uses the input method's own short label
-    /// (for Rime, the first character of the schema name).
+    /// One glyph for a 16-pixel icon, read the way Windows' own indicator
+    /// is: 英 for keyboard layouts and Latin modes, 中 for every input method
+    /// that writes Chinese characters. Which method or schema is active is in
+    /// the tooltip, the menu and the hint beside the caret, not in sixteen
+    /// pixels. Other scripts keep the engine's own short label (あ, 한).
     pub fn glyph(&self) -> String {
         if self.unavailable {
             return UNAVAILABLE_GLYPH.to_owned();
@@ -115,13 +117,12 @@ impl InputModeStatus {
             return KEYBOARD_GLYPH.to_owned();
         }
         let label = self.short_label.trim();
-        if label.is_empty() {
-            return UNKNOWN_GLYPH.to_owned();
+        match label.chars().next() {
+            None => CHINESE_GLYPH.to_owned(),
+            Some(first) if is_han(first) => CHINESE_GLYPH.to_owned(),
+            Some(_) if label.is_ascii() => label.chars().take(2).collect(),
+            Some(first) => first.to_string(),
         }
-        if label.is_ascii() {
-            return label.chars().take(2).collect();
-        }
-        label.chars().take(1).collect()
     }
 
     /// What the hint beside the caret says after a switch: 英 for letters,
@@ -176,11 +177,11 @@ pub(crate) fn menu_labels(language: u16) -> (&'static str, &'static str) {
     const LANG_JAPANESE: u16 = 0x11;
     const LANG_KOREAN: u16 = 0x12;
     match (language & 0x3ff, language) {
-        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => ("切換輸入法", "設定"),
-        (LANG_CHINESE, _) => ("切换输入法", "设置"),
-        (LANG_JAPANESE, _) => ("入力方式を切り替え", "設定"),
-        (LANG_KOREAN, _) => ("입력기 전환", "설정"),
-        _ => ("Toggle input method", "Settings"),
+        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => ("切換中/英文", "設定"),
+        (LANG_CHINESE, _) => ("切换中/英文", "设置"),
+        (LANG_JAPANESE, _) => ("入力モードを切り替え", "設定"),
+        (LANG_KOREAN, _) => ("입력 모드 전환", "설정"),
+        _ => ("Switch input mode", "Settings"),
     }
 }
 
@@ -216,6 +217,61 @@ pub(crate) fn paused_label(language: u16) -> &'static str {
             "입력 엔진이 계속 시작되지 않아 자동 재시작을 잠시 멈췄습니다. 잠시 영문으로 입력됩니다"
         }
         _ => "The engine keeps failing to start; automatic restarts are paused. Keys type plain letters for now",
+    }
+}
+
+/// Whether a character is a Chinese character (CJK unified ideographs and
+/// their first extension).
+fn is_han(character: char) -> bool {
+    matches!(character, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
+}
+
+/// The glyph's pixel height in an icon `size` pixels wide. A character
+/// leaves the margin Windows' own indicator glyphs have; two letters are
+/// smaller so both fit.
+pub(crate) fn glyph_height(size: i32, glyph: &str) -> i32 {
+    if glyph.chars().count() > 1 {
+        size * 5 / 8
+    } else {
+        size * 13 / 16
+    }
+}
+
+/// Moves the drawn glyph to the middle of the square icon. A font centers
+/// its line box, not its ink, so text drawn with `DT_VCENTER` sits a pixel
+/// or two off and looks misaligned beside the system's own icons.
+pub(crate) fn center_ink(pixels: &mut [u32], size: usize) {
+    if size == 0 || pixels.len() != size * size {
+        return;
+    }
+    let (mut left, mut top, mut right, mut bottom) = (size, size, 0, 0);
+    for (index, pixel) in pixels.iter().enumerate() {
+        if *pixel != 0 {
+            let (x, y) = (index % size, index / size);
+            left = left.min(x);
+            right = right.max(x);
+            top = top.min(y);
+            bottom = bottom.max(y);
+        }
+    }
+    if left > right {
+        return;
+    }
+    let shift = |low: usize, high: usize| {
+        let free = size - (high - low + 1);
+        (free / 2) as isize - low as isize
+    };
+    let (shift_x, shift_y) = (shift(left, right), shift(top, bottom));
+    if shift_x == 0 && shift_y == 0 {
+        return;
+    }
+    let source = pixels.to_vec();
+    pixels.fill(0);
+    for y in top..=bottom {
+        for x in left..=right {
+            let target = (y as isize + shift_y) as usize * size + (x as isize + shift_x) as usize;
+            pixels[target] = source[y * size + x];
+        }
     }
 }
 
@@ -288,7 +344,7 @@ fn render_icon(glyph: &str) -> Option<wam::HICON> {
         };
         let previous_bitmap = SelectObject(dc, color.into());
         let font = CreateFontW(
-            -(size * 7 / 8),
+            -glyph_height(size, glyph),
             0,
             0,
             0,
@@ -322,6 +378,7 @@ fn render_icon(glyph: &str) -> Option<wam::HICON> {
         let _ = GdiFlush();
         if !bits.is_null() {
             let pixels = std::slice::from_raw_parts_mut(bits.cast::<u32>(), (size * size) as usize);
+            center_ink(pixels, size as usize);
             tint_coverage(pixels, ink);
         }
         SelectObject(dc, previous_font);
@@ -496,7 +553,7 @@ impl Fcitx5InputModeItem {
             .borrow()
             .as_ref()
             .map(InputModeStatus::glyph)
-            .unwrap_or_else(|| UNKNOWN_GLYPH.to_owned())
+            .unwrap_or_else(|| CHINESE_GLYPH.to_owned())
     }
 
     fn with_service(&self, operation: impl FnOnce(&Fcitx5TsfService_Impl)) {
@@ -632,13 +689,33 @@ mod tests {
     }
 
     #[test]
-    fn glyph_reads_keyboards_as_english_and_keeps_engine_labels() {
+    fn glyph_reads_keyboards_as_english_and_chinese_methods_as_chinese() {
         assert_eq!(status("keyboard-us", "en").glyph(), "英");
-        assert_eq!(status("pinyin", "拼").glyph(), "拼");
+        assert_eq!(status("pinyin", "拼").glyph(), "中");
         assert_eq!(status("rime", "中州韻").glyph(), "中");
+        assert_eq!(status("rime", "白").glyph(), "中");
         assert_eq!(status("mozc", "あ").glyph(), "あ");
+        assert_eq!(status("hangul", "한").glyph(), "한");
         assert_eq!(status("hangul", "ko").glyph(), "ko");
         assert_eq!(status("", "").glyph(), "中");
+    }
+
+    #[test]
+    fn the_glyph_is_centered_on_its_ink() {
+        // A 2x1 mark in the top-left corner of a 4x4 icon.
+        let mut pixels = [0_u32; 16];
+        pixels[0] = 1;
+        pixels[1] = 2;
+        center_ink(&mut pixels, 4);
+        let mut expected = [0_u32; 16];
+        expected[5] = 1;
+        expected[6] = 2;
+        assert_eq!(pixels, expected);
+        let mut empty = [0_u32; 16];
+        center_ink(&mut empty, 4);
+        assert_eq!(empty, [0_u32; 16]);
+        assert_eq!(glyph_height(16, "中"), 13);
+        assert_eq!(glyph_height(16, "ko"), 10);
     }
 
     #[test]
@@ -656,7 +733,7 @@ mod tests {
         let mut rime = status("rime", "白");
         rime.native_name = "中州韻".to_owned();
         rime.sub_mode = "白霜拼音".to_owned();
-        assert_eq!(rime.glyph(), "白");
+        assert_eq!(rime.glyph(), "中");
         assert_eq!(rime.hint_text(), "白霜拼音");
         assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 白霜拼音");
         rime.latin = true;
