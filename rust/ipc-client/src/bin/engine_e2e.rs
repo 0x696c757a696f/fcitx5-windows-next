@@ -1683,10 +1683,17 @@ fn run_input_method_release(
         released / 1024
     );
     // With pinyin as the default, Rime is the one that goes idle.
+    let with_rime = private();
     write_enabled_input_methods(config, &["rime", "pinyin"], "pinyin")?;
     std::thread::sleep(Duration::from_secs(15));
+    let without_rime = private();
     let reload = switch_and_type(client, context, "rime")?;
-    println!("rime-reload-ms={}", reload.as_millis());
+    println!(
+        "rime-reload-ms={} private-kib with-rime={} released={}",
+        reload.as_millis(),
+        with_rime / 1024,
+        without_rime / 1024
+    );
     Ok(())
 }
 

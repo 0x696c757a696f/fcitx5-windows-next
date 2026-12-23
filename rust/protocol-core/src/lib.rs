@@ -51,12 +51,15 @@ pub const KNOWN_KEY_FLAGS: u32 = KEY_FLAG_SHIFT
 /// that is not loaded reads its dictionaries first.
 pub const SWITCH_DEADLINE_MILLISECONDS: u32 = 2000;
 
-/// Whether the key may be a hotkey that switches the input method: a Shift tap
-/// or a chord with Ctrl or Alt.
+/// Whether the key may be a hotkey that switches the input method. Every one
+/// that Settings offers ends in Shift, or in Space with Ctrl held. Other chords
+/// such as Ctrl+C keep the short deadline, so a stuck engine cannot hold up the
+/// application on them.
 #[must_use]
 pub fn may_switch_input_method(virtual_key: u32, key_flags: u32) -> bool {
     const VK_SHIFT: u32 = 0x10;
-    virtual_key == VK_SHIFT || key_flags & (KEY_FLAG_CONTROL | KEY_FLAG_ALT) != 0
+    const VK_SPACE: u32 = 0x20;
+    virtual_key == VK_SHIFT || (virtual_key == VK_SPACE && key_flags & KEY_FLAG_CONTROL != 0)
 }
 
 pub const COORDINATE_LIMIT: i32 = 1_000_000;
