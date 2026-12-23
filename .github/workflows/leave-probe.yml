@@ -46,7 +46,7 @@ jobs:
             Copy-Item target/x86_64-pc-windows-msvc/release/fcitx5-register.exe "$root\bin\fcitx5-register.exe" -Force
             & "$root\bin\fcitx5-register.exe" --repair --dll "$root\tsf\x64\fcitx5-tsf.dll"
             Write-Host "register $LASTEXITCODE"
-            icacls "$root\tsf\x64\fcitx5-tsf.dll"
+            icacls "$root\tsf\x64\fcitx5-tsf.dll"; icacls "$root\tsf\x64\fcitx5-tsf.generation"; icacls (Get-Item "$root\runtime\*\bin\fcitx5-engine.exe").FullName
           }
           Set-Content "$env:RUNNER_TEMP/c.toml" -Encoding utf8NoBOM -Value "format_version = 1`n[input_methods]`nenabled = [`"pinyin`", `"rime`"]`ndefault = `"${{ matrix.engine }}`""
           & "$root\bin\fcitx5-control.exe" --apply-config "$env:RUNNER_TEMP/c.toml"
