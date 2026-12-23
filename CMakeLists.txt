@@ -491,6 +491,8 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/report_json.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/theme_files.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/main.rs"
     ${FCITX_APP_RESOURCE_FILES}
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/config-core/src/lib.rs"
@@ -552,6 +554,8 @@ add_custom_target(
     ${FCITX_APP_RESOURCE_FILES}
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/report_json.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/control-core/src/theme_files.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/package-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/package-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/package-core/src/update.rs"
