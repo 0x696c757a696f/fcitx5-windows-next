@@ -25,7 +25,6 @@ fn main() {
         &script,
         &resources,
         &watched_icons,
-        "fcitx5-launcher.res",
         &["fcitx5-launcher"],
     );
 }

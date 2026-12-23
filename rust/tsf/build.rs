@@ -39,6 +39,6 @@ fn main() {
         &resource_script,
         &resource_dir,
         &watched_icons,
-        "fcitx5-tsf.res",
+        "fcitx5-tsf",
     );
 }

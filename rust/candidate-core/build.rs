@@ -22,7 +22,6 @@ fn main() {
         &resources.join("app.rc"),
         &resources,
         &[icon.as_path()],
-        "fcitx5-ui.res",
         &["fcitx5-ui"],
     );
 }

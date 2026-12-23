@@ -1,0 +1,26 @@
+LANGUAGE 0x09, 0x01
+1 VERSIONINFO
+FILEVERSION @FCITX_VERSION_MAJOR@, @FCITX_VERSION_MINOR@, @FCITX_VERSION_PATCH@, 0
+PRODUCTVERSION @FCITX_VERSION_MAJOR@, @FCITX_VERSION_MINOR@, @FCITX_VERSION_PATCH@, 0
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Fcitx5 for Windows Next"
+      VALUE "FileDescription", "Fcitx5 input method engine"
+      VALUE "FileVersion", "@FCITX_PRODUCT_VERSION@"
+      VALUE "InternalName", "fcitx5-engine"
+      VALUE "LegalCopyright", "Open source software, see the license files"
+      VALUE "OriginalFilename", "fcitx5-engine.exe"
+      VALUE "ProductName", "Fcitx5 for Windows Next"
+      VALUE "ProductVersion", "@FCITX_PRODUCT_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END

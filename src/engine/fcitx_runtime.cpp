@@ -6,6 +6,7 @@
 #include "fcitx_config_bridge.h"
 #include "key_event.h"
 #include "protocol_ffi.h"
+#include "rime_build_cache.h"
 #include "status_area.h"
 
 #include <fcitx-utils/key.h>
@@ -588,6 +589,7 @@ bool FcitxRuntime::initialize(bool safeMode) {
         impl_->instance = std::make_unique<Instance>(static_cast<int>(argv.size()), argv.data());
         impl_->instance->addonManager().registerDefaultLoader(nullptr);
         impl_->instance->initialize();
+        removeOutdatedRimeDictionaries();
         impl_->ensureInputMethods();
         impl_->applyFcitxPageSize();
         const auto& group = impl_->instance->inputMethodManager().currentGroup();

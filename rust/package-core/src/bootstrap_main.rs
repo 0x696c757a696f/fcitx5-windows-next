@@ -333,7 +333,7 @@ mod win32 {
     const ERROR_TIMEOUT: u32 = 1460;
     const SEE_MASK_NOCLOSEPROCESS: u32 = 0x0000_0040;
     const SEE_MASK_NOASYNC: u32 = 0x0000_0100;
-    const SW_HIDE: i32 = 0;
+    const SW_SHOWNORMAL: i32 = 1;
 
     #[repr(C)]
     struct ShellExecuteInfoW {
@@ -464,7 +464,7 @@ mod win32 {
             file: file.as_ptr(),
             parameters: parameters.as_ptr(),
             directory: std::ptr::null(),
-            show: SW_HIDE,
+            show: SW_SHOWNORMAL,
             instance: std::ptr::null_mut(),
             id_list: std::ptr::null_mut(),
             class: std::ptr::null(),

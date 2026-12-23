@@ -141,8 +141,19 @@ fcitx_add_rust_staticlib(fcitx5_control_core fcitx5-control-core control-core)
 fcitx_add_rust_staticlib(fcitx5_config_core fcitx5-config-core config-core)
 fcitx_add_rust_staticlib(fcitx5_package_core fcitx5-package-core package-core)
 
+# Version information, like the Rust programs get from
+# rust/build-support/windows_resource.rs.
+enable_language(RC)
+string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ "${FCITX_PRODUCT_VERSION}")
+set(FCITX_VERSION_MAJOR "${CMAKE_MATCH_1}")
+set(FCITX_VERSION_MINOR "${CMAKE_MATCH_2}")
+set(FCITX_VERSION_PATCH "${CMAKE_MATCH_3}")
+configure_file("${REPOSITORY_ROOT}/resources/windows/engine.rc.in"
+               "${CMAKE_CURRENT_BINARY_DIR}/generated/engine.rc" @ONLY)
+
 add_executable(
   fcitx5_engine
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/engine.rc"
   "${REPOSITORY_ROOT}/src/platform/runtime_identity.cpp"
   "${REPOSITORY_ROOT}/src/platform/pipe_security.cpp"
   "${REPOSITORY_ROOT}/src/ipc/peer_verification.cpp"
@@ -154,6 +165,7 @@ add_executable(
   "${REPOSITORY_ROOT}/src/engine/status_area.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_config_bridge.cpp"
   "${REPOSITORY_ROOT}/src/engine/status_icon.cpp"
+  "${REPOSITORY_ROOT}/src/engine/rime_build_cache.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_dispatcher.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_engine_main.cpp")
 

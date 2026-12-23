@@ -5,6 +5,9 @@
 **The installer shows "unknown publisher".**
 Pre-releases have no Authenticode signature yet. Choose **More info → Run anyway**. Every file carries both an Ed25519 and an ML-DSA-65 signature; the steps are under "How to verify" on the release page.
 
+**The antivirus program reports a file.**
+Pre-releases have no Authenticode signature, and some antivirus programs flag that together with what an input method has to do: start other programs and register itself. Check the file first, following "How to verify" on the release page. If it matches, you can send it to the vendor for correction, for example [Kaspersky](https://opentip.kaspersky.com/) or [Microsoft](https://www.microsoft.com/wdsi/filesubmission).
+
 **Fcitx5 is missing from <kbd>Win</kbd> + <kbd>Space</kbd>.**
 Run the installer again (portable build: run `Start Fcitx5.exe` again and approve the administrator prompt). If it is still missing, check under Windows **Settings → Time & language → Language & region** that Chinese is added, and add Fcitx5 to the keyboards of that language.
 

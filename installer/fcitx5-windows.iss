@@ -69,13 +69,25 @@ SignedUninstaller=yes
 
 #define RuntimeStageDir StageDir + "\runtime\" + ReleaseGeneration
 
+[InstallDelete]
+; Files of earlier versions that this one no longer installs.
+Type: files; Name: "{app}\Start Fcitx5.exe"
+Type: files; Name: "{app}\Fcitx5 Settings.exe"
+Type: files; Name: "{app}\Unregister Fcitx5.exe"
+Type: files; Name: "{app}\bin\fcitx5-comp-spell-dict.exe"
+Type: files; Name: "{app}\bin\rime_*.exe"
+Type: files; Name: "{app}\share\rime-data\rime_frost.dict.yaml"
+Type: filesandordirs; Name: "{app}\share\rime-data\cn_dicts"
+Type: filesandordirs; Name: "{app}\share\rime-data\cn_dicts_cell"
+
 [Files]
 ; Programs and libraries exist twice, at the top level and in the runtime
 ; generation, so an update can replace one while the other runs. Both copies
 ; are sourced from the runtime tree, so Setup stores each once. The data files
 ; (lib and share except libraries) exist once: fcitx5-updater links them into
-; the generation after the last entry.
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; the generation after the last entry. The three starters at the top level are
+; for the portable build; Setup makes shortcuts instead.
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\*Fcitx5*.exe,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\*"; DestDir: "{app}\runtime\{#ReleaseGeneration}"; Excludes: "portable.flag,\lib,\lib\*,\share,\share\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\runtime\{#ReleaseGeneration}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs

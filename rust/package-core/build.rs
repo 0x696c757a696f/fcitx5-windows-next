@@ -24,7 +24,6 @@ fn main() {
         &resources.join("app.rc"),
         &resources,
         &[icon.as_path()],
-        "fcitx5-package.res",
         &[
             "fcitx5-package-core",
             "fcitx5-provider",
