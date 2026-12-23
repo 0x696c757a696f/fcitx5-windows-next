@@ -51,10 +51,10 @@ impl Drop for TestDirectory {
 
 #[test]
 fn candidate_page_size_control_is_not_scroll_visibility_guarded() {
-    let source = include_str!("../src/main.rs");
+    let source = include_str!("../src/appearance_page.rs");
     let controls = source
         .split_once("fn windui_config_core_candidate_layout_controls(")
-        .and_then(|(_, rest)| rest.split_once("\nfn "))
+        .and_then(|(_, rest)| rest.split_once("\npub(super) fn "))
         .map(|(body, _)| body)
         .expect("candidate layout controls should remain a single source section");
     let page_size_label = controls

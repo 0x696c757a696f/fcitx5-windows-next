@@ -225,7 +225,14 @@ mod tests {
     fn function_source<'a>(source: &'a str, signature: &str) -> &'a str {
         source
             .split_once(signature)
-            .and_then(|(_, rest)| rest.split_once("\nfn ").map(|(body, _)| body))
+            .map(|(_, rest)| {
+                let end = ["\nfn ", "\npub(super) fn "]
+                    .iter()
+                    .filter_map(|next| rest.find(next))
+                    .min()
+                    .unwrap_or(rest.len());
+                &rest[..end]
+            })
             .unwrap_or_else(|| panic!("missing function {signature}"))
     }
 
@@ -281,12 +288,17 @@ mod tests {
 
     #[test]
     fn windui_settings_construction_has_no_embedded_han_copy() {
-        let source = include_str!("main.rs");
-        for signature in [
-            "fn windui_settings_root(",
-            "fn windui_plugins_page(",
-            "fn candidate_layout_mode_button(",
-            "fn windui_config_core_candidate_layout_controls(",
+        for (source, signature) in [
+            (include_str!("main.rs"), "fn windui_settings_root("),
+            (include_str!("plugins_page.rs"), "fn windui_plugins_page("),
+            (
+                include_str!("appearance_page.rs"),
+                "fn candidate_layout_mode_button(",
+            ),
+            (
+                include_str!("appearance_page.rs"),
+                "fn windui_config_core_candidate_layout_controls(",
+            ),
         ] {
             let body = function_source(source, signature);
             assert!(
