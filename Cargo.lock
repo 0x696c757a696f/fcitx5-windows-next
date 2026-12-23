@@ -677,6 +677,9 @@ version = "0.1.0"
 [[package]]
 name = "fcitx5-register-core"
 version = "0.1.0"
+dependencies = [
+ "fcitx5-windows-common-core",
+]
 
 [[package]]
 name = "fcitx5-release-pqc-signer"

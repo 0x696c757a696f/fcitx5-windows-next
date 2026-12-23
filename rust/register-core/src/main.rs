@@ -185,6 +185,14 @@ fn run(args: &[OsString]) -> i32 {
         eprintln!("Registration completed but the registered path does not match.");
         return 6;
     }
+    if operation != REGISTER_OPERATION_UNREGISTER
+        && !dll
+            .parent()
+            .is_some_and(fcitx5_windows_common_core::allow_app_containers_to_load_dlls)
+    {
+        // Desktop apps do not need it.
+        eprintln!("Microsoft Store apps may not be able to load the TSF DLL.");
+    }
     0
 }
 
