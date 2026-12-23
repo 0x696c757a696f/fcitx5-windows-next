@@ -26,6 +26,7 @@
       unsupported row is called out as a release blocker or explicit scoped exception.
 - [ ] Final manifest hashes, detached CMS signature, Authenticode, SPDX SBOM and provenance verify.
 - [ ] WinGet/Chocolatey metadata points at the final installer SHA-256 and records its update owner.
-- [ ] Release notes state user-visible changes, compatibility changes, security fixes and known issues.
+- [ ] Release notes state user-visible changes, compatibility changes, security fixes and known issues:
+      `docs/release-notes/<version>.md` is written in Simplified Chinese and English before the dispatch.
 - [ ] Published assets exactly match the release manifest; previous versions are never overwritten.
 - [ ] Rollback target and key/addon/bad-release incident procedures in `SECURITY.md` are usable.

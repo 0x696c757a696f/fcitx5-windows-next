@@ -1,0 +1,45 @@
+# Fcitx5 内置候选主题。主题只管颜色和形状；布局、每页候选数和字号由用户设置决定。
+# 没写的项使用默认值。完整的字段说明见 docs/theme-template.toml。
+format_version = 1
+
+[theme]
+id = "builtin.cinnabar"
+name = "Cinnabar"
+version = "1.0.0"
+license = "MIT"
+description = "Rice paper and vermilion, set in a brush-style typeface"
+
+[common.candidate.geometry]
+# 所有尺寸均为 DIP，会随每个显示器的 DPI 缩放。
+corner_radius_dip = 4.0
+border_width_dip = 1.0
+
+[common.candidate.label]
+style = "paren"
+
+[common.fonts.candidate]
+families = ["KaiTi", "STKaiti", "Microsoft YaHei", "system"]
+
+[light.candidate.colors]
+background = "#F7F1E3FF"
+border = "#D9CDB3FF"
+candidate_text = "#2B2118FF"
+label_text = "#7A6A55FF"
+comment_text = "#7A6A55FF"
+selected_background = "#B5362AFF"
+selected_candidate_text = "#FFF8ECFF"
+selected_label_text = "#F3D9CFFF"
+selected_comment_text = "#F3D9CFFF"
+preedit_text = "#B5362AFF"
+
+[dark.candidate.colors]
+background = "#221C17FF"
+border = "#3A3027FF"
+candidate_text = "#EFE6D6FF"
+label_text = "#A89880FF"
+comment_text = "#A89880FF"
+selected_background = "#D9584AFF"
+selected_candidate_text = "#1E1410FF"
+selected_label_text = "#3A1712FF"
+selected_comment_text = "#3A1712FF"
+preedit_text = "#E8776AFF"

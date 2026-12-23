@@ -1,0 +1,44 @@
+# Fcitx5 内置候选主题。主题只管颜色和形状；布局、每页候选数和字号由用户设置决定。
+# 没写的项使用默认值。完整的字段说明见 docs/theme-template.toml。
+format_version = 1
+
+[theme]
+id = "builtin.indigo"
+name = "Indigo"
+version = "1.0.0"
+license = "MIT"
+description = "Deep indigo dye on a cool surface"
+
+[common.candidate.geometry]
+# 所有尺寸均为 DIP，会随每个显示器的 DPI 缩放。
+corner_radius_dip = 10.0
+
+[common.candidate.label]
+style = "dot"
+
+[common.fonts.candidate]
+families = ["Microsoft YaHei", "Microsoft YaHei UI", "system"]
+
+[light.candidate.colors]
+background = "#F4F6FBFF"
+border = "#D6DCECFF"
+candidate_text = "#1B2240FF"
+label_text = "#5D6A93FF"
+comment_text = "#5D6A93FF"
+selected_background = "#3447A8FF"
+selected_candidate_text = "#FFFFFFFF"
+selected_label_text = "#D9DEF7FF"
+selected_comment_text = "#D9DEF7FF"
+preedit_text = "#3447A8FF"
+
+[dark.candidate.colors]
+background = "#151A2EFF"
+border = "#262E4DFF"
+candidate_text = "#E6E9F7FF"
+label_text = "#8E9AC4FF"
+comment_text = "#8E9AC4FF"
+selected_background = "#8C9EFFFF"
+selected_candidate_text = "#10142AFF"
+selected_label_text = "#232C5CFF"
+selected_comment_text = "#232C5CFF"
+preedit_text = "#A5B4FFFF"

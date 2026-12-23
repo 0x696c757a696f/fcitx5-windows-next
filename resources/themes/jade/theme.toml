@@ -1,0 +1,44 @@
+# Fcitx5 内置候选主题。主题只管颜色和形状；布局、每页候选数和字号由用户设置决定。
+# 没写的项使用默认值。完整的字段说明见 docs/theme-template.toml。
+format_version = 1
+
+[theme]
+id = "builtin.jade"
+name = "Celadon"
+version = "1.0.0"
+license = "MIT"
+description = "Soft celadon green with circled labels"
+
+[common.candidate.geometry]
+# 所有尺寸均为 DIP，会随每个显示器的 DPI 缩放。
+corner_radius_dip = 12.0
+
+[common.candidate.label]
+style = "circled"
+
+[common.fonts.candidate]
+families = ["Microsoft YaHei", "Microsoft YaHei UI", "system"]
+
+[light.candidate.colors]
+background = "#F1F6F3FF"
+border = "#D5E3DCFF"
+candidate_text = "#1F2E28FF"
+label_text = "#5F7A6EFF"
+comment_text = "#5F7A6EFF"
+selected_background = "#3D7F6BFF"
+selected_candidate_text = "#FFFFFFFF"
+selected_label_text = "#DDEEE7FF"
+selected_comment_text = "#DDEEE7FF"
+preedit_text = "#2F6B59FF"
+
+[dark.candidate.colors]
+background = "#1B2622FF"
+border = "#2A3B34FF"
+candidate_text = "#E4EFEAFF"
+label_text = "#8FAA9EFF"
+comment_text = "#8FAA9EFF"
+selected_background = "#7FC8AEFF"
+selected_candidate_text = "#10201AFF"
+selected_label_text = "#1F3A30FF"
+selected_comment_text = "#1F3A30FF"
+preedit_text = "#7FC8AEFF"

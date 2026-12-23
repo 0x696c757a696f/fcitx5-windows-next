@@ -6,7 +6,7 @@
 
 <p>One system-level TSF entry, the full Fcitx5 Core and addon ecosystem behind it,<br>and a native candidate window, settings and package manager written in Rust.</p>
 
-[![Release](https://img.shields.io/github/v/release/0x696c757a696f/fcitx5-windows-next?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=release&color=07C160)](https://github.com/0x696c757a696f/fcitx5-windows-next/releases)
+[![Release](https://img.shields.io/github/v/release/0x696c757a696f/fcitx5-windows-next?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=release&color=05A050)](https://github.com/0x696c757a696f/fcitx5-windows-next/releases)
 [![Core CI](https://img.shields.io/github/actions/workflow/status/0x696c757a696f/fcitx5-windows-next/core.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Core%20CI)](https://github.com/0x696c757a696f/fcitx5-windows-next/actions/workflows/core.yml)
 [![Developer Preview](https://img.shields.io/badge/status-Developer%20Preview-F97316?style=for-the-badge)](#-status)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3B82F6?style=for-the-badge)](LICENSE)
@@ -19,16 +19,32 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-<a href="https://github.com/0x696c757a696f/fcitx5-windows-next/releases"><img src="https://img.shields.io/badge/Download-Installer%20%7C%20Portable-07C160?style=for-the-badge&logo=windows11&logoColor=white" alt="Download" height="40"></a>
+<a href="https://github.com/0x696c757a696f/fcitx5-windows-next/releases"><img src="https://img.shields.io/badge/Download-Installer%20%7C%20Portable-05A050?style=for-the-badge&logo=windows11&logoColor=white" alt="Download" height="40"></a>
 
-[Highlights](#-highlights) · [Candidate window](#-candidate-window) · [Download](#-download-and-install) · [Architecture](#-architecture) · [Configuration](#-configuration) · [Build](#-build-from-source) · [Code signing](#-code-signing-policy) · [Sponsor](#-sponsor)
+[Quick start](#-up-and-running-in-three-steps) · [Candidate window](#-candidate-window) · [Themes](#-themes) · [Input methods](#-input-methods-and-plugins) · [Measured](#-measured) · [Download](#-download) · [FAQ](#-faq) · [Docs](#-documentation) · [Build](#-build-from-source) · [Code signing](#-code-signing-policy) · [Sponsor](#-sponsor)
 
 </div>
 
 > [!WARNING]
 > **Developer Preview:** built for development and evaluation, and not yet through every release gate. See [Status](#-status).
 
-## ✨ Highlights
+## 🚀 Up and running in three steps
+
+1. Download `fcitx5-windows-<version>-setup.exe` from [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) and run it. To try it without installing, take the portable build, extract it and run `Start Fcitx5.exe`.
+2. Press <kbd>Win</kbd> + <kbd>Space</kbd> to switch to **Fcitx5** and type. Pinyin is the default, and Rime (with the Frost scheme) is already installed.
+3. Open **Fcitx5 Settings** from the Start menu to add input methods, install plugins and pick a theme. Every change applies at once; there is no Apply button.
+
+| Key | What it does |
+| :-- | :-- |
+| <kbd>Shift</kbd> | Switch between Chinese and English; the code typed so far is committed |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> | Next input method |
+| <kbd>1</kbd> – <kbd>9</kbd>, <kbd>Space</kbd> | Pick a candidate; Space picks the first |
+| <kbd>PageUp</kbd> / <kbd>PageDown</kbd>, arrow keys | Turn the page, or move through the scroll layout |
+| <kbd>F4</kbd> or <kbd>Ctrl</kbd> + <kbd>`</kbd> | Rime scheme menu |
+
+Both switch keys can be changed in **Settings → Input Methods**. The [Getting Started](docs/wiki/Getting-Started.md) wiki page goes into more detail.
+
+## ✨ Why this one
 
 <table>
 <tr>
@@ -41,33 +57,33 @@ Input behavior comes straight from **Fcitx5 Core** and its addon ecosystem: Rime
 <td width="33%" valign="top">
 
 ### 🪟 One TSF entry
-Windows sees **one** product-level input method instead of a TSF profile per addon. Switching schemes is Fcitx's job.
+Windows sees **one** input method instead of one per addon. Switching between schemes is left to Fcitx.
 
 </td>
 <td width="33%" valign="top">
 
-### 🦀 Rust-owned
-TSF, candidate window, settings, launcher, packages and updates are Rust. C++ stays a thin adapter around Fcitx objects.
+### ⚡ Fast and quiet
+About 1 ms from key press to result, and almost no CPU wake-ups while idle. The numbers are under [Measured](#-measured).
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### ⚡ Lean hot path
-The keystroke path is bounded and fail-open. Network, downloads and updates live outside it and never see your keystrokes or commit history.
+### 🎨 Native candidate window
+Rendered with DirectWrite, scaled per monitor, following the system light or dark mode. Twelve themes are built in, and you can write your own.
 
 </td>
 <td valign="top">
 
-### 🎨 Native candidate UI
-DirectWrite rendering, per-monitor DPI scaling, follows the system light/dark mode, with rounded corners, shadow and opacity.
+### 🔒 Keys stay on your PC
+Networking, downloads and updates sit outside the typing path and never see your keys or what you committed. When something fails, keys pass through untouched instead of blocking input.
 
 </td>
 <td valign="top">
 
-### 📦 Rollback-safe packages
-Plugins and updates activate transactionally and can roll back. Repository verification, network and signatures stay out of Settings.
+### 📦 Plugins and updates that roll back
+Plugins and new versions are signature-checked before they are switched on, and rolled back when that fails. Updating does not interrupt typing.
 
 </td>
 </tr>
@@ -75,14 +91,14 @@ Plugins and updates activate transactionally and can roll back. Repository verif
 
 ## 🎯 Candidate window
 
-Real screenshots of the candidate window; light or dark follows your GitHub theme.
+These are real captures of the candidate window. Light and dark follow your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/candidate-layouts-dark.png">
-  <img src="docs/assets/candidate-layouts-light.png" alt="Candidate window in the scroll, stacked and vertical_text layouts" width="100%">
+  <img src="docs/assets/candidate-layouts-light.png" alt="Candidate window in scroll, stacked and vertical_text layouts" width="100%">
 </picture>
 
-**Scroll mode, expanded.** With a long candidate list, the scroll layout opens into a grid you move through with the arrow keys, PageUp / PageDown and Home / End.
+**Scroll mode, expanded.** With many candidates the scroll layout opens into a grid; arrow keys, PageUp / PageDown and Home / End move through it.
 
 <table>
 <tr>
@@ -90,18 +106,18 @@ Real screenshots of the candidate window; light or dark follows your GitHub them
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/candidate-scroll-rows-dark.png">
-  <img src="docs/assets/candidate-scroll-rows-light.png" alt="Horizontal: rows of one page" width="100%">
+  <img src="docs/assets/candidate-scroll-rows-light.png" alt="Horizontal: one page per row" width="100%">
 </picture>
-<br><sub>Horizontal: rows of one page</sub>
+<br><sub>Horizontal: one page per row</sub>
 
 </td>
 <td width="50%" align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/candidate-scroll-expanded-dark.png">
-  <img src="docs/assets/candidate-scroll-expanded-light.png" alt="Vertical: columns of one page" width="100%">
+  <img src="docs/assets/candidate-scroll-expanded-light.png" alt="Vertical: one page per column" width="100%">
 </picture>
-<br><sub>Vertical: columns of one page</sub>
+<br><sub>Vertical: one page per column</sub>
 
 </td>
 </tr>
@@ -109,78 +125,160 @@ Real screenshots of the candidate window; light or dark follows your GitHub them
 
 <sub>Captured from the built `fcitx5-ui.exe --demo` by the [README Screenshots](.github/workflows/readme-screenshots.yml) workflow.</sub>
 
-Candidate semantics, model and layout are implemented in Rust; Fcitx remains the single source of input semantics.
-
 <details>
 <summary><b>All layouts and label styles</b></summary>
 
-| Layout | `layout_type` | Behavior |
+| Layout | `layout_type` | Description |
 | :-- | :-- | :-- |
-| Automatic | `automatic` | Horizontal with paging; falls back to vertical when it does not fit the screen |
-| Stacked | `stacked` | Classic vertical list with paging |
-| Flow | `flow` | Horizontal, wraps when wider than the window |
-| Scroll | `scroll` | Continuous horizontal or vertical scrolling; arrows / PageUp / PageDown / Home / End follow the layout axis |
-| Vertical text | `vertical_text` | Vertically written candidates, columns right-to-left or left-to-right |
+| Automatic | `automatic` | Paged horizontal list that falls back to vertical when the screen has no room |
+| Stacked | `stacked` | Classic vertical list, paged |
+| Flow | `flow` | Horizontal, wraps when it runs out of width |
+| Scroll | `scroll` | Scrolls horizontally or vertically; arrow keys / PageUp / PageDown / Home / End follow the layout direction |
+| Vertical text | `vertical_text` | Candidates written vertically, columns right-to-left or left-to-right |
 
-Label styles: `plain`, `dot`, `paren`, `bracket`, `circled`. They change only the look, never the selection keys.
+Label styles are `plain`, `dot`, `paren`, `bracket` and `circled`. They change the look only, not the selection keys.
 
 </details>
 
-## 📥 Download and install
+## 🎨 Themes
 
-Get the files from [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases). Windows 10 / 11, x64; 32-bit applications are supported too.
+Twelve themes are built in, each with a light and a dark variant. Pick one in **Settings → Appearance**.
 
-| File | What it is | Pick it if |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/themes-en-dark.png">
+  <img src="docs/assets/themes-en-light.png" alt="The twelve built-in themes: Default, Ink, Azure, Sakura, Nord, Amber, Graphite, Celadon, Cinnabar, Indigo, Lavender, Sunset" width="100%">
+</picture>
+
+<sub>Drawn from each theme's `theme.toml`; an illustration, not a window capture.</sub>
+
+A theme is one TOML file that sets colors and shape only (corner radius, border, padding, shadow, label style). Copy [`docs/theme-template.toml`](docs/theme-template.toml) and change the colors; the [Themes](docs/wiki/Themes.md) wiki page covers the format and the contrast rules.
+
+## ⌨️ Input methods and plugins
+
+| | What |
+| :-- | :-- |
+| **Installed out of the box** | Pinyin, Shuangpin, Rime (Frost scheme, with dictionaries compiled ahead of time so the first start does not wait), Lua extensions |
+| **Rime schemes** | **Settings → Rime → Get schemes** downloads Rime Ice, Wanxiang and other schemes and grammar models in one click; you can also import from this computer |
+| **Chinese tables** | Wubi, Wubi Pinyin, Cangjie, Erbi, Bingchan, Wanfeng, Ziranma, Dianbaoma |
+| **Other languages** | Mozc, Anthy, SKK (Japanese), Hangul (Korean), Chewing, Zhuyin, Unikey, Bamboo (Vietnamese), Thai, Sinhala, m17n, Keyman and more |
+
+The last two rows are plugins: install them from **Settings → Add-ons & Extensions**, with no files to download by hand. The full list is on the [Input Methods and Plugins](docs/wiki/Input-Methods-and-Plugins.md) wiki page.
+
+## 📊 Measured
+
+CI measures these on every build and fails the build when a budget is exceeded. The numbers come from GitHub's Windows x64 runners; your machine will differ.
+
+| What | Measured | Budget |
 | :-- | :-- | :-- |
-| `fcitx5-windows-<version>-setup.exe` | **Installer** (recommended). Installs to `Program Files\Fcitx5` and registers the input method. | You want a normal install |
-| `fcitx5-windows-<version>-online-installer.exe` | **Online installer.** Same install, but without the dictionaries and language models: it keeps the ones already installed when they match and downloads the data pack only when they changed. | You are updating an existing install |
-| `fcitx5-windows-<version>-portable.zip` | **Portable build.** Extract anywhere and run `Start Fcitx5.exe`; settings stay in that folder. | You want to try it without installing |
-| `*.fcpkg` | **Plugins** such as Rime, Mozc, Chewing and Wubi. | You do not need to download these: install them from **Fcitx5 Settings → Add-ons & Extensions** |
+| Key latency (Pinyin, median) | about 1 ms | — |
+| Key latency (Pinyin, 99th percentile) | 5.4 – 5.8 ms | 16 ms |
+| CPU time over 30 idle seconds | 0 ms | — |
+| Engine context switches while idle | 0.4 per second | 2 per second |
+| Engine threads while idle | 11 | 16 |
+| Private memory of the resident processes (Pinyin only) | 54.6 MiB | 80 MiB |
+| Rime first start (Frost) | 0.33 s | 2 s |
 
-Every release page lists each file, including the plugin catalog and the signature, SBOM and provenance files, with what it is for and how to verify it.
+How these are measured, and the earlier numbers, are in [`docs/requirements.md`](docs/requirements.md) (Chinese).
 
-1. Run the installer, or extract the portable ZIP and start `Start Fcitx5.exe` (it asks once for administrator approval to register the input method).
-2. Switch to **Fcitx5** with <kbd>Win</kbd> + <kbd>Space</kbd>.
-3. Open **Fcitx5 Settings** to add input methods, install plugins and pick a theme.
+## 📥 Download
+
+Get it from the [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) page. Windows 10 / 11 x64; 32-bit apps are covered too.
+
+| File | What it is | For |
+| :-- | :-- | :-- |
+| `fcitx5-windows-<version>-setup.exe` | **Installer** (recommended). Installs to `Program Files\Fcitx5` and registers the input method. | A normal installation |
+| `fcitx5-windows-<version>-online-installer.exe` | **Online installer.** Installs the same thing but carries no dictionaries or language models: it keeps the installed ones when they match the new version and downloads the data pack only when they changed. | Updating an existing install with a smaller download |
+| `fcitx5-windows-<version>-portable.zip` | **Portable build.** Extract anywhere and run `Start Fcitx5.exe`; settings stay inside that folder. The first start asks once for administrator approval to register the input method. | Trying it out, or running without installing |
+| `*.fcpkg` | **Plugins** such as Mozc, Chewing and Wubi. | You do not need to download these: install them from **Fcitx5 Settings → Add-ons & Extensions** |
+
+Every release page explains each file (including the plugin index, signatures, SBOM and build provenance): what it is, who needs it, and how to verify it. Installing, updating and uninstalling are covered on the [Installation](docs/wiki/Installation.md) wiki page.
 
 <details>
 <summary><b>Preview builds from <code>main</code></b></summary>
 
-Every push to `main` runs the [Preview Package](https://github.com/0x696c757a696f/fcitx5-windows-next/actions/workflows/preview-package.yml) workflow; its developer-preview packages are attached to each run as artifacts. They are unsigned and meant for testing.
+Every push to `main` runs the [Preview Package](https://github.com/0x696c757a696f/fcitx5-windows-next/actions/workflows/preview-package.yml) workflow; developer preview packages are available from the run's Artifacts. They are unsigned and for testing only.
 
 </details>
+
+## ❓ FAQ
+
+<details>
+<summary><b>Keys conflict in a game, or its anti-cheat refuses the input method</b></summary>
+
+List the game's executable under **Settings → Input Methods → Apps without the input method** (one name per line, such as `game.exe`). The next time that program starts, its keys go straight to the game. Background and what each anti-cheat does are in [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md).
+
+</details>
+
+<details>
+<summary><b>No candidate window in a fullscreen game</b></summary>
+
+Another process draws the candidate window, and it cannot draw over exclusive fullscreen. Switch the game to borderless windowed mode.
+
+</details>
+
+<details>
+<summary><b>Windows says “unknown publisher” when I install</b></summary>
+
+The current pre-releases have no Authenticode signature yet, so SmartScreen warns. Every file carries both an Ed25519 and an ML-DSA-65 signature; the release page shows how to verify them.
+
+</details>
+
+<details>
+<summary><b>Does it update itself?</b></summary>
+
+An installed copy checks once a day, downloads the new version in the background, verifies its signatures and installs it at the next sign-in. Turn this off in **Settings → Input Methods → Updates**. Portable and preview builds do not update themselves.
+
+</details>
+
+More on the [Troubleshooting](docs/wiki/Troubleshooting.md) wiki page.
+
+## 📚 Documentation
+
+| To | Read |
+| :-- | :-- |
+| Install, update, uninstall | [Installation](docs/wiki/Installation.md) |
+| Use it for the first time | [Getting Started](docs/wiki/Getting-Started.md) |
+| Add input methods, install plugins | [Input Methods and Plugins](docs/wiki/Input-Methods-and-Plugins.md) |
+| Use Rime, change schemes, sync dictionaries | [Rime](docs/wiki/Rime.md) |
+| Change the theme or write one | [Themes](docs/wiki/Themes.md) |
+| Edit the configuration by hand, use the command line | [Configuration](docs/wiki/Configuration.md) |
+| Fix a problem | [Troubleshooting](docs/wiki/Troubleshooting.md) |
+| Understand the privacy and security design | [Privacy and Security](docs/wiki/Privacy-and-Security.md) |
+| Understand the internals, contribute | [Architecture](docs/wiki/Architecture.md), [Building](docs/wiki/Building.md) |
+
+These pages are also published to this repository's [Wiki](https://github.com/0x696c757a696f/fcitx5-windows-next/wiki).
 
 ## 🧭 Architecture
 
 ```mermaid
 flowchart TB
-    apps["🖥️ Windows applications"]
+    apps["🖥️ Windows apps"]
     tsf["<b>fcitx5-tsf.dll</b><br/>TSF / composition boundary"]
-    launcher["<b>fcitx5-launcher.exe</b><br/>process supervision"]
+    launcher["<b>fcitx5-launcher.exe</b><br/>process supervisor"]
     ui["<b>fcitx5-ui.exe</b><br/>candidate window"]
     engine["<b>fcitx5-engine.exe</b><br/>Fcitx5 Core + addons"]
     apps --> tsf --> launcher
     launcher --> ui
     launcher --> engine
 
-    subgraph offpath["Outside the input hot path"]
+    subgraph offpath["Outside the typing path"]
         direction LR
         settings["⚙️ Settings"]
         pkg["📦 Packages / plugins"]
-        update["🔄 Updates & downloads"]
+        update["🔄 Updates and downloads"]
     end
 ```
 
-Settings, package management, updates and downloads live outside the live input path. They do not receive live keystrokes, preedit text, candidate state or commit history from input sessions.
+TSF, the candidate window, Settings, the launcher, packages and updates are written in Rust; C++ stays a thin adapter where Fcitx objects are touched directly. Settings, package management, updates and downloads sit outside the typing path and never receive live keys, preedit text, candidate state or commit history.
 
 ## 📝 Configuration
 
-User settings are a commented TOML file; anything you leave out inherits from the current theme. Settings writes the same file, so you rarely need to edit it by hand.
+User configuration is one commented TOML file; fields you leave out come from the active theme. Settings writes this same file, so you rarely need to edit it by hand.
 
 <details>
-<summary><b>Example <code>config.toml</code></b></summary>
+<summary><b><code>config.toml</code> example</b></summary>
 
-See [`resources/config.toml`](resources/config.toml) for every option.
+All options are in [`resources/config.toml`](resources/config.toml).
 
 ```toml
 [appearance]
@@ -191,7 +289,7 @@ layout_type = "scroll"     # automatic | stacked | flow | scroll | vertical_text
 scroll_direction = "horizontal"
 page_size = 5              # 1–9
 opacity = 1.0              # 0.20–1.00
-preedit_mode = "inline"    # inline (in the app) | panel (top of candidate window)
+preedit_mode = "inline"    # inline (in the app) | panel (top of the candidate window)
 
 [candidate.label]
 style = "dot"              # plain | dot | paren | bracket | circled
