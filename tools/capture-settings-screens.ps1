@@ -9,7 +9,8 @@ param(
 )
 
 # Captures every page of the real Settings window of a running portable copy,
-# in light and dark mode: settings-<mode>-<n>-<page>[-<scroll step>].png. The
+# in light and dark mode, and once more in light at 150 % display scaling:
+# settings-<mode>-<n>-<page>[-options][-<scroll step>].png. The
 # pages are reached the way a user reaches them, by clicking the sidebar, and
 # each one is followed down with the mouse wheel until the picture stops
 # changing, so the images show what is below the fold too.
@@ -35,6 +36,7 @@ $subpages = @{
   fcitx   = [string]$labels.'settings.fcitx.global'
 }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
+$script:scale = 1.0
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $configPath = Join-Path $root 'data/config.toml'
 
@@ -54,6 +56,8 @@ public static class SettingsCaptureNative {
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rectangle);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, int parameter,
+        IntPtr value, uint flags);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, int data, IntPtr extra);
@@ -136,7 +140,7 @@ function Get-NavigationPoint([uint32] $processId, [string] $label, [SettingsCapt
   foreach ($element in $named) {
     $bounds = $element.Current.BoundingRectangle
     if ($bounds.IsEmpty -or $bounds.Width -le 0) { continue }
-    if ($bounds.X + $bounds.Width / 2 -lt $rectangle.Left + 200) {
+    if ($bounds.X + $bounds.Width / 2 -lt $rectangle.Left + 200 * $script:scale) {
       return [pscustomobject]@{ X = [int]($bounds.X + $bounds.Width / 2); Y = [int]($bounds.Y + $bounds.Height / 2) }
     }
   }
@@ -155,8 +159,9 @@ function Get-ContentPoint([uint32] $processId, [string] $label, [SettingsCapture
   foreach ($element in $named) {
     $bounds = $element.Current.BoundingRectangle
     if ($bounds.IsEmpty -or $bounds.Width -le 0) { continue }
-    if ($bounds.X -lt $rectangle.Left + 200 -or $bounds.Y -lt $rectangle.Top + 48 -or
-        $bounds.Y + $bounds.Height -gt $rectangle.Bottom - 56) { continue }
+    if ($bounds.X -lt $rectangle.Left + 200 * $script:scale -or
+        $bounds.Y -lt $rectangle.Top + 48 * $script:scale -or
+        $bounds.Y + $bounds.Height -gt $rectangle.Bottom - 56 * $script:scale) { continue }
     if (-not $best -or $bounds.Y -lt $best.Y) {
       $best = [pscustomobject]@{ X = [int]($bounds.X + $bounds.Width / 2); Y = [int]($bounds.Y + $bounds.Height / 2) }
     }
@@ -188,6 +193,16 @@ function Save-PageCaptures([SettingsCaptureNative+RECT] $rectangle, [string] $pr
   }
 }
 
+# Display scaling in 25 % steps above the display's recommended value, the
+# setting behind Settings > Display > Scale. It applies at once to programs
+# started afterwards.
+function Set-DisplayScaleSteps([int] $steps) {
+  $SPI_SETLOGICALDPIOVERRIDE = 0x009F
+  $changed = [SettingsCaptureNative]::SystemParametersInfo($SPI_SETLOGICALDPIOVERRIDE, $steps, [IntPtr]::Zero, 1)
+  Start-Sleep -Seconds 2
+  $changed
+}
+
 function Stop-PortableProcesses {
   $prefix = $root.TrimEnd('\') + '\'
   Get-CimInstance Win32_Process |
@@ -215,8 +230,20 @@ try {
   }
   if (-not $ready) { Write-Warning 'The input method service did not answer; capturing Settings without it.' }
 
-  foreach ($mode in @('light', 'dark')) {
-    Invoke-Config @('set', 'appearance.mode', $mode)
+  # The third pass repeats the light pages at 150 % display scaling, which
+  # shows whether a layout clips or overlaps when everything is half as big
+  # again.
+  foreach ($pass in @(
+      @{ Name = 'light'; Mode = 'light'; ScaleSteps = 0 },
+      @{ Name = 'dark'; Mode = 'dark'; ScaleSteps = 0 },
+      @{ Name = 'light-150'; Mode = 'light'; ScaleSteps = 2 })) {
+    $mode = $pass.Name
+    $script:scale = 1.0 + 0.25 * $pass.ScaleSteps
+    if ($pass.ScaleSteps -ne 0 -and -not (Set-DisplayScaleSteps $pass.ScaleSteps)) {
+      Write-Warning "Display scaling unchanged; skipping the $mode pass."
+      continue
+    }
+    Invoke-Config @('set', 'appearance.mode', $pass.Mode)
     Start-Process -FilePath $settings | Out-Null
     $process = $null
     try {
@@ -267,6 +294,7 @@ try {
     } finally {
       Get-Process fcitx5-config -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
       Start-Sleep -Milliseconds 500
+      if ($pass.ScaleSteps -ne 0) { [void](Set-DisplayScaleSteps 0) }
     }
   }
   Write-Host "Settings screenshots written to $output"
