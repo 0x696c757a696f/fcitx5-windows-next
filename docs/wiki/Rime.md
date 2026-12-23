@@ -10,6 +10,20 @@ Open **Settings → Rime**.
 - Only Frost full Pinyin is on by default. The other schemes that come with Frost (Shuangpin and so on) are installed; open **Schemes that are off** and turn them on.
 - A change redeploys Rime by itself and takes effect a few seconds later.
 
+## Switches
+
+Schemes bring switches such as simplified or traditional characters, half or full width, and Chinese or Western punctuation. Change one in any of these ways:
+
+| How | What it changes |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>3</kbd> | Chinese or Western punctuation |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd> | Simplified or traditional characters |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>5</kbd> | Half or full width |
+| Right-click menu of the taskbar icon | Every switch of the scheme |
+| Scheme menu (<kbd>Ctrl</kbd> + <kbd>`</kbd>) | Every switch of the scheme |
+
+Your choice is saved at once and kept after a restart, a redeployment or a change of scheme. The Chinese/English state is not kept. Hold the pointer over the taskbar icon to see the current state. A shortcut does nothing special in a scheme that lacks that switch.
+
 ## Get more schemes
 
 **Get schemes** downloads Rime Ice, Wanxiang and other schemes in one click. The files go into your Rime user folder; the data shipped with the program is not touched.
@@ -29,7 +43,7 @@ A grammar model makes whole sentences more accurate. Download one under **Gramma
 
 ## Redeploy
 
-Choose **Redeploy** after editing YAML files by hand. The right-click menu of the taskbar icon also has scheme switching, redeploy and sync.
+Choose **Redeploy** after editing YAML files by hand. The right-click menu of the taskbar icon also has scheme switching, redeploy and sync; a hint near the pointer tells when they are running, done or failed.
 
 ### Scheme icons
 

@@ -370,6 +370,18 @@ impl Fcitx5TsfService {
         }
     }
 
+    /// Notes that a modifier went down; released on its own, it may switch the
+    /// input method.
+    pub(super) fn hold_modifier(&self, virtual_key: u16) {
+        let key_flags = Self::keyboard_state_flags(false) | modifier_key_flag(virtual_key);
+        let mut runtime = self.runtime.borrow_mut();
+        runtime.modifier_chord = ModifierChord::pressed(
+            runtime.modifier_chord,
+            key_flags,
+            common::engine_client::tick_milliseconds(),
+        );
+    }
+
     /// Sends a released switch chord ("Shift", "Ctrl+Shift" or "Alt+Shift")
     /// to the engine when no other key was pressed while it was held, so
     /// Ctrl+Shift+T and capital letters keep working. Returns the answer to

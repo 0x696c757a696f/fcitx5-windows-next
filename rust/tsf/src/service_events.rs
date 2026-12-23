@@ -105,14 +105,7 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
             let context = context.ok()?;
             if is_modifier_key(wparam.0 as u16) {
                 // Modifiers go to the host; a switch chord is sent on release.
-                let key_flags = Fcitx5TsfService::keyboard_state_flags(false)
-                    | modifier_key_flag(wparam.0 as u16);
-                let mut runtime = self.runtime.borrow_mut();
-                runtime.modifier_chord = ModifierChord::pressed(
-                    runtime.modifier_chord,
-                    key_flags,
-                    common::engine_client::tick_milliseconds(),
-                );
+                self.hold_modifier(wparam.0 as u16);
                 return Ok(BOOL(0));
             }
             self.runtime.borrow_mut().modifier_chord = None;
@@ -208,6 +201,12 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                 return Ok(BOOL(0));
             }
             let context = context.ok()?;
+            if is_modifier_key(wparam.0 as u16) {
+                // Chromium skips the test calls, so this is all it sends.
+                self.hold_modifier(wparam.0 as u16);
+                return Ok(BOOL(0));
+            }
+            self.runtime.borrow_mut().modifier_chord = None;
             self.reconcile_terminated_composition();
             if Fcitx5TsfService::context_has_sensitive_input_scope(context)
                 || !self.should_test_eat_key(wparam)
@@ -279,11 +278,13 @@ impl ITfKeyEventSink_Impl for Fcitx5TsfService_Impl {
                             })
                             .map(|kept| kept.result)
                     };
-                    // Only a chord OnTestKeyUp kept switches here; a release
-                    // the test never saw ends any held chord unsent.
-                    if is_modifier_key(virtual_key) {
-                        self.runtime.borrow_mut().modifier_chord = None;
-                    }
+                    // OnTestKeyUp took the chord if the host called it. If
+                    // not, as in Chromium, the chord is still held here.
+                    let kept = kept.or_else(|| {
+                        is_modifier_key(virtual_key)
+                            .then(|| self.take_modifier_chord_result(context))
+                            .flatten()
+                    });
                     if let Some(result) = kept {
                         eaten = self.apply_modifier_chord_result(context, result)?;
                     } else if !Fcitx5TsfService::context_has_sensitive_input_scope(context) {
