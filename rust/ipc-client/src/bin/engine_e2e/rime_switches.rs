@@ -48,7 +48,8 @@ fn select_schema(client: &mut EngineClient, name: &str) -> Result<(), String> {
 }
 
 fn change_switches(client: &mut EngineClient) -> Result<(), String> {
-    wait_for_states(client, CONTEXT, "start", &["中文", "半角", "中标", "简体"])?;
+    // Chinese or English is no switch here: the indicator itself shows it.
+    wait_for_states(client, CONTEXT, "start", &["半角", "中标", "简体"])?;
     let shortcut = client
         .process_key(
             CONTEXT,
