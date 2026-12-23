@@ -47,7 +47,7 @@ public static class AppTyping {
   public static void UseInputMethod() {
     const string id = "0804:{3A21B9E2-4F47-4C36-8BFA-91D7D3B3E901}{6C2AC726-7703-4B65-89AF-A77E9E0DA102}";
     if (!InstallLayoutOrTip(id, 0) || !SetDefaultLayoutOrTip(id, 0)) throw new Exception("The input method could not become the default.");
-    var profiles = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED")));
+    var profiles = Activator.CreateInstance(System.Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED")));
     Guid service = new Guid("3a21b9e2-4f47-4c36-8bfa-91d7d3b3e901"), profile = new Guid("6c2ac726-7703-4b65-89af-a77e9e0da102");
     int language = ((IInputProcessorProfiles)profiles).ChangeCurrentLanguage(0x0804);
     int active = ((IInputProcessorProfileMgr)profiles).ActivateProfile(1, 0x0804, ref service, ref profile, IntPtr.Zero, 0x20000001);
@@ -61,7 +61,7 @@ public static class AppTyping {
   public static void Tap(ushort key, int holdMilliseconds) {
     Send(key, false); Thread.Sleep(holdMilliseconds); Send(key, true); Thread.Sleep(60);
   }
-  public static void Type(string letters) { foreach (char letter in letters) Tap(letter, 25); }
+  public static void TypeKeys(string letters) { foreach (char letter in letters) Tap(letter, 25); }
   public static bool Focus(IntPtr window) {
     for (int attempt = 0; attempt < 30; attempt++) {
       uint process, thread = GetWindowThreadProcessId(GetForegroundWindow(), out process), own = GetCurrentThreadId();
@@ -142,7 +142,7 @@ foreach ($app in $apps.Keys) {
     # A new window needs a moment until the first letter composes.
     $ready = $false
     foreach ($attempt in 1..40) {
-      [AppTyping]::Type('N')
+      [AppTyping]::TypeKeys('N')
       Start-Sleep -Milliseconds 200
       $ready = [AppTyping]::Title($window) -match '^\[n\]\*?$'
       [AppTyping]::Tap($escape, 25)
@@ -159,14 +159,14 @@ foreach ($app in $apps.Keys) {
         @('right Shift', $rightShift, 60, 'nihao'),
         @('Shift held for 0.8 s', $leftShift, 800, 'nihao'))) {
       $name, $key, $hold, $commit = $step
-      [AppTyping]::Type('NIHAO')
+      [AppTyping]::TypeKeys('NIHAO')
       Start-Sleep -Milliseconds 200
       [AppTyping]::Tap($key, $hold)
       $text += $commit
       $passed = Wait-Text $window $text
       if ($passed -and $name -like '*Shift*') {
         # English until the next tap, also in a program that is not composing.
-        [AppTyping]::Type('X')
+        [AppTyping]::TypeKeys('X')
         $text += 'x'
         $passed = Wait-Text $window $text
         [AppTyping]::Tap($leftShift, 60)
