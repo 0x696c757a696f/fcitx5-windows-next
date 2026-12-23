@@ -547,6 +547,8 @@ struct TsfRuntimeState {
     langbar_manager: Option<ITfLangBarItemMgr>,
     input_mode_item: Option<ComObject<Fcitx5InputModeItem>>,
     mode_hint: Option<mode_hint::ModeHint>,
+    /// A menu entry that still works in the background.
+    running_task: Option<status_task::RunningTask>,
 }
 
 impl TsfRuntimeState {
@@ -581,6 +583,7 @@ impl TsfRuntimeState {
         self.langbar_manager = None;
         self.input_mode_item = None;
         self.mode_hint = None;
+        self.running_task = None;
     }
 }
 
@@ -938,6 +941,7 @@ use ui_elements::*;
 mod service_composition;
 mod service_events;
 mod service_lifecycle;
+mod status_task;
 
 #[cfg(test)]
 mod tests;

@@ -70,6 +70,7 @@ $patchPins = @(
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-paths.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-switch-commit-raw.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-default-schema.patch' },
+  @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-remember-switches.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-disable-test-frontend.patch' }
@@ -378,6 +379,10 @@ Apply-PinnedPatch $rime `
 # was picked last.
 Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-default-schema.patch')
+# Rime's switches (simplified or traditional, width, punctuation) have shortcuts
+# and stay as the user set them, however they were changed.
+Apply-PinnedPatch $rime `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-remember-switches.patch')
 Apply-PinnedPatch $lua `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-lua-windows-lua54.patch')
 Apply-PinnedPatch $librime `

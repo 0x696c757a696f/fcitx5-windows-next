@@ -59,6 +59,7 @@ const UNSAFE_EXCEPTIONS: &[&str] = &[
     "rust/tsf/src/service_composition.rs",
     "rust/tsf/src/service_events.rs",
     "rust/tsf/src/service_lifecycle.rs",
+    "rust/tsf/src/status_task.rs",
     "rust/tsf/src/tests.rs",
     "rust/tsf/src/ui_elements.rs",
     "rust/windows-common-core/src/capi.rs",

@@ -28,7 +28,7 @@ use windows::Win32::UI::TextServices::{
 use windows::Win32::UI::WindowsAndMessaging as wam;
 use windows_core::{implement, w, IUnknown, Interface, Ref, Result, BOOL, BSTR, GUID, HRESULT};
 
-use fcitx5_protocol_core::{StatusArea, StatusAreaItem};
+use fcitx5_protocol_core::{StatusArea, StatusAreaItem, StatusAreaState, StatusTask};
 
 use super::{
     com_guard, module_add_ref, module_release, Fcitx5TsfService_Impl, FCITX5_TEXT_SERVICE_CLSID,
@@ -71,6 +71,12 @@ unsafe extern "system" {
     fn GetUserDefaultUILanguage() -> u16;
 }
 
+/// The user's display language.
+pub(crate) fn user_ui_language() -> u16 {
+    // SAFETY: GetUserDefaultUILanguage has no preconditions.
+    unsafe { GetUserDefaultUILanguage() }
+}
+
 /// The input method the engine reports for one context.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct InputModeStatus {
@@ -89,6 +95,10 @@ pub(crate) struct InputModeStatus {
     pub icon: String,
     /// The user turned off the hint beside the caret.
     pub hint_off: bool,
+    /// The input method's switches, such as simplified or traditional.
+    pub states: Vec<StatusAreaState>,
+    /// Whether the input method is busy in the background.
+    pub task: StatusTask,
     /// The input method's own menu entries.
     pub menu: Vec<StatusAreaItem>,
     /// The engine did not answer: keys reach the app as plain letters until
@@ -111,6 +121,8 @@ impl InputModeStatus {
                 String::new()
             },
             hint_off: area.hint_off,
+            states: area.states,
+            task: area.task,
             menu: area.items,
             unavailable: false,
         }
@@ -160,8 +172,7 @@ impl InputModeStatus {
 
     pub fn tooltip(&self) -> String {
         if self.unavailable {
-            // SAFETY: GetUserDefaultUILanguage has no preconditions.
-            let language = unsafe { GetUserDefaultUILanguage() };
+            let language = user_ui_language();
             let label = if ENGINE_START_PAUSED.load(Ordering::Relaxed) {
                 paused_label(language)
             } else {
@@ -175,11 +186,18 @@ impl InputModeStatus {
             &self.native_name
         };
         let mode = self.sub_mode.trim();
-        match (name.is_empty(), mode.is_empty() || mode == name) {
+        let mut text = match (name.is_empty(), mode.is_empty() || mode == name) {
             (true, _) => "Fcitx5".to_owned(),
             (false, true) => format!("Fcitx5 · {name}"),
             (false, false) => format!("Fcitx5 · {name} · {mode}"),
+        };
+        if !self.latin {
+            for state in self.states.iter().filter(|state| state.common) {
+                text.push_str(" · ");
+                text.push_str(&state.text);
+            }
         }
+        text
     }
 }
 
@@ -600,10 +618,11 @@ fn track_menu(point: POINT, entries: &[StatusAreaItem]) -> usize {
     }
 }
 
-/// The status area action a menu command stands for.
-fn status_action_for(command: usize, entries: &[StatusAreaItem]) -> Option<u32> {
-    let entry = entries.get(command.checked_sub(MENU_STATUS_BASE)?)?;
-    (!entry.separator && entry.id != 0).then_some(entry.id)
+/// The status area entry a menu command stands for.
+fn status_action_for(command: usize, entries: &[StatusAreaItem]) -> Option<&StatusAreaItem> {
+    entries
+        .get(command.checked_sub(MENU_STATUS_BASE)?)
+        .filter(|entry| !entry.separator && entry.id != 0)
 }
 
 #[implement(ITfLangBarItemButton, ITfLangBarItem, ITfSource)]
@@ -640,6 +659,11 @@ impl Fcitx5InputModeItem {
         let previous = self.status.borrow_mut().replace(status);
         self.notify_update();
         previous
+    }
+
+    /// One part of the status shown now.
+    pub fn status_field<T>(&self, field: impl FnOnce(&InputModeStatus) -> T) -> Option<T> {
+        self.status.borrow().as_ref().map(field)
     }
 
     fn notify_update(&self) {
@@ -744,8 +768,10 @@ impl ITfLangBarItemButton_Impl for Fcitx5InputModeItem_Impl {
                     MENU_TOGGLE => self.with_service(|service| service.toggle_input_mode()),
                     MENU_SETTINGS => self.with_service(|service| service.open_settings()),
                     command => {
-                        if let Some(id) = status_action_for(command, &entries) {
-                            self.with_service(|service| service.activate_status_action(id));
+                        if let Some(entry) = status_action_for(command, &entries) {
+                            self.with_service(|service| {
+                                service.activate_status_action(entry.id, &entry.text, entry.task);
+                            });
                         }
                     }
                 }
@@ -918,14 +944,12 @@ mod tests {
         assert_eq!(status.sub_mode, "白霜拼音");
         assert_eq!(status.menu.len(), 3);
         assert!(status.menu[0].checked);
-        assert_eq!(status_action_for(MENU_STATUS_BASE, &status.menu), Some(7));
-        assert_eq!(status_action_for(MENU_STATUS_BASE + 1, &status.menu), None);
-        assert_eq!(
-            status_action_for(MENU_STATUS_BASE + 2, &status.menu),
-            Some(9)
-        );
-        assert_eq!(status_action_for(MENU_STATUS_BASE + 3, &status.menu), None);
-        assert_eq!(status_action_for(MENU_SETTINGS, &status.menu), None);
+        let action = |command| status_action_for(command, &status.menu).map(|entry| entry.id);
+        assert_eq!(action(MENU_STATUS_BASE), Some(7));
+        assert_eq!(action(MENU_STATUS_BASE + 1), None);
+        assert_eq!(action(MENU_STATUS_BASE + 2), Some(9));
+        assert_eq!(action(MENU_STATUS_BASE + 3), None);
+        assert_eq!(action(MENU_SETTINGS), None);
     }
 
     #[test]

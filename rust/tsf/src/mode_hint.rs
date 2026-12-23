@@ -20,7 +20,7 @@ use windows::Win32::Graphics::Gdi::{
     MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging as wam;
 use windows_core::{w, PCWSTR};
 
@@ -251,6 +251,21 @@ fn apps_use_light_theme() -> bool {
         )
     };
     status != ERROR_SUCCESS || value != 0
+}
+
+/// The scaling of the monitor that shows `point`.
+pub(crate) fn dpi_at(point: POINT) -> u32 {
+    let (mut dpi_x, mut dpi_y) = (96, 96);
+    // SAFETY: both results are writable locals.
+    let _ = unsafe {
+        GetDpiForMonitor(
+            MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST),
+            MDT_EFFECTIVE_DPI,
+            &mut dpi_x,
+            &mut dpi_y,
+        )
+    };
+    dpi_x
 }
 
 /// The system caret of this thread in screen coordinates, for hosts whose

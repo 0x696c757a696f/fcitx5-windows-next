@@ -1,0 +1,563 @@
+diff --git a/po/ja.po b/po/ja.po
+index 646e33a..921324a 100644
+--- a/po/ja.po
++++ b/po/ja.po
+@@ -137,3 +137,15 @@ msgstr "Rime 入力メソッド"
+ #: src/rime-addon.conf.in.in:3
+ msgid "Rime Wrapper For Fcitx"
+ msgstr "Fcitx 用 Rime ラッパー"
++
++#: src/rimeengine.h
++msgid "Switch between Chinese and Western punctuation"
++msgstr "中国語の句読点と欧文の句読点を切り替え"
++
++#: src/rimeengine.h
++msgid "Switch between simplified and traditional characters"
++msgstr "簡体字と繁体字を切り替え"
++
++#: src/rimeengine.h
++msgid "Switch between half and full width"
++msgstr "半角と全角を切り替え"
+diff --git a/po/ko.po b/po/ko.po
+index 24cfc9a..d91ff45 100644
+--- a/po/ko.po
++++ b/po/ko.po
+@@ -135,3 +135,15 @@ msgstr "Rime 입력 방식"
+ #: src/rime-addon.conf.in.in:3
+ msgid "Rime Wrapper For Fcitx"
+ msgstr "Fcitx용 Rime 래퍼"
++
++#: src/rimeengine.h
++msgid "Switch between Chinese and Western punctuation"
++msgstr "중국어 문장 부호와 서양식 문장 부호 전환"
++
++#: src/rimeengine.h
++msgid "Switch between simplified and traditional characters"
++msgstr "간체와 번체 전환"
++
++#: src/rimeengine.h
++msgid "Switch between half and full width"
++msgstr "반각과 전각 전환"
+diff --git a/po/vi.po b/po/vi.po
+index 94d6fd1..cd4329f 100644
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -133,3 +133,15 @@ msgstr ""
+ #: src/rime-addon.conf.in.in:3
+ msgid "Rime Wrapper For Fcitx"
+ msgstr "Bộ Wrapper cho Fcitx"
++
++#: src/rimeengine.h
++msgid "Switch between Chinese and Western punctuation"
++msgstr "Chuyển giữa dấu câu tiếng Trung và phương Tây"
++
++#: src/rimeengine.h
++msgid "Switch between simplified and traditional characters"
++msgstr "Chuyển giữa chữ giản thể và phồn thể"
++
++#: src/rimeengine.h
++msgid "Switch between half and full width"
++msgstr "Chuyển giữa nửa chiều rộng và toàn chiều rộng"
+diff --git a/po/zh_CN.po b/po/zh_CN.po
+index 598aa7f..51f3efb 100644
+--- a/po/zh_CN.po
++++ b/po/zh_CN.po
+@@ -135,3 +135,15 @@ msgstr "中州韵输入法"
+ #: src/rime-addon.conf.in.in:3
+ msgid "Rime Wrapper For Fcitx"
+ msgstr "Fcitx 的中州韵封装"
++
++#: src/rimeengine.h
++msgid "Switch between Chinese and Western punctuation"
++msgstr "切换中文标点和英文标点"
++
++#: src/rimeengine.h
++msgid "Switch between simplified and traditional characters"
++msgstr "切换简体和繁体"
++
++#: src/rimeengine.h
++msgid "Switch between half and full width"
++msgstr "切换半角和全角"
+diff --git a/po/zh_TW.po b/po/zh_TW.po
+index 090e1ed..10ea40f 100644
+--- a/po/zh_TW.po
++++ b/po/zh_TW.po
+@@ -138,3 +138,15 @@ msgstr "Rime 輸入法"
+ #: src/rime-addon.conf.in.in:3
+ msgid "Rime Wrapper For Fcitx"
+ msgstr "Fcitx 的中州韻封裝"
++
++#: src/rimeengine.h
++msgid "Switch between Chinese and Western punctuation"
++msgstr "切換中文標點和英文標點"
++
++#: src/rimeengine.h
++msgid "Switch between simplified and traditional characters"
++msgstr "切換簡體和繁體"
++
++#: src/rimeengine.h
++msgid "Switch between half and full width"
++msgstr "切換半形和全形"
+diff --git a/src/rimeaction.cpp b/src/rimeaction.cpp
+index be09b73..3901573 100644
+--- a/src/rimeaction.cpp
++++ b/src/rimeaction.cpp
+@@ -56,6 +56,7 @@ void ToggleAction::activate(InputContext *ic) {
+     auto session = state->session();
+     Bool oldValue = api->get_option(session, option_.c_str());
+     api->set_option(session, option_.c_str(), !oldValue);
++    engine_->rememberOptions(session, {option_});
+ }
+ 
+ std::string ToggleAction::shortText(InputContext *ic) const {
+@@ -97,17 +98,7 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
+         actions_.emplace_back();
+         actions_.back().setShortText(texts_[i]);
+         actions_.back().connect<SimpleAction::Activated>(
+-            [this, i](InputContext *ic) {
+-                auto *state = engine_->state(ic);
+-                auto *api = engine_->api();
+-                if (!state) {
+-                    return;
+-                }
+-                auto session = state->session();
+-                for (size_t j = 0; j < options_.size(); ++j) {
+-                    api->set_option(session, options_[j].c_str(), i == j);
+-                }
+-            });
++            [this, i](InputContext *ic) { select(ic, i); });
+         engine_->instance()->userInterfaceManager().registerAction(
+             stringutils::concat("fcitx-rime-", schema, "-", options_[i]),
+             &actions_.back());
+@@ -119,6 +110,36 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
+         this);
+ }
+ 
++void SelectAction::select(InputContext *ic, size_t index) {
++    auto *state = engine_->state(ic);
++    auto *api = engine_->api();
++    if (!state) {
++        return;
++    }
++    auto session = state->session();
++    for (size_t i = 0; i < options_.size(); ++i) {
++        api->set_option(session, options_[i].c_str(), i == index);
++    }
++    engine_->rememberOptions(session, options_);
++}
++
++void SelectAction::next(InputContext *ic) {
++    auto *state = engine_->state(ic);
++    auto *api = engine_->api();
++    if (!state || options_.empty()) {
++        return;
++    }
++    auto session = state->session();
++    size_t current = 0;
++    for (size_t i = 0; i < options_.size(); ++i) {
++        if (api->get_option(session, options_[i].c_str())) {
++            current = i;
++            break;
++        }
++    }
++    select(ic, (current + 1) % options_.size());
++}
++
+ std::string SelectAction::shortText(InputContext *ic) const {
+     auto *state = engine_->state(ic);
+     auto *api = engine_->api();
+diff --git a/src/rimeaction.h b/src/rimeaction.h
+index 50f5c33..61c6509 100644
+--- a/src/rimeaction.h
++++ b/src/rimeaction.h
+@@ -27,6 +27,10 @@ public:
+     virtual std::string optionLabel(InputContext *ic) = 0;
+     // Check whether a option name belongs to the action.
+     virtual bool checkOptionName(std::string_view name) const = 0;
++    // The option names that belong to the action.
++    virtual std::vector<std::string> optionNames() const = 0;
++    // Turn a switch over, or go to the next of several choices.
++    virtual void next(InputContext *ic) = 0;
+ };
+ 
+ class ToggleAction : public RimeOptionAction {
+@@ -45,6 +49,10 @@ public:
+ 
+     const std::string &option() const { return option_; }
+ 
++    std::vector<std::string> optionNames() const override { return {option_}; }
++
++    void next(InputContext *ic) override { activate(ic); }
++
+     std::string optionLabel(InputContext *ic) override;
+ 
+     bool checkOptionName(std::string_view name) const override;
+@@ -70,11 +78,17 @@ public:
+ 
+     const std::vector<std::string> &options() const { return options_; }
+ 
++    std::vector<std::string> optionNames() const override { return options_; }
++
++    void next(InputContext *ic) override;
++
+     std::string optionLabel(InputContext *ic) override;
+ 
+     bool checkOptionName(std::string_view name) const override;
+ 
+ private:
++    void select(InputContext *ic, size_t index);
++
+     RimeEngine *engine_;
+     std::vector<std::string> options_;
+     std::vector<std::string> texts_;
+diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
+index 4ef9b04..7d8129d 100644
+--- a/src/rimeengine.cpp
++++ b/src/rimeengine.cpp
+@@ -68,6 +68,46 @@ std::string pathToUtf8(const std::filesystem::path &path) {
+     return {reinterpret_cast<const char *>(value.data()), value.size()};
+ }
+ 
++// The switches that the user changed, in the Rime user folder.
++constexpr char RememberedOptionsFile[] = "rime/.fcitx5-switches";
++
++bool isPunctuationOption(std::string_view name) {
++    return name == "ascii_punct";
++}
++
++bool isFullWidthOption(std::string_view name) { return name == "full_shape"; }
++
++// Schemas name this switch in many ways.
++bool isTraditionalOption(std::string_view name) {
++    return name == "traditionalization" || name == "simplification" ||
++           name == "traditional" || name == "simplified" ||
++           name.starts_with("zh_") || name.starts_with("s2");
++}
++
++// Also matches a digit key with Shift held by its digit, so that a shortcut
++// reads Control+Shift+4 rather than Control+$.
++bool matchesShortcut(const KeyEvent &event, const KeyList &keys) {
++    if (event.key().checkKeyList(keys)) {
++        return true;
++    }
++    constexpr std::string_view shifted = ")!@#$%^&*(";
++    const auto sym = static_cast<uint32_t>(event.rawKey().sym());
++    if (sym > 0x7f || !event.rawKey().states().test(KeyState::Shift)) {
++        return false;
++    }
++    const auto digit = shifted.find(static_cast<char>(sym));
++    if (digit == std::string_view::npos) {
++        return false;
++    }
++    const auto digitSym = static_cast<KeySym>(FcitxKey_0 + digit);
++    const auto states =
++        event.rawKey().states() & KeyStates{KeyState::Ctrl, KeyState::Alt,
++                                            KeyState::Shift, KeyState::Super};
++    return std::any_of(keys.begin(), keys.end(), [&](const Key &key) {
++        return key.sym() == digitSym && key.states() == states;
++    });
++}
++
+ std::unordered_map<std::string, std::unordered_map<std::string, bool>>
+ parseAppOptions(rime_api_t *api, RimeConfig *config) {
+     std::unordered_map<std::string, std::unordered_map<std::string, bool>>
+@@ -242,6 +282,7 @@ RimeEngine::RimeEngine(Instance *instance)
+         EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
+         [this](Event &) { refreshSessionPoolPolicy(); });
+ 
++    loadRememberedOptions();
+     allowNotification("failure");
+     reloadConfig();
+     constructed_ = true;
+@@ -510,6 +551,10 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
+             event.filterAndAccept();
+             return;
+         }
++        if (toggleOptionByKey(event)) {
++            event.filterAndAccept();
++            return;
++        }
+     }
+     auto *state = this->state(inputContext);
+     currentKeyEventState_ = state;
+@@ -528,6 +573,93 @@ void RimeEngine::reset(const InputMethodEntry & /*entry*/,
+     inputContext->updateUserInterface(UserInterfaceComponent::InputPanel);
+ }
+ 
++void RimeEngine::loadRememberedOptions() {
++    RawConfig saved;
++    readAsIni(saved, StandardPathsType::PkgData, RememberedOptionsFile);
++    for (const auto &name : saved.subItems()) {
++        if (const auto *value = saved.valueByPath(name)) {
++            rememberedOptions_[name] = *value == "True";
++        }
++    }
++}
++
++void RimeEngine::rememberOptions(RimeSessionId session,
++                                 const std::vector<std::string> &options) {
++    bool changed = false;
++    for (const auto &option : options) {
++        // The file format gives these characters a meaning.
++        if (option.empty() ||
++            option.find_first_of("/=[]#\n") != std::string::npos) {
++            continue;
++        }
++        const bool value = api_->get_option(session, option.c_str());
++        const auto [iter, added] = rememberedOptions_.try_emplace(option, value);
++        changed = changed || added || iter->second != value;
++        iter->second = value;
++    }
++    if (!changed) {
++        return;
++    }
++    RawConfig saved;
++    for (const auto &[option, value] : rememberedOptions_) {
++        saved.setValueByPath(option, value ? "True" : "False");
++    }
++    if (!safeSaveAsIni(saved, StandardPathsType::PkgData,
++                       RememberedOptionsFile)) {
++        RIME_ERROR() << "Could not save the Rime switches";
++    }
++}
++
++void RimeEngine::applyRememberedOptions(RimeSessionId session,
++                                        const std::string &schema) {
++    const auto actions = optionActions_.find(schema);
++    if (!session || rememberedOptions_.empty() ||
++        actions == optionActions_.end()) {
++        return;
++    }
++    for (const auto &action : actions->second) {
++        for (const auto &option : action->optionNames()) {
++            const auto saved = rememberedOptions_.find(option);
++            if (saved != rememberedOptions_.end() &&
++                bool(api_->get_option(session, option.c_str())) !=
++                    saved->second) {
++                api_->set_option(session, option.c_str(), saved->second);
++            }
++        }
++    }
++}
++
++// Runs the shortcut of a common switch. A schema without that switch leaves
++// the key to Rime and the app.
++bool RimeEngine::toggleOptionByKey(KeyEvent &event) {
++    bool (*wanted)(std::string_view) = nullptr;
++    if (matchesShortcut(event, *config_.togglePunctuation)) {
++        wanted = isPunctuationOption;
++    } else if (matchesShortcut(event, *config_.toggleTraditional)) {
++        wanted = isTraditionalOption;
++    } else if (matchesShortcut(event, *config_.toggleFullWidth)) {
++        wanted = isFullWidthOption;
++    }
++    auto *ic = event.inputContext();
++    auto *state = this->state(ic);
++    if (!wanted || !state || api_->is_maintenance_mode()) {
++        return false;
++    }
++    const auto actions = optionActions_.find(state->currentSchema());
++    if (actions == optionActions_.end()) {
++        return false;
++    }
++    for (const auto &action : actions->second) {
++        const auto names = action->optionNames();
++        if (std::any_of(names.begin(), names.end(), wanted)) {
++            action->next(ic);
++            state->updateUI(ic);
++            return true;
++        }
++    }
++    return false;
++}
++
+ void RimeEngine::allowNotification(std::string type) {
+     allowNotificationUntil_ = now(CLOCK_MONOTONIC) + NotificationTimeout;
+     allowNotificationType_ = std::move(type);
+@@ -575,6 +707,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+         tipId = "fcitx-rime-deploy";
+         icon = "fcitx_rime_deploy";
+         if (messageValue == "start") {
++            deployAction_.setLongText("");
+             message = _("Rime is under maintenance. It may take a few "
+                         "seconds. Please wait until it is finished...");
+         } else if (messageValue == "success") {
+@@ -591,6 +724,9 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+             blockMessage = true;
+         } else if (messageValue == "failure") {
+             needRefreshAppOption_ = false;
++            // The Windows indicator tells the user, as there are no desktop
++            // notifications.
++            deployAction_.setLongText("failed");
+             message = _("Rime has encountered an error. "
+                         "See log for details.");
+             blockMessage = true;
+@@ -785,6 +921,15 @@ void RimeEngine::updateSchemaMenu() {
+         }
+         api_->free_schema_list(&list);
+     }
++    // Sessions made before the switches were known get the saved values now.
++    instance_->inputContextManager().foreach([this](InputContext *ic) {
++        if (auto *state = this->state(ic)) {
++            if (auto session = state->session(false)) {
++                applyRememberedOptions(session, state->currentSchema());
++            }
++        }
++        return true;
++    });
+ }
+ 
+ void RimeEngine::refreshSessionPoolPolicy() {
+diff --git a/src/rimeengine.h b/src/rimeengine.h
+index 56a2d23..e4da79d 100644
+--- a/src/rimeengine.h
++++ b/src/rimeengine.h
+@@ -114,6 +114,21 @@ FCITX_CONFIGURATION(
+                   : fcitx::KeyList{}};
+     fcitx::Option<fcitx::KeyList> synchronize{
+         this, "Synchronize", _("Synchronize"), {}};
++    fcitx::Option<fcitx::KeyList> togglePunctuation{
++        this,
++        "TogglePunctuation",
++        _("Switch between Chinese and Western punctuation"),
++        {fcitx::Key("Control+Shift+3")}};
++    fcitx::Option<fcitx::KeyList> toggleTraditional{
++        this,
++        "ToggleTraditional",
++        _("Switch between simplified and traditional characters"),
++        {fcitx::Key("Control+Shift+4")}};
++    fcitx::Option<fcitx::KeyList> toggleFullWidth{
++        this,
++        "ToggleFullWidth",
++        _("Switch between half and full width"),
++        {fcitx::Key("Control+Shift+5")}};
+     Option<bool> latinModeNameFromSchema{
+         this, "LatinModeNameFromSchema",
+         _("Use latin mode name defined in schema"), false};);
+@@ -170,7 +185,19 @@ public:
+ 
+     bool isCapsLockOn(InputContext *ic) const;
+ 
++    // Records which switches change until called with nullptr.
++    void trackOptions(RimeState *state) { currentKeyEventState_ = state; }
++    // Saves the current values of these switches for later sessions.
++    void rememberOptions(RimeSessionId session,
++                         const std::vector<std::string> &options);
++    // Gives the session the saved values of the schema's switches.
++    void applyRememberedOptions(RimeSessionId session,
++                                const std::string &schema);
++
+ private:
++    void loadRememberedOptions();
++    bool toggleOptionByKey(KeyEvent &event);
++
+     static void rimeNotificationHandler(void *context, RimeSessionId session,
+                                         const char *messageTypee,
+                                         const char *messageValue);
+@@ -193,6 +220,7 @@ private:
+     PropertyPropagatePolicy getSharedStatePolicy();
+ 
+     bool constructed_ = false;
++    std::unordered_map<std::string, bool> rememberedOptions_;
+     std::string sharedDataDir_;
+     IconTheme theme_;
+     Instance *instance_;
+diff --git a/src/rimestate.cpp b/src/rimestate.cpp
+index 2b4905b..972dedc 100644
+--- a/src/rimestate.cpp
++++ b/src/rimestate.cpp
+@@ -58,6 +58,9 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+             savedCurrentSchema_.clear();
+             savedOptions_.clear();
+         }
++        if (isNewSession && session_) {
++            engine_->applyRememberedOptions(session_->id(), currentSchema());
++        }
+     }
+     if (!session_) {
+         return 0;
+@@ -159,6 +162,7 @@ void RimeState::selectSchema(const std::string &schema) {
+     }
+     api->set_option(session(), RIME_ASCII_MODE, false);
+     api->select_schema(session(), schema.data());
++    engine_->applyRememberedOptions(session(), schema);
+ }
+ 
+ void RimeState::keyEvent(KeyEvent &event) {
+@@ -235,6 +239,7 @@ void RimeState::keyEvent(KeyEvent &event) {
+         engine_->instance()->resetCompose(ic);
+     }
+ 
++    settleOptions(lastSchema);
+     updateUI(ic);
+     if (!event.isRelease() && !lastSchema.empty() &&
+         lastSchema == currentSchema() && ic->inputPanel().empty() &&
+@@ -253,11 +258,17 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+     if (!session) {
+         return;
+     }
++    // The scheme menu lists the switches as candidates.
++    changedOptions_.clear();
++    const std::string lastSchema = currentSchema();
++    engine_->trackOptions(this);
+     if (global) {
+         api->select_candidate(session, idx);
+     } else {
+         api->select_candidate_on_current_page(session, idx);
+     }
++    engine_->trackOptions(nullptr);
++    settleOptions(lastSchema);
+     RIME_STRUCT(RimeCommit, commit);
+     if (api->get_commit(session, &commit)) {
+         inputContext->commitString(commit.text);
+@@ -547,6 +558,38 @@ void RimeState::maybeSyncProgramNameToSession() {
+ void RimeState::addChangedOption(std::string_view option) {
+     changedOptions_.push_back(std::string(option));
+ }
++
++// Saves the switches that the user just changed. A new schema sets its own
++// switches, which is no choice of the user; it gets the saved ones instead.
++void RimeState::settleOptions(const std::string &lastSchema) {
++    auto session = this->session(false);
++    const std::string schema = currentSchema();
++    if (!session || schema.empty()) {
++        return;
++    }
++    if (schema != lastSchema) {
++        engine_->applyRememberedOptions(session, schema);
++        return;
++    }
++    auto iter = engine_->optionActions().find(schema);
++    if (iter == engine_->optionActions().end()) {
++        return;
++    }
++    std::vector<std::string> names;
++    for (std::string_view option : changedOptions_) {
++        if (option.starts_with("!")) {
++            option.remove_prefix(1);
++        }
++        if (std::any_of(iter->second.begin(), iter->second.end(),
++                        [option](const auto &action) {
++                            return action->checkOptionName(option);
++                        })) {
++            names.emplace_back(option);
++        }
++    }
++    engine_->rememberOptions(session, names);
++}
++
+ void RimeState::showChangedOptions() {
+ 
+     std::string schema = currentSchema();
+diff --git a/src/rimestate.h b/src/rimestate.h
+index 8562503..4b65883 100644
+--- a/src/rimestate.h
++++ b/src/rimestate.h
+@@ -58,6 +58,7 @@ public:
+     void showChangedOptions();
+ 
+ private:
++    void settleOptions(const std::string &lastSchema);
+     std::string asciiModeName(bool abbrev);
+     void maybeSyncProgramNameToSession();
+     std::vector<std::string> snapshotOptions(const std::string &schema);

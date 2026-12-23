@@ -260,12 +260,11 @@ impl Fcitx5TsfService {
             return false;
         };
         let previous = item.set_status(status.clone());
-        if update != ModeUpdate::Query
-            && !status.hint_off
-            && previous.is_some_and(|previous| previous.hint_text() != status.hint_text())
-        {
-            let icon = (!status.icon.is_empty()).then_some(status.icon.as_str());
-            self.show_mode_hint(&status.hint_text(), icon, caret);
+        if update != ModeUpdate::Query && !status.hint_off {
+            if let Some(text) = previous.and_then(|previous| status.change_text(&previous)) {
+                let icon = (!status.icon.is_empty()).then_some(status.icon.as_str());
+                self.show_mode_hint(&text, icon, caret);
+            }
         }
         true
     }
@@ -335,12 +334,6 @@ impl Fcitx5TsfService {
                 .and_then(|client| client.status_area(context_id, 0))
         };
         status.map(|status| status.menu).unwrap_or_default()
-    }
-
-    pub(super) fn activate_status_action(&self, id: u32) {
-        if let Some(context_id) = self.focused_context_id() {
-            self.update_input_mode(context_id, ModeUpdate::Activate(id));
-        }
     }
 
     pub(super) fn open_settings(&self) {

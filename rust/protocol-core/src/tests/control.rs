@@ -140,12 +140,18 @@ fn status_area_payload_parses_what_it_writes() {
         latin: true,
         hint_off: true,
         icon: "C:\\Users\\me\\Rime\\icons\\frost.ico".to_owned(),
+        states: vec![StatusAreaState {
+            text: "简体".to_owned(),
+            common: true,
+        }],
+        task: StatusTask::Running,
         items: vec![
             StatusAreaItem {
                 id: 4,
                 text: "西文模式".to_owned(),
                 checked: true,
                 separator: false,
+                task: false,
             },
             StatusAreaItem {
                 separator: true,
@@ -156,12 +162,15 @@ fn status_area_payload_parses_what_it_writes() {
                 text: "重新部署".to_owned(),
                 checked: false,
                 separator: false,
+                task: true,
             },
         ],
     };
     let parsed = StatusArea::parse(&area.to_payload());
     assert_eq!(parsed.sub_mode, "白霜 拼音");
     assert_eq!(parsed.items, area.items);
+    assert_eq!(parsed.states, area.states);
+    assert_eq!(parsed.task, StatusTask::Running);
     assert!(parsed.latin);
     assert_eq!(parsed.icon, area.icon);
     assert!(parsed.hint_off);
