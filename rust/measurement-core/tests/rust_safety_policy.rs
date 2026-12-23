@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 const UNSAFE_EXCEPTIONS: &[&str] = &[
     "rust/candidate-core/src/bin/fcitx5_ui.rs",
+    "rust/candidate-core/src/bin/fcitx5_ui/self_tests.rs",
     "rust/candidate-core/src/lib.rs",
     "rust/candidate-core/src/locale.rs",
     "rust/candidate-core/src/paint.rs",

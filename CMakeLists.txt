@@ -641,6 +641,8 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/candidate-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/candidate-core/src/bin/fcitx5_ui.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/candidate-core/src/bin/fcitx5_ui/self_tests.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/candidate-core/src/bin/fcitx5_ui/visual_config.rs"
     ${FCITX_APP_RESOURCE_FILES}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust fcitx5-ui.exe candidate-UI host binary")
