@@ -255,7 +255,7 @@ fn updater_cli_reuses_installed_data_and_completes_the_generation() {
     );
     let stdout = String::from_utf8(output.stdout).expect("output should be UTF-8");
     assert!(stdout.contains("data_pack_files_replaced=2"), "{stdout}");
-    assert!(stdout.contains("generation_files_copied=2"), "{stdout}");
+    assert!(stdout.contains("generation_files_added=2"), "{stdout}");
     check(0);
     for (path, contents) in data {
         assert_eq!(std::fs::read(root.join(path)).expect("data"), contents);
@@ -274,7 +274,7 @@ fn updater_cli_reuses_installed_data_and_completes_the_generation() {
     assert!(output.status.success(), "data reuse failed: {output:?}");
     let stdout = String::from_utf8(output.stdout).expect("output should be UTF-8");
     assert!(stdout.contains("data_pack_files_replaced=0"), "{stdout}");
-    assert!(stdout.contains("generation_files_copied=1"), "{stdout}");
+    assert!(stdout.contains("generation_files_added=1"), "{stdout}");
     assert!(generation.join("share/fcitx5/profile").is_file());
 
     // A changed file is noticed and the archive copy is refused when damaged.

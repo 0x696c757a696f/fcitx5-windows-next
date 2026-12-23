@@ -188,6 +188,44 @@ pub fn install_data_pack_files(
     Ok(mismatched.len())
 }
 
+/// Gives `generation`, a runtime generation below `root`, every listed file it
+/// lacks. The files are hard links to the ones in `root`, which the caller has
+/// verified, so the data takes its space on disk once; a file system without
+/// hard links gets copies. Returns how many files were added.
+pub fn link_data_pack_files(
+    generation: &Path,
+    root: &Path,
+    entries: &[DataPackEntry],
+) -> Result<usize, String> {
+    if !root.is_absolute() || !generation.starts_with(root) || generation == root {
+        return Err("runtime generation is outside the installation".to_owned());
+    }
+    let missing = mismatched_data_pack_entries(generation, entries)?;
+    for entry in &missing {
+        let target = entry_path(generation, entry);
+        let parent = target
+            .parent()
+            .ok_or_else(|| "data pack target is invalid".to_owned())?;
+        let mut temporary_name = target.as_os_str().to_owned();
+        temporary_name.push(format!(".data-pack.{}", std::process::id()));
+        let temporary = PathBuf::from(temporary_name);
+        let added = fs::create_dir_all(parent)
+            .and_then(|()| link_or_copy(&entry_path(root, entry), &temporary))
+            .and_then(|()| fs::rename(&temporary, &target))
+            .map_err(|_| format!("cannot write {}", entry.path));
+        if added.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        added?;
+    }
+    Ok(missing.len())
+}
+
+/// Makes `target` a hard link to `source`, or a copy where links do not exist.
+pub(crate) fn link_or_copy(source: &Path, target: &Path) -> std::io::Result<()> {
+    fs::hard_link(source, target).or_else(|_| fs::copy(source, target).map(|_| ()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +266,30 @@ mod tests {
         assert!(!is_data_pack_path("bin/fcitx5-engine.exe"));
         assert!(!is_data_pack_path("libime/zh_CN.lm"));
         assert!(!is_data_pack_path("themes/default/theme.conf"));
+    }
+
+    #[test]
+    fn a_generation_shares_the_data_of_the_installation() {
+        let root = temporary_root("link");
+        write(&root, "share/a.txt", b"first");
+        let entries = parse_data_pack_list(&list(&[("share/a.txt", b"first")])).unwrap();
+        let generation = root.join("runtime").join("0001");
+        assert_eq!(link_data_pack_files(&generation, &root, &entries), Ok(1));
+        assert_eq!(link_data_pack_files(&generation, &root, &entries), Ok(0));
+        // One file under two names: a write through one shows in the other.
+        fs::write(root.join("share/a.txt"), b"other").unwrap();
+        assert_eq!(fs::read(generation.join("share/a.txt")).unwrap(), b"other");
+        // An update replaces the file and leaves the running generation its own.
+        let updated = temporary_root("link-update");
+        write(&updated, "share/a.txt", b"second");
+        let next = parse_data_pack_list(&list(&[("share/a.txt", b"second")])).unwrap();
+        assert_eq!(install_data_pack_files(&root, &updated, &next), Ok(1));
+        assert_eq!(fs::read(root.join("share/a.txt")).unwrap(), b"second");
+        assert_eq!(fs::read(generation.join("share/a.txt")).unwrap(), b"other");
+        assert!(link_data_pack_files(&updated, &root, &entries).is_err());
+        assert!(link_data_pack_files(&root, &root, &entries).is_err());
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&updated);
     }
 
     #[test]

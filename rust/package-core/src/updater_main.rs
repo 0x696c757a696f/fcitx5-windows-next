@@ -133,13 +133,13 @@ fn run(args: Vec<OsString>) -> Result<i32, Box<dyn Error>> {
             )
             .into());
         }
-        // The installer writes the generation's programs; its data is a copy of
-        // the verified top-level data.
+        // The installer writes the generation's programs; its data is the
+        // verified top-level data under a second name.
         let state = update::read_runtime_generation_state(&root)?;
         let generation =
             update::runtime_generation_directory(&root, &ascii_buffer(&state.current_generation)?)?;
-        let copied = data_pack::install_data_pack_files(&generation, &root, &entries)?;
-        println!("data_pack_files_replaced={replaced}\ngeneration_files_copied={copied}");
+        let added = data_pack::link_data_pack_files(&generation, &root, &entries)?;
+        println!("data_pack_files_replaced={replaced}\ngeneration_files_added={added}");
         return Ok(0);
     }
     if args.len() == 3 && args[1] == "--materialize-runtime-generation" {
