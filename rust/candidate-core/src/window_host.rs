@@ -14,8 +14,6 @@ const ULW_ALPHA: u32 = 2;
 const SW_SHOWNOACTIVATE: i32 = 4;
 const HTCLIENT: isize = 1;
 const MA_NOACTIVATE: isize = 3;
-const SWP_NOACTIVATE: u32 = 0x0010;
-const SWP_NOZORDER: u32 = 0x0004;
 const WM_DESTROY: u32 = 0x0002;
 const WM_DPICHANGED: u32 = 0x02E0;
 const WM_MOUSEACTIVATE: u32 = 0x0021;
@@ -102,15 +100,6 @@ struct WndClassW {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
-struct Rect {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-}
-
-#[repr(C)]
 struct CreateStructW {
     create_params: *mut c_void,
     instance: *mut c_void,
@@ -173,15 +162,6 @@ unsafe extern "system" {
     fn SetWindowLongPtrW(window: Hwnd, index: i32, value: isize) -> isize;
     #[cfg(target_pointer_width = "32")]
     fn SetWindowLongW(window: Hwnd, index: i32, value: i32) -> i32;
-    fn SetWindowPos(
-        window: Hwnd,
-        insert_after: Hwnd,
-        x: i32,
-        y: i32,
-        width: i32,
-        height: i32,
-        flags: u32,
-    ) -> i32;
     fn ShowWindow(window: Hwnd, command: i32) -> i32;
     fn PostQuitMessage(exit_code: i32);
     fn TranslateMessage(message: *const Msg) -> i32;
@@ -296,26 +276,9 @@ unsafe extern "system" fn candidate_window_procedure(
     match message {
         WM_MOUSEACTIVATE => return MA_NOACTIVATE,
         WM_NCHITTEST => return HTCLIENT,
-        WM_DPICHANGED => {
-            if lparam != 0 {
-                // SAFETY: WM_DPICHANGED supplies a valid suggested RECT.
-                let suggested = unsafe { &*(lparam as *const Rect) };
-                // SAFETY: `window` is the active HWND and the suggested values
-                // come from Windows for this exact message.
-                unsafe {
-                    SetWindowPos(
-                        window,
-                        core::ptr::null_mut(),
-                        suggested.left,
-                        suggested.top,
-                        suggested.right - suggested.left,
-                        suggested.bottom - suggested.top,
-                        SWP_NOACTIVATE | SWP_NOZORDER,
-                    )
-                };
-            }
-            return 0;
-        }
+        // Every frame carries its own size for the DPI at the caret. Taking the
+        // suggested size here would cut a layered frame that is on screen.
+        WM_DPICHANGED => return 0,
         WM_DESTROY => {
             // SAFETY: posts a thread-local quit message without dereferencing pointers.
             unsafe { PostQuitMessage(0) };

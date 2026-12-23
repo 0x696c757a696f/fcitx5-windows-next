@@ -410,10 +410,37 @@ pub(super) fn run_scroll_expansion_self_test(host: &mut Host) -> bool {
     true
 }
 
+/// A frame already fits the DPI at the caret, so a move to a monitor with
+/// another DPI must not resize the window under it.
+fn keeps_frame_on_dpi_change(host: &Host) -> bool {
+    const WM_DPICHANGED: u32 = 0x02E0;
+    let width = window_width(host);
+    let suggested = Rect {
+        left: 0,
+        top: 0,
+        right: width / 2,
+        bottom: 20,
+    };
+    // SAFETY: window is a valid HWND, and `suggested` outlives the call.
+    unsafe {
+        SendMessageW(
+            host.window,
+            WM_DPICHANGED,
+            (120 << 16) | 120,
+            &raw const suggested as isize,
+        );
+    }
+    width > 0 && window_width(host) == width
+}
+
 pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
     synthetic_preview(host, false);
     if host.item_rects.len() < 2 || host.visible_indices.len() < 2 {
         eprintln!("interaction self-test has insufficient items");
+        return false;
+    }
+    if !keeps_frame_on_dpi_change(host) {
+        eprintln!("a DPI change cut the candidate frame on screen");
         return false;
     }
     let rectangle = host.item_rects[1];
