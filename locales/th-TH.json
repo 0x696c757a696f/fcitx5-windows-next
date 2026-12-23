@@ -191,6 +191,7 @@
   "rime.plum.hint": "เหมือน plum ของ Rime: ดาวน์โหลดที่เก็บสคีมาจาก GitHub ลงโฟลเดอร์ Rime",
   "rime.plum.install": "ติดตั้ง",
   "rime.plum.custom_hint": "ที่เก็บอื่น เช่น owner/rime-xxx",
+  "rime.plum.more": "สคีมาเพิ่มเติม",
   "rime.recipe.ice": "Rime Ice (雾凇拼音)",
   "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
   "rime.import.section": "นำเข้าจากเครื่องนี้",

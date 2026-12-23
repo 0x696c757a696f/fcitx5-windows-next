@@ -619,7 +619,7 @@ impl FcitxConfigPages {
             .cross(WindUiAlign::Center)
             .spacing(SPACE_SM)
             .child(
-                WindUiElement::button(locale.text("settings.fcitx.back"))
+                WindUiElement::button(format!("\u{2039} {}", locale.text("settings.fcitx.back")))
                     .small()
                     .outline()
                     .neutral()
@@ -651,10 +651,17 @@ impl FcitxConfigPages {
                     .on_click(move |_| self.reset_all()),
             );
         let loading_text = locale.text("settings.fcitx.loading");
+        // Nothing to say most of the time: the line only takes room while
+        // the page loads, reports something, or has nothing to show.
         let status = WindUiElement::row()
             .width_match()
             .cross(WindUiAlign::Center)
             .spacing(SPACE_SM)
+            .visible_when(move || {
+                self.loading.get()
+                    || self.status.with(|text| !text.is_empty())
+                    || self.rows.with(Vec::is_empty)
+            })
             .child(
                 WindUiElement::label(loading_text)
                     .font_size(TEXT_XS)
@@ -790,6 +797,7 @@ impl FcitxConfigPages {
                     }
                 };
                 let reset_row = row.clone();
+                let changed_row = row.clone();
                 WindUiElement::row()
                     .cross(WindUiAlign::Center)
                     .spacing(SPACE_SM)
@@ -800,6 +808,11 @@ impl FcitxConfigPages {
                             .outline_soft()
                             .neutral()
                             .tooltip(locale.text("settings.fcitx.reset"))
+                            // Lit only where there is something to take back.
+                            .enabled_when(move || {
+                                row_value(&changed_row)
+                                    .is_some_and(|value| value != changed_row.default)
+                            })
                             .on_click(move |_| show_value(&reset_row, &reset_row.default)),
                     )
             }

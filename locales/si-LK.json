@@ -191,6 +191,7 @@
   "rime.plum.hint": "Rime හි plum මෙන්: GitHub වෙතින් යෝජනා ගබඩාවක් ඔබේ Rime ෆෝල්ඩරයට බාගනී.",
   "rime.plum.install": "ස්ථාපනය",
   "rime.plum.custom_hint": "වෙනත් ගබඩාවක්, උදා. owner/rime-xxx",
+  "rime.plum.more": "තවත් යෝජනා ක්‍රම",
   "rime.recipe.ice": "Rime Ice (雾凇拼音)",
   "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
   "rime.import.section": "මෙම පරිගණකයෙන් ආයාත කරන්න",

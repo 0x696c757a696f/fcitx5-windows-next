@@ -191,6 +191,7 @@
   "rime.plum.hint": "Rime 설치 도구 plum처럼 GitHub에서 스키마 저장소를 Rime 폴더로 내려받습니다.",
   "rime.plum.install": "설치",
   "rime.plum.custom_hint": "다른 저장소(예: owner/rime-xxx)",
+  "rime.plum.more": "더 많은 스키마",
   "rime.recipe.ice": "Rime Ice (雾凇拼音)",
   "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
   "rime.import.section": "이 PC에서 가져오기",
