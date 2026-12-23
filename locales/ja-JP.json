@@ -184,7 +184,7 @@
   "rime.error.download": "ダウンロードに失敗しました：{error}",
   "rime.error.repository": "iDvel/rime-ice のような GitHub リポジトリを入力してください。",
   "rime.schemes.section": "スキーム",
-  "rime.schemes.hint": "オンのスキームはスキーム切り替え（F4 または Ctrl+`）に表示され、先頭が起動時のスキームになります。",
+  "rime.schemes.hint": "オンのスキームはスキーム切り替え（Ctrl+`）に表示され、先頭が起動時のスキームになります。",
   "rime.schemes.empty": "スキームがありません。下でダウンロードするか、ファイルを取り込んでください。",
   "rime.schemes.default": "既定",
   "rime.schemes.make_default": "既定にする",

@@ -15,7 +15,7 @@ Press <kbd>Win</kbd> + <kbd>Space</kbd> and pick **Fcitx5**. From then on you ca
 | <kbd>PageUp</kbd> / <kbd>PageDown</kbd> | Previous and next page |
 | Arrow keys, <kbd>Home</kbd> / <kbd>End</kbd> | Move through the scroll layout |
 | <kbd>Esc</kbd> | Cancel the current input |
-| <kbd>F4</kbd> or <kbd>Ctrl</kbd> + <kbd>`</kbd> | Rime scheme menu |
+| <kbd>Ctrl</kbd> + <kbd>`</kbd> | Rime scheme menu |
 
 Both switch keys can be changed in **Settings → Input Methods**, for example to Ctrl+Space, Ctrl+Shift+Space or Alt+Shift.
 

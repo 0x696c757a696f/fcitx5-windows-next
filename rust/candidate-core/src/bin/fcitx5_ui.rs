@@ -25,8 +25,7 @@ use fcitx5_candidate_core::presentation_server::serve_presentation;
 use fcitx5_candidate_core::renderer::resolve_candidate_family;
 use fcitx5_candidate_core::window_host::{
     fcitx5_candidate_window_create, fcitx5_candidate_window_destroy,
-    fcitx5_candidate_window_run_message_loop, fcitx5_candidate_window_set_corner_region,
-    Fcitx5CandidateWindowCreateInput,
+    fcitx5_candidate_window_run_message_loop, Fcitx5CandidateWindowCreateInput,
 };
 use fcitx5_candidate_core::{
     content_locale_or_default, content_locale_valid, default_dwrite_locale,
@@ -37,7 +36,9 @@ use fcitx5_candidate_core::{
     Fcitx5CandidateRenderThemeInput, Fcitx5CandidateResolvedColors, Fcitx5CandidateSelectionIntent,
     Fcitx5CandidateVisualBuildOutput, Rect as FRect, Size as FSize,
 };
-use fcitx5_candidate_core::{render_frame_to_dc, CandidateRenderData, FramePaint, RenderGeometry};
+use fcitx5_candidate_core::{
+    present_frame, render_frame_to_dc, CandidateRenderData, FramePaint, RenderGeometry,
+};
 use fcitx5_config_core::{
     CandidateOrientation, ConfigCore, FileStore, OverflowBehavior, VisualSnapshotRequest,
     WritingMode,
@@ -56,11 +57,9 @@ mod ffi {
     use std::ffi::c_void;
 
     pub type Hwnd = *mut c_void;
-    pub type Hdc = *mut c_void;
     pub type Hmonitor = *mut c_void;
 
     pub const WM_CLOSE: u32 = 0x0010;
-    pub const WM_PAINT: u32 = 0x000F;
     pub const WM_TIMER: u32 = 0x0113;
     pub const WM_SETTINGCHANGE: u32 = 0x001A;
     pub const WM_SYSCOLORCHANGE: u32 = 0x0015;
@@ -82,13 +81,10 @@ mod ffi {
     pub const SWP_NOACTIVATE: u32 = 0x0010;
     pub const SWP_SHOWWINDOW: u32 = 0x0040;
     pub const HWND_TOPMOST: isize = -1;
-    pub const LWA_ALPHA: u32 = 2;
     pub const SPI_GETHIGHCONTRAST: u32 = 0x0042;
     pub const HCF_HIGHCONTRASTON: u32 = 1;
     pub const MONITOR_DEFAULTTONEAREST: u32 = 2;
     pub const SM_CXSCREEN: i32 = 0;
-    pub const RDW_INVALIDATE: u32 = 0x1;
-    pub const RDW_UPDATENOW: u32 = 0x100;
     pub const MK_LBUTTON: usize = 1;
     pub const VK_PRIOR: usize = 0x21;
     pub const VK_NEXT: usize = 0x22;
@@ -139,18 +135,7 @@ mod ffi {
         pub lpsz_default_scheme: *const u16,
     }
 
-    #[repr(C)]
-    pub struct PaintStruct {
-        pub hdc: Hdc,
-        pub f_erase: i32,
-        pub rc_paint: Rect,
-        pub f_restore: i32,
-        pub f_inc_update: i32,
-        pub rgb_reserved: [u8; 32],
-    }
-
     extern "system" {
-        pub fn BeginPaint(window: Hwnd, paint: *mut PaintStruct) -> Hdc;
         pub fn ClientToScreen(window: Hwnd, point: *mut Point) -> i32;
         pub fn CloseHandle(handle: *mut c_void) -> i32;
         pub fn CompareStringOrdinal(
@@ -160,14 +145,8 @@ mod ffi {
             second_len: i32,
             ignore_case: i32,
         ) -> i32;
-        pub fn CreateSolidBrush(color: u32) -> *mut c_void;
-        pub fn DeleteObject(object: *mut c_void) -> i32;
-        pub fn EndPaint(window: Hwnd, paint: *const PaintStruct) -> i32;
-        pub fn FillRect(dc: Hdc, rect: *const Rect, brush: *mut c_void) -> i32;
         pub fn GetCapture() -> Hwnd;
         pub fn GetClientRect(window: Hwnd, rect: *mut Rect) -> i32;
-        pub fn FreeLibrary(module: *mut c_void) -> i32;
-        pub fn GetDC(window: Hwnd) -> Hdc;
         pub fn GetForegroundWindow() -> Hwnd;
         pub fn GetModuleHandleW(name: *const u16) -> *mut c_void;
         pub fn GetMonitorInfoW(monitor: Hmonitor, info: *mut MonitorInfo) -> i32;
@@ -181,27 +160,16 @@ mod ffi {
         pub fn GetWindowRect(window: Hwnd, rect: *mut Rect) -> i32;
         pub fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
         pub fn GetWindowThreadProcessId(window: Hwnd, process_id: *mut u32) -> u32;
-        pub fn InvalidateRect(window: Hwnd, rect: *const Rect, erase: i32) -> i32;
-        pub fn IsRectEmpty(rect: *const Rect) -> i32;
         pub fn IsWindowVisible(window: Hwnd) -> i32;
         pub fn KillTimer(window: Hwnd, event: usize) -> i32;
-        pub fn LoadLibraryW(name: *const u16) -> *mut c_void;
         pub fn MonitorFromPoint(point: Point, flags: u32) -> Hmonitor;
         pub fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> *mut c_void;
         pub fn PostMessageW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> i32;
-        pub fn RedrawWindow(
-            window: Hwnd,
-            update: *const Rect,
-            region: *mut c_void,
-            flags: u32,
-        ) -> i32;
         pub fn RegisterWindowMessageW(name: *const u16) -> u32;
         pub fn ReleaseCapture() -> i32;
-        pub fn ReleaseDC(window: Hwnd, dc: Hdc) -> i32;
         pub fn SendMessageW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
         pub fn SetCapture(window: Hwnd) -> Hwnd;
         pub fn SetEnvironmentVariableW(name: *const u16, value: *const u16) -> i32;
-        pub fn SetLayeredWindowAttributes(window: Hwnd, key: u32, alpha: u8, flags: u32) -> i32;
         pub fn SetProcessDPIAware() -> i32;
         pub fn SetTimer(
             window: Hwnd,
@@ -220,7 +188,6 @@ mod ffi {
         ) -> i32;
         pub fn ShowWindow(window: Hwnd, command: i32) -> i32;
         pub fn TrackMouseEvent(track: *mut TrackMouseEventInfo) -> i32;
-        pub fn UpdateWindow(window: Hwnd) -> i32;
         pub fn SystemParametersInfoW(action: u32, param: u32, data: *mut c_void, init: u32) -> i32;
         pub fn WaitForSingleObject(handle: *mut c_void, milliseconds: u32) -> u32;
     }
@@ -330,8 +297,6 @@ struct Host {
     tracking_mouse_leave: bool,
     /// Refreshed on system setting changes instead of queried every paint.
     high_contrast: bool,
-    /// (width, height, radius) of the window region last set.
-    corner_region: Option<(i32, i32, i32)>,
 }
 
 impl Host {
@@ -389,7 +354,6 @@ impl Host {
             hovered: None,
             tracking_mouse_leave: false,
             high_contrast: system_high_contrast(),
-            corner_region: None,
         }))
     }
 
@@ -542,20 +506,16 @@ impl Host {
             // SAFETY: plain Win32 query.
             unsafe { GetForegroundWindow() };
         let window = self.window;
+        // The new frame goes in together with its position and size, before the
+        // window shows, so stale pixels never appear for a frame.
+        self.present_at(&Rect {
+            left: outputs.window_left as i32,
+            top: outputs.window_top as i32,
+            right: outputs.window_left as i32 + outputs.window_width as i32,
+            bottom: outputs.window_top as i32 + outputs.window_height as i32,
+        });
         // SAFETY: window is a valid HWND created by the Rust window host.
         unsafe {
-            // Same radius the renderer paints the background and border with,
-            // set before the window shows at its new size.
-            let region = (
-                outputs.window_width as i32,
-                outputs.window_height as i32,
-                device_corner_radius(self.visual_config.corner_radius_dip, self.font_dpi_scale)
-                    .round() as i32,
-            );
-            if self.corner_region != Some(region) {
-                fcitx5_candidate_window_set_corner_region(window, region.0, region.1, region.2);
-                self.corner_region = Some(region);
-            }
             // The focus watch only runs while the window shows, so a hidden
             // candidate window never wakes the process.
             if IsWindowVisible(window) == 0 {
@@ -575,10 +535,6 @@ impl Host {
                 outputs.window_height as i32,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
-            InvalidateRect(window, ptr::null(), 0);
-            // Paint now instead of waiting for the low-priority WM_PAINT, so
-            // a moved or grown window never shows stale pixels for a frame.
-            UpdateWindow(window);
         }
     }
 
@@ -727,48 +683,33 @@ impl Host {
     }
 
     // -- paint --------------------------------------------------------------
+    /// Repaints the window where it is.
     fn paint_once(&mut self) -> bool {
-        let window = self.window;
-        let mut client = Rect::default();
-        // SAFETY: client is a valid writable RECT.
-        if unsafe { GetClientRect(window, &mut client) } == 0
-            // SAFETY: client was initialized by GetClientRect above.
-            || unsafe { IsRectEmpty(&client) } != 0
-        {
+        let mut bounds = Rect::default();
+        // SAFETY: window is a valid HWND and bounds a valid writable RECT.
+        if unsafe { GetWindowRect(self.window, &mut bounds) } == 0 {
             return true;
         }
-        // SAFETY: window is a valid HWND.
-        let dc = unsafe { GetDC(window) };
-        if dc.is_null() {
-            return true;
-        }
-        let ok = self.paint_client(dc, &client);
-        // SAFETY: dc came from GetDC for this window.
-        unsafe { ReleaseDC(window, dc) };
-        ok
+        self.present_at(&bounds)
     }
 
-    /// Paints into the DC that BeginPaint returned for WM_PAINT.
-    fn paint_dc(&mut self, dc: *mut c_void) {
-        let mut client = Rect::default();
-        // SAFETY: client is a valid writable RECT.
-        if dc.is_null()
-            || unsafe { GetClientRect(self.window, &mut client) } == 0
-            // SAFETY: client was initialized by GetClientRect above.
-            || unsafe { IsRectEmpty(&client) } != 0
-        {
-            return;
-        }
-        let _ = self.paint_client(dc, &client);
-    }
-
-    fn paint_client(&mut self, dc: *mut c_void, client: &Rect) -> bool {
-        if self.arena.built_outputs().is_empty() {
-            self.clear_dc(dc, client);
-            true
+    /// Puts the current frame on screen at `bounds`. Without candidates there
+    /// is nothing to show and the window keeps its content.
+    fn present_at(&self, bounds: &Rect) -> bool {
+        let opacity = if self.interaction_test {
+            1.0
         } else {
-            self.paint_once_to_dc(dc, client)
-        }
+            self.visual_config.opacity.clamp(0.2, 1.0)
+        };
+        self.with_frame(
+            bounds.right - bounds.left,
+            bounds.bottom - bounds.top,
+            |frame| {
+                // SAFETY: window is the live layered HWND of this thread.
+                unsafe { present_frame(frame, self.window, bounds.left, bounds.top, opacity) }
+            },
+        )
+        .unwrap_or(true)
     }
 
     fn set_hovered(&mut self, hovered: Option<usize>) {
@@ -776,22 +717,19 @@ impl Host {
             return;
         }
         self.hovered = hovered;
-        // SAFETY: window is the live candidate HWND.
-        unsafe { InvalidateRect(self.window, ptr::null(), 0) };
+        self.paint_once();
     }
 
-    fn clear_dc(&self, dc: *mut c_void, client: &Rect) {
-        // RGB(248, 250, 250) in COLORREF order (0x00BBGGRR).
-        let color = 0x00FA_F8F8;
-        // SAFETY: dc and brush are valid for the FillRect call.
-        unsafe {
-            let brush = CreateSolidBrush(color);
-            FillRect(dc, client, brush);
-            DeleteObject(brush);
+    /// Runs `draw` with the current frame laid out for a window of this size.
+    fn with_frame<R>(
+        &self,
+        width: i32,
+        height: i32,
+        draw: impl FnOnce(&FramePaint<'_>) -> R,
+    ) -> Option<R> {
+        if width <= 0 || height <= 0 || self.arena.built_outputs().is_empty() {
+            return None;
         }
-    }
-
-    fn paint_once_to_dc(&mut self, dc: *mut c_void, client: &Rect) -> bool {
         let scale = self.font_dpi_scale;
         let high_contrast = self.high_contrast;
         let colors = &self.visual_config.colors;
@@ -877,8 +815,7 @@ impl Host {
             })
             .collect();
         if candidates.len() != self.item_rects.len() {
-            self.clear_dc(dc, client);
-            return true;
+            return None;
         }
         let presentation_output = self.presentation.output();
         let selected = (presentation_output.has_selected != 0)
@@ -892,8 +829,8 @@ impl Host {
         let frame = FramePaint {
             candidates: &candidates,
             item_rects: &self.item_rects,
-            window_width: (client.right - client.left).max(0) as f32,
-            window_height: (client.bottom - client.top).max(0) as f32,
+            window_width: width as f32,
+            window_height: height as f32,
             candidate_top: self.candidate_top,
             viewport_offset: self.viewport_offset,
             content_size: self.content_size,
@@ -925,12 +862,10 @@ impl Host {
             selected,
             hovered: self.hovered.filter(|index| Some(*index) != selected),
         };
-        // SAFETY: dc is a live window DC for this call.
-        unsafe { render_frame_to_dc(&frame, dc, client.right, client.bottom) };
-        true
+        Some(draw(&frame))
     }
 
-    fn paint_to_device_context(&mut self, dc: *mut c_void) {
+    fn paint_to_device_context(&self, dc: *mut c_void) {
         if dc.is_null() {
             return;
         }
@@ -939,11 +874,14 @@ impl Host {
         if unsafe { GetClientRect(self.window, &mut client) } == 0 {
             return;
         }
-        let _ = self.paint_once_to_dc(dc, &client);
+        self.with_frame(client.right, client.bottom, |frame| {
+            // SAFETY: dc is the live DC the caller asked to print into.
+            unsafe { render_frame_to_dc(frame, dc, client.right, client.bottom) }
+        });
     }
 }
 
-/// Corner radius in device pixels. The frame, paddings and window region are
+/// Corner radius in device pixels. The frame, paddings and window size are
 /// all device pixels, so an unscaled DIP radius shrinks against them on a
 /// high-DPI display: the panel corners look square and the nested selection
 /// radius (window radius minus the scaled inset) drops to zero.
@@ -992,36 +930,6 @@ fn enable_dpi_awareness() {
     }
 }
 
-fn enable_native_window_effects(window: *mut c_void) {
-    const DWMAPI: &[u16] = &[
-        'd' as u16, 'w' as u16, 'm' as u16, 'a' as u16, 'p' as u16, 'i' as u16, '.' as u16,
-        'd' as u16, 'l' as u16, 'l' as u16, 0,
-    ];
-    const SET_WINDOW_ATTRIBUTE: &[u8] = b"DwmSetWindowAttribute\0";
-    // SAFETY: NUL-terminated module and procedure names; handle is released.
-    unsafe {
-        let dwm = LoadLibraryW(DWMAPI.as_ptr());
-        if dwm.is_null() {
-            return;
-        }
-        let set_attribute = GetProcAddress(dwm, SET_WINDOW_ATTRIBUTE.as_ptr());
-        if !set_attribute.is_null() {
-            type SetWindowAttribute =
-                unsafe extern "system" fn(*mut c_void, u32, *const c_void, u32) -> i32;
-            let set_attribute: SetWindowAttribute = std::mem::transmute(set_attribute);
-            const WINDOW_CORNER_PREFERENCE: u32 = 33;
-            const ROUND: u32 = 2;
-            let _ = set_attribute(
-                window,
-                WINDOW_CORNER_PREFERENCE,
-                &ROUND as *const u32 as *const c_void,
-                4,
-            );
-        }
-        FreeLibrary(dwm);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Window message dispatch (semantic layer; structural WndProc is window_host)
 // ---------------------------------------------------------------------------
@@ -1042,24 +950,6 @@ fn host_message_callback(
     match message {
         WM_PRINT | WM_PRINTCLIENT => {
             host.paint_to_device_context(wparam as *mut c_void);
-            0
-        }
-        WM_PAINT => {
-            let mut paint = PaintStruct {
-                hdc: ptr::null_mut(),
-                f_erase: 0,
-                rc_paint: Rect::default(),
-                f_restore: 0,
-                f_inc_update: 0,
-                rgb_reserved: [0; 32],
-            };
-            // SAFETY: window is valid and paint is a writable PAINTSTRUCT.
-            let dc = unsafe { BeginPaint(window, &mut paint) };
-            host.paint_dc(dc);
-            // SAFETY: pairs with BeginPaint above.
-            unsafe {
-                EndPaint(window, &paint);
-            }
             0
         }
         K_SNAPSHOT_MESSAGE => {
@@ -1160,8 +1050,7 @@ fn host_message_callback(
             let delta = ((wparam as isize) >> 16) as i16 as i32;
             if host.visual_config.scroll_mode {
                 host.scroll_viewport(delta);
-                // SAFETY: window is valid.
-                unsafe { InvalidateRect(window, ptr::null(), 0) };
+                host.paint_once();
             } else {
                 // SAFETY: window is valid.
                 unsafe {
@@ -1194,38 +1083,11 @@ fn reload_visual_config(host: &mut Host) {
         host.visual_config = config;
     }
     host.high_contrast = system_high_contrast();
-    if !host.interaction_test {
-        let window = host.window;
-        let opacity = host.visual_config.opacity.clamp(0.2, 1.0);
-        // SAFETY: window is a valid layered HWND.
-        unsafe {
-            SetLayeredWindowAttributes(window, 0, (opacity * 255.0) as u8, LWA_ALPHA);
-        }
-    }
     reflow_current_model(host);
-    paint_test_surface_overlay(host);
-}
-
-fn paint_test_surface_overlay(host: &mut Host) {
-    // SAFETY: host owns a live HWND for the duration of this UI-thread call.
-    if !host.interaction_test || unsafe { IsWindowVisible(host.window) } == 0 {
-        return;
-    }
-    let window = host.window;
-    // SAFETY: window is valid.
-    let dc = unsafe { GetDC(window) };
-    if dc.is_null() {
-        return;
-    }
-    host.paint_to_device_context(dc);
-    // SAFETY: dc came from GetDC for this window.
-    unsafe { ReleaseDC(window, dc) };
 }
 
 fn reflow_current_model(host: &mut Host) {
     let Some(current) = host.model.semantic_snapshot() else {
-        // SAFETY: window is valid.
-        unsafe { InvalidateRect(host.window, ptr::null(), 0) };
         return;
     };
     let presentation = host.presentation.output();
@@ -1325,7 +1187,6 @@ fn create_host_window(host: &mut Host, instance: *mut c_void, visible: bool) -> 
         class_name: class_name.as_ptr(),
         class_name_len: class_name.len(),
         visible: u8::from(visible),
-        interaction_test: u8::from(host.interaction_test),
     };
     let mut window: *mut c_void = ptr::null_mut();
     // SAFETY: input references host-owned storage valid for the call.
@@ -1347,21 +1208,9 @@ fn create_host_window(host: &mut Host, instance: *mut c_void, visible: bool) -> 
             return false;
         }
     }
-    enable_native_window_effects(window);
     let styles = window_long_ptr(window, GWL_EXSTYLE);
-    if (styles & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
-        || (styles & WS_EX_APPWINDOW) != 0
-    {
-        return false;
-    }
-    if !host.interaction_test {
-        let opacity = host.visual_config.opacity.clamp(0.2, 1.0);
-        // SAFETY: window is a valid layered HWND.
-        unsafe {
-            SetLayeredWindowAttributes(window, 0, (opacity * 255.0) as u8, LWA_ALPHA);
-        }
-    }
-    true
+    let wanted = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    (styles & (wanted | WS_EX_APPWINDOW)) == wanted
 }
 
 // ---------------------------------------------------------------------------

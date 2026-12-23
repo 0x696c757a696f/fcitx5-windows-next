@@ -48,7 +48,7 @@
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> | 切换到下一个输入法 |
 | <kbd>1</kbd> – <kbd>9</kbd>、<kbd>空格</kbd> | 选词，空格选第一个 |
 | <kbd>PageUp</kbd> / <kbd>PageDown</kbd>、方向键 | 翻页或在卷轴里移动 |
-| <kbd>F4</kbd> 或 <kbd>Ctrl</kbd> + <kbd>`</kbd> | 中州韵的方案菜单 |
+| <kbd>Ctrl</kbd> + <kbd>`</kbd> | 中州韵的方案菜单 |
 
 两个切换键都可以在 **设置 → 输入法** 里改。更详细的上手说明见 [Wiki：快速上手](docs/wiki/快速上手.md)。
 

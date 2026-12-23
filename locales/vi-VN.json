@@ -184,7 +184,7 @@
   "rime.error.download": "Tải xuống thất bại: {error}",
   "rime.error.repository": "Nhập kho GitHub, ví dụ iDvel/rime-ice.",
   "rime.schemes.section": "Lược đồ",
-  "rime.schemes.hint": "Lược đồ đang bật sẽ có trong bộ chuyển lược đồ (F4 hoặc Ctrl+`). Lược đồ đầu tiên là mặc định.",
+  "rime.schemes.hint": "Lược đồ đang bật sẽ có trong bộ chuyển lược đồ (Ctrl+`). Lược đồ đầu tiên là mặc định.",
   "rime.schemes.empty": "Chưa có lược đồ. Tải xuống bên dưới hoặc nhập tệp lược đồ.",
   "rime.schemes.default": "Mặc định",
   "rime.schemes.make_default": "Đặt mặc định",

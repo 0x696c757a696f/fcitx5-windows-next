@@ -184,7 +184,7 @@
   "rime.error.download": "ดาวน์โหลดไม่สำเร็จ: {error}",
   "rime.error.repository": "ใส่ที่เก็บ GitHub เช่น iDvel/rime-ice",
   "rime.schemes.section": "สคีมา",
-  "rime.schemes.hint": "สคีมาที่เปิดจะแสดงในตัวสลับสคีมา (F4 หรือ Ctrl+`) รายการแรกคือค่าเริ่มต้น",
+  "rime.schemes.hint": "สคีมาที่เปิดจะแสดงในตัวสลับสคีมา (Ctrl+`) รายการแรกคือค่าเริ่มต้น",
   "rime.schemes.empty": "ยังไม่มีสคีมา ดาวน์โหลดด้านล่างหรือนำเข้าไฟล์สคีมา",
   "rime.schemes.default": "ค่าเริ่มต้น",
   "rime.schemes.make_default": "ตั้งเป็นค่าเริ่มต้น",

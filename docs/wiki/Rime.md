@@ -6,7 +6,7 @@ Rime is installed with the installer and ships with the **Frost** scheme. Its di
 
 Open **Settings → Rime**.
 
-- Schemes that are on in the **Schemes** list appear in the scheme menu (<kbd>F4</kbd> or <kbd>Ctrl</kbd> + <kbd>`</kbd> while typing). The first one is used when Rime starts.
+- Schemes that are on in the **Schemes** list appear in the scheme menu (<kbd>Ctrl</kbd> + <kbd>`</kbd> while typing). The first one is used when Rime starts.
 - Only Frost full Pinyin is on by default. The other schemes that come with Frost (Shuangpin and so on) are installed; open **Schemes that are off** and turn them on.
 - A change redeploys Rime by itself and takes effect a few seconds later.
 

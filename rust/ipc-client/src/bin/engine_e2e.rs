@@ -68,6 +68,7 @@ const VK_DOWN: u32 = 0x28;
 const VK_PRIOR: u32 = 0x21;
 const VK_NEXT: u32 = 0x22;
 const VK_OEM_1: u32 = 0xBA; // ';'
+const VK_OEM_3: u32 = 0xC0; // '`'
 const VK_OEM_7: u32 = 0xDE; // '\''
 const VK_OEM_PERIOD: u32 = 0xBE;
 const VK_SHIFT: u32 = 0x10;
@@ -882,7 +883,64 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
         ));
     }
     run_rime_schema_icon(client, lua_context)?;
-    run_rime_leave_composition(client)
+    run_rime_leave_composition(client)?;
+    run_rime_default_schema(client)
+}
+
+/// Waits until the indicator names `schema` as the scheme in use. Deploying
+/// runs in the background, so a change may take a moment to show.
+fn wait_for_rime_schema(
+    client: &mut EngineClient,
+    context: u64,
+    schema: &str,
+) -> Result<(), String> {
+    let mut last = String::new();
+    for _ in 0..60 {
+        match client.status_area(context) {
+            Ok(area) if area.sub_mode == schema => return Ok(()),
+            Ok(area) => last = area.sub_mode,
+            Err(step) => last = step.to_owned(),
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(format!(
+        "Rime did not switch to {schema:?}; it reports {last:?}"
+    ))
+}
+
+/// A scheme picked from the Ctrl+` menu stays in use, but choosing the default
+/// scheme in Settings switches back to it at once.
+fn run_rime_default_schema(client: &mut EngineClient) -> Result<(), String> {
+    let context = 0x1414_2137_u64;
+    let menu = client
+        .process_key(context, VK_OEM_3, KEY_FLAG_CONTROL, 0)
+        .ok_or("Rime scheme menu transport failed")?;
+    let Some(index) = menu
+        .candidates
+        .iter()
+        .position(|candidate| candidate.text_utf8 == b"Second probe")
+    else {
+        let shown: Vec<String> = menu
+            .candidates
+            .iter()
+            .map(|candidate| utf8(&candidate.text_utf8).to_string())
+            .collect();
+        return Err(format!(
+            "Rime scheme menu lacks the second scheme: {shown:?}"
+        ));
+    };
+    client
+        .process_key(context, b'1' as u32 + index as u32, 0, 0)
+        .ok_or("Rime scheme choice transport failed")?;
+    wait_for_rime_schema(client, context, "Second probe")?;
+    client
+        .config(
+            fcitx5_protocol_core::ConfigOperation::Set,
+            "fcitx://config/windows/rime/default",
+            "",
+        )
+        .ok_or("the engine refused to use the default Rime scheme")?;
+    wait_for_rime_schema(client, context, "Lua probe")
 }
 
 /// The fixture schema names an icon the way Weasel schemas do; the engine

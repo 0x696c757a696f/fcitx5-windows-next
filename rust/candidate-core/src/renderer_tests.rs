@@ -821,10 +821,34 @@ fn render_three_candidates_dimensions_bg_and_selection() {
         (output.stride * output.height) as usize
     );
 
-    // BGRA near the window's top-left corner (inside, past the 1px border):
-    // background white.
-    let px = output.pixel(2, 2).unwrap();
-    assert_eq!([px[0], px[1], px[2], px[3]], [255, 255, 255, 255]);
+    // The 1px border covers the outermost pixels of all four edges, and the
+    // background starts right behind it.
+    let (right, bottom) = (output.width - 1, output.height - 1);
+    let (middle_x, middle_y) = (output.width / 2, output.height / 2);
+    for (x, y) in [
+        (0, middle_y),
+        (right, middle_y),
+        (middle_x, 0),
+        (middle_x, bottom),
+    ] {
+        assert_eq!(output.pixel(x, y), Some([215, 215, 215, 255]), "({x}, {y})");
+    }
+    assert_eq!(output.pixel(1, middle_y), Some([255, 255, 255, 255]));
+    assert_eq!(output.pixel(middle_x, 1), Some([255, 255, 255, 255]));
+    // The corners are cut out with a soft edge, the same on every corner.
+    let alpha = |x, y| output.pixel(x, y).unwrap()[3];
+    let mut soft = 0;
+    for y in 0..WECHAT_WINDOW_RADIUS_DIP as u32 {
+        for x in 0..WECHAT_WINDOW_RADIUS_DIP as u32 {
+            let value = alpha(x, y);
+            soft += u32::from(value > 0 && value < 255);
+            assert_eq!(value, alpha(right - x, y));
+            assert_eq!(value, alpha(x, bottom - y));
+            assert_eq!(value, alpha(right - x, bottom - y));
+        }
+    }
+    assert_eq!(alpha(0, 0), 0);
+    assert!(soft >= 8, "only {soft} antialiased corner pixels");
     // Selection fill interior, clear of the glyph runs (text starts at
     // item.left + item_padding_x = window-local 16): sample just inside the
     // inflated rounded rect's left edge at row center.

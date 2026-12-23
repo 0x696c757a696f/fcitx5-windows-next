@@ -168,6 +168,34 @@ pub unsafe fn render_frame_to_dc(
     }
 }
 
+/// Paints `frame` and puts it on screen as the whole content of the layered
+/// `window`, moved to `left`/`top` and sized to the frame in the same step.
+///
+/// # Safety
+///
+/// `window` must be a live layered HWND of this thread.
+#[cfg(windows)]
+pub unsafe fn present_frame(
+    frame: &FramePaint<'_>,
+    window: *mut c_void,
+    left: i32,
+    top: i32,
+    opacity: f32,
+) -> bool {
+    let render = render_frame(frame);
+    // SAFETY: `window` validity is the caller's contract.
+    unsafe {
+        crate::window_host::update_layered_window(
+            window,
+            left,
+            top,
+            &render.pixels,
+            render.stride as usize,
+            (opacity.clamp(0.0, 1.0) * 255.0) as u8,
+        )
+    }
+}
+
 /// Renders `frame` to a window-sized BGRA bitmap.
 #[cfg(windows)]
 pub(crate) fn render_frame(frame: &FramePaint<'_>) -> RenderWindowOutput {

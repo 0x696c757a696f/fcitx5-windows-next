@@ -184,7 +184,7 @@
   "rime.error.download": "下載失敗：{error}",
   "rime.error.repository": "請輸入 GitHub 倉庫，例如 iDvel/rime-ice。",
   "rime.schemes.section": "輸入方案",
-  "rime.schemes.hint": "打開的方案會出現在方案選單（F4 或 Ctrl+`）裡，排在第一位的是預設方案。",
+  "rime.schemes.hint": "打開的方案會出現在方案選單（Ctrl+`）裡，排在第一位的是預設方案。",
   "rime.schemes.empty": "還沒有方案，可以在下方下載或匯入方案檔案。",
   "rime.schemes.default": "預設",
   "rime.schemes.make_default": "設為預設",
