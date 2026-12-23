@@ -82,6 +82,7 @@ public static class AppTyping {
     }
     return false;
   }
+  public static string Front() { return "'" + Title(GetForegroundWindow()) + "'"; }
   public static string Title(IntPtr window) {
     var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); return text.ToString();
   }
@@ -147,6 +148,12 @@ foreach ($path in $Browser) {
 if ($Firefox) {
   $apps['Firefox'] = {
     New-Item -ItemType Directory -Path "$work\firefox" | Out-Null
+    # No welcome page and no terms of use in front of the test page.
+    Set-Content -LiteralPath "$work\firefox\user.js" -Encoding ascii -Value @(
+      'user_pref("browser.aboutwelcome.enabled", false);'
+      'user_pref("browser.preonboarding.enabled", false);'
+      'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);'
+      'user_pref("browser.shell.checkDefaultBrowser", false);')
     Start-Process $Firefox -ArgumentList @('-no-remote', '-profile', "$work\firefox",
       '-new-window', "file:///$($page.Replace('\', '/'))")
   }
@@ -284,17 +291,22 @@ foreach ($app in $apps.Keys) {
   try {
     if (-not [AppTyping]::Focus($window)) { throw "$app did not get the keyboard." }
     if ($opened.Box) { $opened.Box.SetFocus(); $script:box = $opened.Box }
-    # A new window needs a moment until the first letter composes.
+    # A new window needs a moment until the first word converts. An input
+    # method that did not load leaves the bare letters.
     $ready = $false
-    foreach ($attempt in 1..40) {
-      [AppTyping]::TypeKeys('N')
+    foreach ($attempt in 1..25) {
+      [AppTyping]::TypeKeys('NI')
       Start-Sleep -Milliseconds 200
-      $ready = (Get-Shown) -match '^\[n\]'
+      [AppTyping]::Tap($space, 40)
+      $ready = Wait-Text '你' 800
       [AppTyping]::Tap($escape, 25)
+      foreach ($letter in 1..3) { [AppTyping]::Tap($back, 25) }
       if ($ready -and (Wait-Text '' 1000)) { break }
       $ready = $false
+      # A first-run dialog may have taken the keyboard.
+      [AppTyping]::Focus($window) | Out-Null
     }
-    if (-not $ready) { throw "$app did not compose; it shows $(Get-Shown)." }
+    if (-not $ready) { throw "no Chinese; it shows $(Get-Shown), $([AppTyping]::Front()) has the keyboard." }
 
     $text = ''
     foreach ($step in $steps) {
@@ -314,6 +326,9 @@ foreach ($app in $apps.Keys) {
     }
   } catch {
     Write-Host "$app`: $_"
+    if (Test-Path -LiteralPath $trace) {
+      Get-Content -LiteralPath $trace -Tail 40 | ForEach-Object { Write-Host "    $_" }
+    }
     $failures += "$app ($_)"
   } finally {
     Stop-Process -Id $opened.Id -Force -ErrorAction SilentlyContinue
