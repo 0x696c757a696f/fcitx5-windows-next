@@ -859,10 +859,15 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
 /// background, so the icon may take a moment to appear.
 fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> Result<(), String> {
     let mut last = String::new();
-    for _ in 0..40 {
-        let area = client
-            .status_area(context)
-            .map_err(|step| format!("Rime status area failed: {step}"))?;
+    for _ in 0..12 {
+        let asked = std::time::Instant::now();
+        let area = match client.status_area(context) {
+            Ok(area) => area,
+            Err(step) => {
+                last = format!("{step} after {} ms", asked.elapsed().as_millis());
+                continue;
+            }
+        };
         if area.input_method_id != "rime" {
             return Err(format!(
                 "Rime status area names another input method: {}",

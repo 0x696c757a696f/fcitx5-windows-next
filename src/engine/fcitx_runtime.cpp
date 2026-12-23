@@ -1692,9 +1692,14 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
                           '\t' + statusAreaField(status.shortLabel) + '\n';
     const bool latin = typesLatinLetters(instance, context, status.id);
     payload += "mode\t" + statusAreaField(subMode) + '\t' + (latin ? "1" : "0") + '\n';
-    if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id), latin);
-        !icon.empty()) {
-        payload += "icon\t" + statusAreaField(icon) + '\n';
+    // The icon is an extra: nothing about it may cost the indicator its
+    // status.
+    try {
+        if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id), latin);
+            !icon.empty()) {
+            payload += "icon\t" + statusAreaField(icon) + '\n';
+        }
+    } catch (...) {
     }
     if (!modeHint)
         payload += "hint\t0\n";
