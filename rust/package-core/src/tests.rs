@@ -435,12 +435,27 @@ fn runtime_generation_install_rejects_incomplete_payloads() {
     fs::create_dir_all(&root).expect("runtime fixture directory should create");
     let payload = root.join("payload-41");
     write_runtime_payload_for_test(&payload, "payload-41");
+    let arm64 = [
+        "fcitx5-tsf-arm64.dll",
+        "fcitx5-tsf-x64.dll",
+        "fcitx5-tsf.dll",
+    ];
+    fs::create_dir_all(payload.join("tsf/arm64")).expect("ARM64 fixture directory");
+    for name in arm64 {
+        fs::write(payload.join("tsf/arm64").join(name), name).expect("ARM64 fixture file");
+    }
     let installed = update::install_runtime_generation(&root, &payload, "00000041", "build-41")
         .expect("complete runtime should install");
     assert_eq!(installed.runtime_installed, 1);
     assert_eq!(installed.tsf_x64_installed, 1);
     assert_eq!(installed.tsf_x86_installed, 1);
     assert_eq!(installed.current_published, 1);
+    for name in arm64 {
+        assert_eq!(
+            fs::read_to_string(root.join("tsf/arm64").join(name)).expect("ARM64 TSF DLL"),
+            name
+        );
+    }
     assert_eq!(
         fs::read_to_string(root.join("runtime/00000041/bin/fcitx5-engine.exe"))
             .expect("engine should be copied"),

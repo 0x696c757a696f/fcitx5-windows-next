@@ -197,7 +197,7 @@ How these are measured, and the earlier numbers, are in [`docs/requirements.md`]
 
 ## 📥 Download
 
-Get it from the [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) page. Windows 10 / 11 x64; 32-bit apps are covered too.
+Get it from the [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) page. Windows 10 / 11 x64 and Windows 11 on ARM64, with the same installer; 32-bit apps are covered too.
 
 | File | What it is | For |
 | :-- | :-- | :-- |

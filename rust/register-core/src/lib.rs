@@ -224,7 +224,10 @@ pub fn validate_product_artifact(helper: &Path, dll: &Path, architecture_bits: u
     if !paired.is_file() {
         return REGISTER_ARTIFACT_PAIRED_DLL_MISSING;
     }
-    if !same_path(dll, &expected) {
+    // The 64-bit registration of ARM64 Windows names the DLL in tsf/arm64.
+    let arm64 = root.join("tsf").join("arm64").join("fcitx5-tsf.dll");
+    let registers_arm64 = architecture_bits == 64 && arm64.is_file() && same_path(dll, &arm64);
+    if !same_path(dll, &expected) && !registers_arm64 {
         return REGISTER_ARTIFACT_DLL_OUTSIDE_PRODUCT;
     }
     REGISTER_ARTIFACT_OK
@@ -586,6 +589,24 @@ mod tests {
         assert_eq!(
             validate_product_artifact(&helper, &x86, 32),
             REGISTER_ARTIFACT_OK
+        );
+        let arm64 = root
+            .join("Fcitx5")
+            .join("tsf")
+            .join("arm64")
+            .join("fcitx5-tsf.dll");
+        assert_eq!(
+            validate_product_artifact(&helper, &arm64, 64),
+            REGISTER_ARTIFACT_DLL_OUTSIDE_PRODUCT
+        );
+        write_fixture(&arm64);
+        assert_eq!(
+            validate_product_artifact(&helper, &arm64, 64),
+            REGISTER_ARTIFACT_OK
+        );
+        assert_eq!(
+            validate_product_artifact(&helper, &arm64, 32),
+            REGISTER_ARTIFACT_DLL_OUTSIDE_PRODUCT
         );
         let _ = fs::remove_dir_all(root);
     }

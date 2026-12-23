@@ -74,25 +74,27 @@ SignedUninstaller=yes
 ; Programs and libraries only: the data files come from the installed copy
 ; or the data pack (fcitx5-updater --complete-data-pack). Both copies of a
 ; program are sourced from the runtime tree, so each is stored once.
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\*"; DestDir: "{app}\runtime\{#ReleaseGeneration}"; Excludes: "portable.flag,\lib,\lib\*,\share,\share\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\runtime\{#ReleaseGeneration}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
+Source: "{#StageDir}\tsf\arm64\*.dll"; DestDir: "{tmp}\Fcitx5Tsf\arm64"; Flags: deleteafterinstall; Check: IsArm64
 ; Last, so every program it needs is already written.
 Source: "{#StageDir}\data-pack.txt"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: CompleteDataPack
 #else
 ; The top-level bin, lib and share trees are byte-identical copies of the
 ; runtime generation. Source them from the runtime tree so the compiler stores
 ; each file only once instead of compressing the payload twice.
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\bin,\bin\*,\lib,\lib\*,\share,\share\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\bin,\bin\*,\lib,\lib\*,\share,\share\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
+Source: "{#StageDir}\tsf\arm64\*.dll"; DestDir: "{tmp}\Fcitx5Tsf\arm64"; Flags: deleteafterinstall; Check: IsArm64
 #endif
 
 [Icons]
@@ -105,7 +107,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Run]
 Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\x64\fcitx5-tsf.dll"" ""{tmp}\Fcitx5Tsf\x64\fcitx5-tsf.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated
 Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\x86\fcitx5-tsf.dll"" ""{tmp}\Fcitx5Tsf\x86\fcitx5-tsf.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated; Check: IsWin64
-Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--register --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated
+; ARM64 Windows shares one 64-bit registration between native and emulated x64
+; apps. tsf\arm64\fcitx5-tsf.dll forwards each to the DLL it can load.
+Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\arm64\fcitx5-tsf-arm64.dll"" ""{tmp}\Fcitx5Tsf\arm64\fcitx5-tsf-arm64.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated; Check: IsArm64
+Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\arm64\fcitx5-tsf-x64.dll"" ""{tmp}\Fcitx5Tsf\arm64\fcitx5-tsf-x64.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated; Check: IsArm64
+Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--install-tsf-dll ""{app}\tsf\arm64\fcitx5-tsf.dll"" ""{tmp}\Fcitx5Tsf\arm64\fcitx5-tsf.dll"" ""{#ReleaseGeneration}"""; Flags: runhidden waituntilterminated; Check: IsArm64
+Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--register --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: not IsArm64
+Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--register --dll ""{app}\tsf\arm64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsArm64
 Filename: "{app}\bin\fcitx5-register-x86.exe"; Parameters: "--register --dll ""{app}\tsf\x86\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsWin64
 ; Switch over only now: the previous generation served input during the whole
 ; copy. Its launcher saves user data and exits, hosts that still hold the old
@@ -118,9 +126,12 @@ Filename: "{app}\bin\fcitx5-config.exe"; Description: "Open Fcitx5 settings"; Fl
 
 [UninstallRun]
 Filename: "{app}\bin\fcitx5-register-x86.exe"; Parameters: "--unregister --dll ""{app}\tsf\x86\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsWin64; RunOnceId: "unregister-x86-tsf"
-Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; RunOnceId: "unregister-x64-tsf"
+Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{app}\tsf\x64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: not IsArm64; RunOnceId: "unregister-x64-tsf"
+Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{app}\tsf\arm64\fcitx5-tsf.dll"""; Flags: runhidden waituntilterminated; Check: IsArm64; RunOnceId: "unregister-arm64-tsf"
 
 [UninstallDelete]
+; fcitx5-updater writes the TSF DLLs, so the uninstall log does not list them.
+Type: filesandordirs; Name: "{app}\tsf"
 Type: filesandordirs; Name: "{app}\pending-delete"
 #ifdef OnlineInstaller
 ; The data files are written by the data pack step, not by Setup, so the

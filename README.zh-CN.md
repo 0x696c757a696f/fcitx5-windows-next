@@ -197,7 +197,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 
 ## 📥 下载
 
-在 [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) 页面下载。支持 Windows 10 / 11 x64，32 位应用里也能用。
+在 [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) 页面下载。支持 Windows 10 / 11 x64 和 ARM64 版 Windows 11，用同一个安装包，32 位应用里也能用。
 
 | 文件 | 是什么 | 适合 |
 | :-- | :-- | :-- |

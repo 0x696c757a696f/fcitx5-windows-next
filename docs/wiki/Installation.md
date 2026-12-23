@@ -1,6 +1,6 @@
 # Installation
 
-Windows 10 and Windows 11 (x64) are supported. 32-bit apps are covered too.
+Windows 10 and Windows 11 (x64) are supported, and Windows 11 on ARM64 with the same installer: native ARM64 apps load an ARM64 component, while the input engine itself runs through the x64 emulation of Windows. 32-bit apps are covered too.
 
 ## Which file to download
 

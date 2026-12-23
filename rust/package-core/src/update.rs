@@ -488,6 +488,14 @@ pub fn clear_previous_known_good(root: &Path, channel: &str) -> Result<(), Strin
     write_deployment_state(root, &state)
 }
 
+/// What tsf/arm64 holds, in install order: one DLL per architecture an ARM64
+/// Windows app can have, then the registered DLL that forwards to them.
+const ARM64_TSF_DLLS: [&str; 3] = [
+    "fcitx5-tsf-arm64.dll",
+    "fcitx5-tsf-x64.dll",
+    "fcitx5-tsf.dll",
+];
+
 fn old_tsf_name(path: &Path) -> bool {
     let name = path
         .file_name()
@@ -504,7 +512,10 @@ fn validate_tsf_update_inputs(
     generation: &str,
 ) -> Result<(), String> {
     if !registered_dll_path.is_absolute()
-        || registered_dll_path.file_name() != Some(std::ffi::OsStr::new("fcitx5-tsf.dll"))
+        || !registered_dll_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name == "fcitx5-tsf.dll" || ARM64_TSF_DLLS.contains(&name))
         || registered_dll_path.parent().is_none()
     {
         return Err("registered TSF DLL path is invalid".to_owned());
@@ -988,6 +999,16 @@ pub fn install_runtime_generation(
     result.tsf_x86_old_dll_renamed = tsf_x86.old_dll_renamed;
     result.tsf_x86_old_cleanup_pending = tsf_x86.old_cleanup_pending;
     result.tsf_x86_old_cleanup_scheduled_for_reboot = tsf_x86.old_cleanup_scheduled_for_reboot;
+    let incoming_arm64 = verified_payload_root.join("tsf").join("arm64");
+    if incoming_arm64.is_dir() {
+        for name in ARM64_TSF_DLLS {
+            install_tsf_dll_generation_summary(
+                &root.join("tsf").join("arm64").join(name),
+                &incoming_arm64.join(name),
+                generation,
+            )?;
+        }
+    }
     publish_runtime_generation(root, generation, build_id)?;
     result.current_published = 1;
     Ok(result)
@@ -1139,7 +1160,7 @@ pub fn cleanup_install_leftovers(root: &Path) -> Result<InstallCleanupSummary, S
     if pending.is_dir() && fs::remove_dir_all(&pending).is_err() {
         remove_tree_or_schedule(&pending, &mut summary);
     }
-    for architecture in ["x64", "x86"] {
+    for architecture in ["x64", "x86", "arm64"] {
         let pending_tsf = cleanup_old_tsf_dlls(&root.join("tsf").join(architecture))?;
         for path in pending_tsf {
             if win32_fs_adapter::schedule_delete_on_reboot(&path).is_ok() {
