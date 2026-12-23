@@ -4,6 +4,18 @@ schema:
   name: Second probe
   version: "1"
 
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [中文, 西文]
+  - name: full_shape
+    states: [半角, 全角]
+  - name: ascii_punct
+    states: [中标, 英标]
+  - name: traditionalization
+    reset: 0
+    states: [简体, 繁体]
+
 engine:
   processors:
     - ascii_composer

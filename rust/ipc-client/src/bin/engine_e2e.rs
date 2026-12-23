@@ -26,6 +26,8 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--rime-switches`        — Rime switches change by shortcut and menu, are
+//!   kept across schemes and a killed engine, and deploying is reported.
 //! * `--rime-leave-keys`      — Enter, Shift+Enter and a Shift tap in Rime,
 //!   through an engine something else started;
 //! * `--running-engine`       — types through an engine something else started:
@@ -81,6 +83,7 @@ struct Flags {
     first_run_rime: bool,
     rime_lua: bool,
     rime_default_schema: bool,
+    rime_switches: bool,
     rime_scroll: bool,
     typing_fuzz: bool,
     chttrans: bool,
@@ -113,6 +116,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
             "--rime-default-schema" => flags.rime_default_schema = true,
+            "--rime-switches" => flags.rime_switches = true,
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             "--running-engine" => flags.running_engine = true,
@@ -584,6 +588,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.input_method_release {
         return run_input_method_release_main(engine_path);
     }
+    if flags.rime_switches {
+        return run_rime_switches_main(engine_path);
+    }
     if flags.rime_leave_keys {
         return run_rime_leave_keys_main(engine_path);
     }
@@ -863,6 +870,10 @@ use process::*;
 #[path = "engine_e2e/rime.rs"]
 mod rime;
 use rime::*;
+
+#[path = "engine_e2e/rime_switches.rs"]
+mod rime_switches;
+use rime_switches::*;
 #[path = "engine_e2e/typing.rs"]
 mod typing;
 use typing::*;
