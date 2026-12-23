@@ -1499,12 +1499,14 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                     LauncherError::Runtime(format!("launcher pipe creation failed: {error}"))
                 })?,
         );
-        if !server.verifies_client(&identity) {
-            continue;
-        }
+        // The first message has to be read before the client can be verified:
+        // only then does Windows name one that runs as administrator.
         let Some(frame_bytes) = read_frame(&server) else {
             continue;
         };
+        if !server.verifies_client(&identity) {
+            continue;
+        }
         let Some(frame) = decode_frame(&frame_bytes) else {
             continue;
         };

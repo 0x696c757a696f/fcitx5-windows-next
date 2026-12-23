@@ -162,12 +162,6 @@ pub fn process_private_usage_bytes(process_id: u32) -> Option<u64> {
 pub(super) fn process_user_sid(process_id: u32) -> Option<(Vec<u16>, bool)> {
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
     const TOKEN_QUERY: u32 = 0x0008;
-    const TOKEN_USER_CLASS: u32 = 1;
-    const TOKEN_INFORMATION_MAX_BYTES: u32 = 64 * 1024;
-    const WIN_LOCAL_SYSTEM_SID: i32 = 22;
-    const WIN_LOCAL_SERVICE_SID: i32 = 23;
-    const WIN_NETWORK_SERVICE_SID: i32 = 24;
-    const SID_STRING_MAX_WIDE_UNITS: usize = 1024;
 
     if process_id == 0 {
         return None;
@@ -188,6 +182,63 @@ pub(super) fn process_user_sid(process_id: u32) -> Option<(Vec<u16>, bool)> {
     if token_ok == 0 || token.is_null() {
         return None;
     }
+    let user = token_user_sid(token);
+    // SAFETY: `token` was returned by OpenProcessToken above.
+    unsafe {
+        CloseHandle(token);
+    }
+    user
+}
+
+/// The user behind the last message read from a server pipe, taken from the
+/// token the client connected with.
+///
+/// An ordinary process may not open the token of a process that runs as
+/// administrator, so [`process_user_sid`] cannot answer for one. Windows only
+/// knows the sender once a message has been read, and hands out a token that
+/// is good for looking at, not for acting with, when the client has more
+/// rights than this process.
+pub(super) fn pipe_client_user_sid(pipe: *mut c_void) -> Option<(Vec<u16>, bool)> {
+    const TOKEN_QUERY: u32 = 0x0008;
+
+    if pipe.is_null() || pipe == invalid_handle_value() {
+        return None;
+    }
+    // SAFETY: `pipe` is the caller's live server pipe. The impersonation is
+    // undone below before anything else runs on this thread.
+    if unsafe { ImpersonateNamedPipeClient(pipe) } == 0 {
+        return None;
+    }
+    let mut token = std::ptr::null_mut();
+    // SAFETY: opens this thread's token with the process's own rights;
+    // `token` is a valid out pointer.
+    let token_ok = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &mut token) };
+    // SAFETY: takes no pointers and ends the impersonation started above.
+    if unsafe { RevertToSelf() } == 0 {
+        // Going on with someone else's identity is worse than stopping.
+        std::process::abort();
+    }
+    if token_ok == 0 || token.is_null() {
+        return None;
+    }
+    let user = token_user_sid(token);
+    // SAFETY: `token` was returned by OpenThreadToken above.
+    unsafe {
+        CloseHandle(token);
+    }
+    user
+}
+
+/// The user SID of a token opened for query, and whether it is a service
+/// account. The caller keeps ownership of `token`.
+fn token_user_sid(token: *mut c_void) -> Option<(Vec<u16>, bool)> {
+    const TOKEN_USER_CLASS: u32 = 1;
+    const TOKEN_INFORMATION_MAX_BYTES: u32 = 64 * 1024;
+    const WIN_LOCAL_SYSTEM_SID: i32 = 22;
+    const WIN_LOCAL_SERVICE_SID: i32 = 23;
+    const WIN_NETWORK_SERVICE_SID: i32 = 24;
+    const SID_STRING_MAX_WIDE_UNITS: usize = 1024;
+
     let mut required = 0_u32;
     // SAFETY: The initial zero-length query asks Windows for the required
     // buffer size. `required` is writable.
@@ -201,10 +252,6 @@ pub(super) fn process_user_sid(process_id: u32) -> Option<(Vec<u16>, bool)> {
         );
     }
     if required == 0 || required > TOKEN_INFORMATION_MAX_BYTES {
-        // SAFETY: `token` was returned by OpenProcessToken above.
-        unsafe {
-            CloseHandle(token);
-        }
         return None;
     }
     let mut buffer = vec![0_u8; required as usize];
@@ -219,10 +266,6 @@ pub(super) fn process_user_sid(process_id: u32) -> Option<(Vec<u16>, bool)> {
             &mut required,
         )
     };
-    // SAFETY: `token` was returned by OpenProcessToken above.
-    unsafe {
-        CloseHandle(token);
-    }
     if info_ok == 0 {
         return None;
     }
@@ -344,11 +387,36 @@ pub(super) fn process_identity_with_executable_file(
     executable_final_path_output: *mut u16,
     executable_final_path_capacity: usize,
 ) -> Fcitx5WindowsCommonProcessExecutableIdentity {
+    process_identity_with_executable_file_of(
+        process_id,
+        process_user_sid(process_id),
+        user_sid_output,
+        user_sid_capacity,
+        executable_path_output,
+        executable_path_capacity,
+        executable_final_path_output,
+        executable_final_path_capacity,
+    )
+}
+
+/// Like [`process_identity_with_executable_file`], for a caller that already
+/// knows the process's user.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn process_identity_with_executable_file_of(
+    process_id: u32,
+    user: Option<(Vec<u16>, bool)>,
+    user_sid_output: *mut u16,
+    user_sid_capacity: usize,
+    executable_path_output: *mut u16,
+    executable_path_capacity: usize,
+    executable_final_path_output: *mut u16,
+    executable_final_path_capacity: usize,
+) -> Fcitx5WindowsCommonProcessExecutableIdentity {
     let session = process_session_id(process_id);
     if session.status == 0 {
         return Fcitx5WindowsCommonProcessExecutableIdentity::default();
     }
-    let Some((user_sid, service_account)) = process_user_sid(process_id) else {
+    let Some((user_sid, service_account)) = user else {
         return Fcitx5WindowsCommonProcessExecutableIdentity::default();
     };
     let Some(executable_path) = process_image_path(process_id) else {

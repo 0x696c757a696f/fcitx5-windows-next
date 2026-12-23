@@ -585,14 +585,17 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
     };
     const auto serveClient = [&](HANDLE pipe) {
         platform::ProcessIdentity clientIdentity;
-        if (ipc::verifyPipeClient(pipe, identity, &clientIdentity)) {
+        std::vector<std::uint8_t> request;
+        // The first message has to be read before the client can be verified:
+        // only then does Windows name one that runs as administrator.
+        if (readFrame(pipe, request, stopEvent) &&
+            ipc::verifyPipeClient(pipe, identity, &clientIdentity)) {
             const std::uint64_t connectionId =
                 nextConnectionId.fetch_add(1, std::memory_order_relaxed);
             // E4-3: one Rust-owned session per connection
             // (handshake completion + last accepted request id).
             void* session = fcitx5_engine_core_session_create();
-            std::vector<std::uint8_t> request;
-            while (readFrame(pipe, request, stopEvent)) {
+            do {
                 auto response = handleRequest(request, engineEpoch, nextResponseId, clientIdentity,
                                               connectionId, session, dispatcher, presentation,
                                               identity, uiExecutable, settingsExecutables);
@@ -600,7 +603,7 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
                     !transfer(pipe, true, response.data(), response.size(), 100, stopEvent)) {
                     break;
                 }
-            }
+            } while (readFrame(pipe, request, stopEvent));
             fcitx5_engine_core_session_destroy(session);
             notificationEvents().erase(connectionId);
             dispatcher.forgetConnection(connectionId);
