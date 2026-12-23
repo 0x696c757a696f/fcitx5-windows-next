@@ -31,6 +31,20 @@ A grammar model makes whole sentences more accurate. Download one under **Gramma
 
 Choose **Redeploy** after editing YAML files by hand. The right-click menu of the taskbar icon also has scheme switching, redeploy and sync.
 
+### Scheme icons
+
+A scheme can bring its own taskbar icon, written the way Weasel reads it, under the scheme's `schema:`:
+
+```yaml
+schema:
+  schema_id: my_scheme
+  name: My scheme
+  icon: icons/zh.ico        # Chinese mode
+  ascii_icon: icons/en.ico  # English mode, optional
+```
+
+Paths are relative to your Rime folder, then to the Rime data that ships with the program. Only `.ico` files of at most 1 MB are used. A scheme without icons shows 中 and 英. Redeploy and switch scheme once to see the change.
+
 ## Common situations
 
 - **A change has no effect**: choose **Redeploy**, and check that the file is in the user folder and not in the program folder.

@@ -5,6 +5,7 @@
 #include "key_event.h"
 #include "protocol_ffi.h"
 #include "runtime_identity.h"
+#include "status_icon.h"
 #include <fcitx5_windows/release_identity.h>
 
 #include <fcitx-utils/capabilityflags.h>
@@ -1663,6 +1664,19 @@ bool typesLatinLetters(Instance& instance, InputContext& context, const std::str
     return engine->subModeIcon(*entry, context).rfind("fcitx_rime_latin", 0) == 0;
 }
 
+// The current Rime schema's display name. fcitx5-rime's sub-mode names the
+// Latin mode while that is on, but the long text of its status action, the
+// one that carries the schema menu, always names the schema.
+std::string schemaNameFor(InputContext& context, std::string_view inputMethodId) {
+    if (inputMethodId != "rime")
+        return {};
+    for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
+        if (action && !action->isSeparator() && action->menu())
+            return action->longText(&context);
+    }
+    return {};
+}
+
 std::string statusAreaPayload(Instance& instance, InputContext& context) {
     const InputMethodStatus status = inputMethodStatusFor(instance, &context);
     std::string subMode;
@@ -1673,8 +1687,12 @@ std::string statusAreaPayload(Instance& instance, InputContext& context) {
     std::string payload = "im\t" + statusAreaField(status.id) + '\t' +
                           statusAreaField(status.name) + '\t' + statusAreaField(status.nativeName) +
                           '\t' + statusAreaField(status.shortLabel) + '\n';
-    payload += "mode\t" + statusAreaField(subMode) + '\t' +
-               (typesLatinLetters(instance, context, status.id) ? "1" : "0") + '\n';
+    const bool latin = typesLatinLetters(instance, context, status.id);
+    payload += "mode\t" + statusAreaField(subMode) + '\t' + (latin ? "1" : "0") + '\n';
+    if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id), latin);
+        !icon.empty()) {
+        payload += "icon\t" + statusAreaField(icon) + '\n';
+    }
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;

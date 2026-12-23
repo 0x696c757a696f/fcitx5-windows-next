@@ -370,6 +370,7 @@ pub struct StatusAreaItem {
 /// im\t<id>\t<name>\t<native name>\t<short label>
 /// mode\t<sub-mode text>\t<1 when typing Latin letters, else 0>
 /// item\t<action id>\t<flags: 1 separator, 2 checked>\t<text>
+/// icon\t<absolute path of an .ico file for the current state>
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StatusArea {
@@ -379,6 +380,9 @@ pub struct StatusArea {
     pub short_label: String,
     pub sub_mode: String,
     pub latin: bool,
+    /// The input method's own icon for its current state, as the absolute
+    /// path of an `.ico` file; empty when it has none.
+    pub icon: String,
     pub items: Vec<StatusAreaItem>,
 }
 
@@ -401,6 +405,7 @@ impl StatusArea {
                     area.sub_mode = (*sub_mode).to_owned();
                     area.latin = *latin == "1";
                 }
+                ["icon", path, ..] => area.icon = (*path).to_owned(),
                 ["item", id, flags, text, ..] => {
                     let (Ok(id), Ok(flags)) = (id.parse::<u32>(), flags.parse::<u32>()) else {
                         continue;
@@ -440,6 +445,9 @@ impl StatusArea {
             clean(&self.sub_mode),
             u8::from(self.latin)
         );
+        if !self.icon.is_empty() {
+            out.push_str(&format!("icon\t{}\n", clean(&self.icon)));
+        }
         for item in &self.items {
             let flags = if item.separator {
                 Self::ITEM_SEPARATOR

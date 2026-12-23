@@ -2186,12 +2186,13 @@ impl Fcitx5TsfService {
         if update != ModeUpdate::Query
             && previous.is_some_and(|previous| previous.hint_text() != status.hint_text())
         {
-            self.show_mode_hint(&status.hint_text(), caret);
+            let icon = (!status.icon.is_empty()).then_some(status.icon.as_str());
+            self.show_mode_hint(&status.hint_text(), icon, caret);
         }
         true
     }
 
-    fn show_mode_hint(&self, text: &str, caret: Option<protocol::CaretRect>) {
+    fn show_mode_hint(&self, text: &str, icon: Option<&str>, caret: Option<protocol::CaretRect>) {
         let Some(caret) = caret.or_else(mode_hint::gui_thread_caret) else {
             return;
         };
@@ -2200,7 +2201,7 @@ impl Fcitx5TsfService {
             runtime.mode_hint = mode_hint::ModeHint::new();
         }
         if let Some(hint) = &runtime.mode_hint {
-            hint.show(text, caret);
+            hint.show(text, icon, caret);
         }
     }
 

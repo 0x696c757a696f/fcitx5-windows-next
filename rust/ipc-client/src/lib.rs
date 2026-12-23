@@ -367,6 +367,40 @@ impl EngineClient {
         })
     }
 
+    /// What the taskbar indicator shows for `context_id`: the input method,
+    /// its mode, its own icon and its menu.
+    pub fn status_area(&mut self, context_id: u64) -> Option<protocol::StatusArea> {
+        let timeout = Duration::from_millis(u64::from(COLD_START_DEADLINE_MS));
+        if !self.connect(timeout) || !self.handshake(timeout) {
+            return None;
+        }
+        let request_id = next_request_id();
+        let request = protocol::StatusAreaRequest {
+            metadata: protocol::Metadata {
+                request_id,
+                engine_epoch: self.engine_epoch,
+                session_id: self.session_id,
+                context_id,
+                ..protocol::Metadata::default()
+            },
+            activate: 0,
+        };
+        let request_bytes = protocol::encode_status_area_request(&request)?;
+        let response = self.transact(request_bytes, timeout).and_then(|bytes| {
+            let frame = protocol::decode_frame(&bytes)?;
+            protocol::decode_status_area_response(&frame)
+        });
+        let Some(response) = response.filter(|response| {
+            response.status == protocol::Status::Ok && response.metadata.response_to == request_id
+        }) else {
+            self.disconnect();
+            return None;
+        };
+        Some(protocol::StatusArea::parse(
+            std::str::from_utf8(&response.payload).ok()?,
+        ))
+    }
+
     /// Reads (`ConfigOperation::Get`) or writes one Fcitx configuration of the
     /// running engine. Returns the response payload, empty for a write, or
     /// `None` when the engine is unreachable or refused the request.
