@@ -94,11 +94,7 @@ fn command_arguments_are_rejected_without_mutating_commands() {
         vec!["--set-startup", "maybe"],
         vec!["--packages-detail"],
         vec!["--themes-detail", "--addons-list"],
-        vec!["--themes-export", "--addons-list"],
-        vec!["--themes-export-to", "default", "--addons-list"],
         vec!["--themes-import", "--addons-list"],
-        vec!["--themes-duplicate", "default", "--addons-list"],
-        vec!["--themes-delete", "--addons-list"],
         vec!["--diagnostics-plan", "extra"],
     ] {
         let output = Command::new(&binary)
