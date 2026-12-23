@@ -43,19 +43,19 @@ foreach ($root in @($sources, $buildRoot, $stage)) {
 
 $sourcePins = @(
   @{ Name = 'fcitx5'; Url = 'https://github.com/fcitx/fcitx5.git'; Commit = 'bb831a7d19bfee235f6c824d319b66c88ef39a27' },
-  @{ Name = 'libime'; Url = 'https://github.com/fcitx/libime.git'; Commit = '7bb7094b6eab4e716a33f0830a2975aa3c65fcff' },
+  @{ Name = 'libime'; Url = 'https://github.com/fcitx/libime.git'; Commit = '22bc7463979b1c50bce5bafdf368f0bd97c587a8' },
   @{ Name = 'fcitx5-chinese-addons'; Url = 'https://github.com/fcitx/fcitx5-chinese-addons.git'; Commit = '43627b73171d2f6fa235d925549971d82bf357f4' },
   @{ Name = 'fcitx5-rime'; Url = 'https://github.com/fcitx/fcitx5-rime.git'; Commit = '6ba1fa41f281b89f8b2e5596816af5bba6171c3c' },
   @{ Name = 'fcitx5-lua'; Url = 'https://github.com/fcitx/fcitx5-lua.git'; Commit = '89340b5b1aed638f3913e61bbf085b3d2b42c2c3' },
   @{ Name = 'fcitx5-unikey'; Url = 'https://github.com/fcitx/fcitx5-unikey.git'; Commit = '722076b755bfcc49d677c3316d7fdf26623d85b6' },
-  @{ Name = 'librime'; Url = 'https://github.com/rime/librime.git'; Commit = 'b15f0138b7d2b535630115df5318d4485603696c' },
+  @{ Name = 'librime'; Url = 'https://github.com/rime/librime.git'; Commit = 'd7292702c7177d080fca037bb372146c5fb4df5b' },
   @{ Name = 'librime-lua'; Url = 'https://github.com/hchunhui/librime-lua.git'; Commit = 'e4f42df4b6fe12c448926cf6d0a46fe594d92d9f' },
   @{ Name = 'librime-octagram'; Url = 'https://github.com/lotem/librime-octagram.git'; Commit = '57d18b9f58e5284bd891d559f6bdd16cf60341e9' },
   @{ Name = 'librime-proto'; Url = 'https://github.com/lotem/librime-proto.git'; Commit = '657a923cd4c333e681dc943e6894e6f6d42d25b4' },
   @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' },
   # The Rime data shipped with the program: 白霜拼音, whose default.yaml makes
   # it Rime's default scheme. Other schemes are downloaded from Settings.
-  @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = 'c3618f22c208846f9f73ef145e9659be29f0d9b4' }
+  @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = 'ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f' }
 )
 
 $patchPins = @(
