@@ -14,7 +14,7 @@ interface IProfiles {
   [PreserveSig] int ChangeCurrentLanguage(ushort lang);
 }
 public static class Probe {
-  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public ushort vk; public ushort scan; public uint flags; public uint time; public IntPtr extra; public long pad; }
+  [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public ushort vk; [FieldOffset(10)] public ushort scan; [FieldOffset(12)] public uint flags; }
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
