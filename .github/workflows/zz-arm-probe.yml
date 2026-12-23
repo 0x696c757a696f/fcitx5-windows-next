@@ -36,8 +36,8 @@ jobs:
           type nul > empty.c
           cl /nologo /c /Fo:empty-arm64.obj empty.c
           cl /nologo /c /arm64EC /Fo:empty-x64.obj empty.c
-          link /nologo /lib /machine:arm64 /def:arm64.def /out:arm64.lib
-          link /nologo /lib /machine:arm64ec /def:x64.def /out:x64.lib
+          lib /nologo /machine:arm64 /def:arm64.def /out:arm64.lib
+          lib /nologo /machine:arm64ec /def:x64.def /out:x64.lib
           link /nologo /dll /noentry /machine:arm64x /defArm64Native:arm64.def /def:x64.def empty-arm64.obj empty-x64.obj arm64.lib x64.lib /out:forward.dll
           dir *.dll *.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
