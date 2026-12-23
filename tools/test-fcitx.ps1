@@ -270,8 +270,24 @@ default = "rime"
   New-Item -ItemType Directory -Force -Path $rimeUserDirectory | Out-Null
   Get-ChildItem -LiteralPath (Join-Path $repoRoot 'tests/fixtures/rime-lua') -File |
     Copy-Item -Destination $rimeUserDirectory -Force
+  # The first start with an empty profile is the one a new user waits for:
+  # Rime compiles its dictionaries then. Both timings are printed so the cost
+  # of that first deployment stays visible in the log.
+  $firstStart = [Diagnostics.Stopwatch]::StartNew()
   & $engine --set-input-method rime
   if ($LASTEXITCODE -ne 0) { throw 'Could not select Rime in the isolated profile.' }
+  $firstStart.Stop()
+  $secondStart = [Diagnostics.Stopwatch]::StartNew()
+  & $engine --set-input-method rime
+  if ($LASTEXITCODE -ne 0) { throw 'Could not select Rime on the second start.' }
+  $secondStart.Stop()
+  $rimeBuild = Join-Path $rimeUserDirectory 'build'
+  $rimeBuildFiles = @(Get-ChildItem -LiteralPath $rimeBuild -File -ErrorAction SilentlyContinue)
+  Write-Host ('rime-first-start-ms={0} rime-second-start-ms={1} rime-build-files={2} rime-build-kib={3}' -f
+    $firstStart.ElapsedMilliseconds, $secondStart.ElapsedMilliseconds, $rimeBuildFiles.Count,
+    [int](($rimeBuildFiles | Measure-Object Length -Sum).Sum / 1024))
+  $rimeBuildFiles | Sort-Object Length -Descending | Select-Object -First 8 |
+    ForEach-Object { Write-Host ('  {0} {1} KiB' -f $_.Name, [int]($_.Length / 1024)) }
   # Rime was built with the build machine's rime-data directory compiled in.
   # Hide it while Rime runs, so the test fails if the engine still reads it
   # instead of the rime-data next to the installed runtime, as on a user's

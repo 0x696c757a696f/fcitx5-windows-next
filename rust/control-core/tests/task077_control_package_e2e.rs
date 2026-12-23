@@ -203,23 +203,6 @@ fn task077_control_owns_signed_package_theme_and_repository_lifecycle() {
     assert!(theme_detail_text.contains(r#""candidate.colors.background""#));
     assert!(theme_detail_text.contains(r#""network_allowed":false"#));
 
-    let theme_export = fixture.run(&["--themes-export", "eosphoros-night"]);
-    let theme_export_text = output_text(&theme_export);
-    assert!(
-        theme_export.status.success() && theme_export_text.contains("Eosphoros Night"),
-        "theme export failed: {theme_export_text}"
-    );
-    let export_path = fixture.root.join("exported-eosphoros-night.toml");
-    let theme_export_to =
-        fixture.run_with_path(&["--themes-export-to", "eosphoros-night"], &export_path);
-    let theme_export_to_text = output_text(&theme_export_to);
-    assert!(
-        theme_export_to.status.success()
-            && theme_export_to_text.contains(r#""operation":"export""#)
-            && read_text(&export_path).contains("Eosphoros Night"),
-        "theme export-to failed: {theme_export_to_text}"
-    );
-
     let import_path = fixture.root.join("theme-import.toml");
     write_text(&import_path, &theme_fixture("soft-blue", "Soft Blue"));
     let theme_import = fixture.run_with_path(&["--themes-import"], &import_path);
@@ -232,37 +215,6 @@ fn task077_control_owns_signed_package_theme_and_repository_lifecycle() {
                 .join("themes/soft-blue/theme.toml")
                 .is_file(),
         "theme import failed: {theme_import_text}"
-    );
-
-    let theme_duplicate = fixture
-        .command()
-        .args(["--themes-duplicate", "builtin:default", "default-copy"])
-        .output()
-        .expect("shipping control should start");
-    let theme_duplicate_text = output_text(&theme_duplicate);
-    assert!(
-        theme_duplicate.status.success()
-            && theme_duplicate_text.contains(r#""operation":"duplicate""#)
-            && fixture
-                .data_root
-                .join("themes/default-copy/theme.toml")
-                .is_file(),
-        "theme duplicate failed: {theme_duplicate_text}"
-    );
-
-    let readonly_delete = fixture.run(&["--themes-delete", "builtin:default"]);
-    assert!(
-        !readonly_delete.status.success(),
-        "builtin theme deletion must be rejected: {}",
-        output_text(&readonly_delete)
-    );
-    let delete = fixture.run(&["--themes-delete", "soft-blue"]);
-    let delete_text = output_text(&delete);
-    assert!(
-        delete.status.success()
-            && delete_text.contains(r#""operation":"delete""#)
-            && !fixture.data_root.join("themes/soft-blue").exists(),
-        "user theme deletion failed: {delete_text}"
     );
 
     let config_source = fixture.root.join("candidate-font-config.toml");

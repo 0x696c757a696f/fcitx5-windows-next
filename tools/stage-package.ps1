@@ -32,7 +32,7 @@ $required = @(
   (Join-Path $x64 'fcitx5-config.exe'), (Join-Path $x64 'fcitx5-control.exe'),
   (Join-Path $x64 'fcitx5-launcher.exe'), (Join-Path $x64 'fcitx5-ui.exe'),
   (Join-Path $x64 'fcitx5-package.exe'), (Join-Path $x64 'fcitx5-downloader.exe'),
-  (Join-Path $x64 'fcitx5-deployer.exe'), (Join-Path $x64 'fcitx5-provider.exe'),
+  (Join-Path $x64 'fcitx5-deployer.exe'),
   (Join-Path $x64 'fcitx5-updater.exe'),
   $bootstrap,
   (Join-Path $x64 'fcitx5-release-pqc-signer.exe'),
@@ -166,7 +166,7 @@ $bin = Join-Path $root 'bin'
 foreach ($name in @('fcitx5-config.exe', 'fcitx5-control.exe', 'fcitx5-launcher.exe',
                      'fcitx5-ui.exe', 'fcitx5-register.exe', 'fcitx5-package.exe',
                      'fcitx5-downloader.exe', 'fcitx5-deployer.exe',
-                     'fcitx5-provider.exe', 'fcitx5-updater.exe')) {
+                     'fcitx5-updater.exe')) {
   Copy-Item -LiteralPath (Join-Path $x64 $name) -Destination $bin -Force
 }
 foreach ($name in @('Start Fcitx5.exe', 'Fcitx5 Settings.exe',
