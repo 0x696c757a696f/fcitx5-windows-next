@@ -2,7 +2,7 @@ name: Leave Probe
 on:
   push:
     branches: [claude/project-thread-ks1o8g]
-    paths: ['.github/workflows/leave-probe.yml', 'tools/test-app-typing.ps1', 'tools/*uwp-text-box*', 'tools/uwp-text-box/**', 'rust/tsf/**', 'rust/register-core/**']
+    paths: ['.github/workflows/leave-probe.yml', 'tools/test-app-typing.ps1', 'tools/*uwp-text-box*', 'tools/uwp-text-box/**', 'rust/tsf/**', 'rust/windows-common-core/**', 'rust/register-core/**']
 permissions:
   contents: read
 defaults:
@@ -73,4 +73,4 @@ jobs:
           $brave = Get-ChildItem "$env:RUNNER_TEMP/brave" -Recurse -Filter brave.exe | Select-Object -First 1
           $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
           $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-          ./tools/test-app-typing.ps1 -Browser $edge, $chrome, $brave.FullName -Firefox 'C:\Program Files\Mozilla Firefox\firefox.exe'
+          ./tools/test-app-typing.ps1 -Browser $edge, $chrome, $brave.FullName -Firefox 'C:\Program Files\Mozilla Firefox\firefox.exe' -Only 'Store app'

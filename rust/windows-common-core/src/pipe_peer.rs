@@ -5,6 +5,21 @@
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
+fn note(step: u32) {
+    use std::io::Write;
+    let error = std::io::Error::last_os_error();
+    let Some(path) = std::env::var_os("FCITX5_TSF_TRACE_PATH") else {
+        return;
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "peer check stopped at {step}: {error}");
+    }
+}
+
 pub(super) fn verify_pipe_server_peer(
     pipe: *mut c_void,
     current_service_account: bool,
@@ -24,9 +39,11 @@ pub(super) fn verify_pipe_server_peer(
         current_secure_desktop,
         current_user_sid,
     ) {
+        note(1);
         return false;
     }
     let Some(server_process_id) = pipe_server_process_id(pipe) else {
+        note(2);
         return false;
     };
     let query = process_identity_with_executable_file(
@@ -39,6 +56,7 @@ pub(super) fn verify_pipe_server_peer(
         0,
     );
     if query.status == 0 || query.user_sid_len == 0 || query.executable_path_len == 0 {
+        note(3);
         return false;
     }
     let mut server_user_sid = vec![0_u16; query.user_sid_len];
@@ -61,9 +79,11 @@ pub(super) fn verify_pipe_server_peer(
         || filled.user_sid_len != server_user_sid.len()
         || filled.executable_path_len != server_executable_path.len()
     {
+        note(4);
         return false;
     }
     let Ok(server_user_sid) = String::from_utf16(&server_user_sid) else {
+        note(5);
         return false;
     };
     if !same_principal_and_session(
@@ -73,6 +93,7 @@ pub(super) fn verify_pipe_server_peer(
         current_session_id,
         current_user_sid,
     ) {
+        note(6);
         return false;
     }
     if policy_mode == POLICY_DEVELOPMENT_SAME_USER_SESSION {
@@ -84,20 +105,28 @@ pub(super) fn verify_pipe_server_peer(
         || filled.executable_final_path_len == 0
         || filled.executable_final_path_len > server_final_path.len()
     {
+        note(7);
         return false;
     }
     server_final_path.truncate(filled.executable_final_path_len);
     let Ok(server_final_path) = String::from_utf16(&server_final_path) else {
+        note(8);
         return false;
     };
     let Some((expected, expected_final_path)) =
         executable_file_identity_owned(expected_executable_path)
     else {
+        note(9);
         return false;
     };
     let Ok(expected_final_path) = String::from_utf16(&expected_final_path) else {
+        note(10);
         return false;
     };
+    note(
+        100 + u32::from(filled.executable_file_contains_reparse_point)
+            + 10 * u32::from(expected.contains_reparse_point),
+    );
     executable_files_match(
         filled.executable_file_volume_serial_number,
         filled.executable_file_index_high,

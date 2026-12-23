@@ -4,7 +4,9 @@ param(
   [string[]] $Browser = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"),
   [string] $Firefox = '',
   # Store apps to type into: a name, then the address that opens the app.
-  [hashtable] $StoreApp = @{}
+  [hashtable] $StoreApp = @{},
+  # Only the programs with these names.
+  [string[]] $Only
 )
 
 # Types into real programs through the installed input method, the way a
@@ -262,6 +264,10 @@ $modern['Store app'] = & (Join-Path $PSScriptRoot 'install-uwp-text-box.ps1') `
   -OutputDirectory (Join-Path $work 'store-app')
 $apps['Store app'] = $null
 
+if ($Only) {
+  foreach ($name in @($apps.Keys | Where-Object { $Only -notcontains $_ })) { $apps.Remove($name) }
+}
+
 [AppTyping]::UseInputMethod()
 $failures = @()
 foreach ($app in $apps.Keys) {
@@ -271,6 +277,10 @@ foreach ($app in $apps.Keys) {
   $script:box = $null
   $opened = $null
   if ($modern.Contains($app)) {
+    # A Store app can only write to its own folder.
+    if ($modern[$app] -match '^shell:AppsFolder\\(.+)!') {
+      $trace = Join-Path $env:LOCALAPPDATA "Packages\$($Matches[1])\LocalState\trace.txt"
+    }
     $opened = Open-ModernApp $modern[$app]
   } else {
     & $apps[$app]
