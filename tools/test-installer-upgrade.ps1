@@ -100,7 +100,20 @@ try {
     throw 'The online installer still carries the data files.'
   }
 
+  # The data must be one file on disk, named at the top level and in the
+  # current generation.
+  function Assert-SharedData([string] $Generation) {
+    foreach ($relative in @('lib/libime/zh_CN.lm', 'share/rime-data/default.yaml')) {
+      $names = @(& fsutil.exe hardlink list (Join-Path $installRoot "runtime/$Generation/$relative"))
+      if ($LASTEXITCODE -ne 0 -or
+          @($names | Where-Object { $_ -notmatch '\\runtime\\' }).Count -ne 1) {
+        throw "$relative takes disk space twice in generation ${Generation}: $names"
+      }
+    }
+  }
+
   Invoke-Setup $installerA (Join-Path $work 'install-a.log')
+  Assert-SharedData $generationA
 
   # The sign-in entry starts the top-level launcher, which hands over to the
   # generation copy so nothing long-running holds the top-level bin open.
@@ -136,6 +149,8 @@ try {
       throw "The new generation has no $relative."
     }
   }
+
+  Assert-SharedData $generationB
 
   $launcherB = [IO.Path]::GetFullPath(
     (Join-Path $installRoot "runtime/$generationB/bin/fcitx5-launcher.exe"))

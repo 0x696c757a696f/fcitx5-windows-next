@@ -359,11 +359,11 @@ std::vector<std::uint8_t> handleRequest(
         FcitxKeyRequestC request{};
         std::vector<std::uint8_t> requestStrings;
         engine::RuntimeResult runtimeResult;
-        const auto timeout = std::chrono::milliseconds(
-            fcitx5_engine_core_key_request_timeout_ms(frame.metadata.revision));
-        if (!decodeMessage(frame, fcitx5_protocol_core_decode_key_request, request,
-                           requestStrings) ||
-            !dispatcher.processKey(engine::ClientContextKey{clientIdentity.processId, connectionId,
+        if (!decodeMessage(frame, fcitx5_protocol_core_decode_key_request, request, requestStrings))
+            return {};
+        const auto timeout = std::chrono::milliseconds(fcitx5_engine_core_key_request_timeout_ms(
+            frame.metadata.revision, request.virtualKey, request.keyFlags));
+        if (!dispatcher.processKey(engine::ClientContextKey{clientIdentity.processId, connectionId,
                                                             request.metadata.contextId},
                                    request, runtimeResult, timeout))
             return {};
@@ -528,6 +528,9 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
     engine::FcitxDispatcher dispatcher;
     if (const char* delay = std::getenv("FCITX5_TEST_DISPATCH_DELAY_MS"); delay) {
         dispatcher.setTestDispatchDelay(static_cast<std::uint32_t>(std::atoi(delay)));
+    }
+    if (const char* idle = std::getenv("FCITX5_TEST_INPUT_METHOD_IDLE_MS"); idle) {
+        dispatcher.setTestInputMethodIdleTime(static_cast<std::uint32_t>(std::atoi(idle)));
     }
     if (!dispatcher.start(safeMode))
         return 5;

@@ -1,0 +1,74 @@
+diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
+--- a/src/rimeengine.cpp
++++ b/src/rimeengine.cpp
+@@ -371,6 +371,9 @@ void RimeEngine::setSubConfig(const std::string &path,
+                               const RawConfig & /*unused*/) {
+     if (path == "deploy") {
+         deploy();
++    } else if (path == "deploy-default") {
++        useDefaultSchema();
++        deploy();
+     } else if (path == "sync") {
+         sync(/*userTriggered=*/true);
+     }
+@@ -681,6 +684,23 @@ void RimeEngine::deploy() {
+     rimeStart(true);
+ }
+ 
++// Lets new sessions start with the first schema of the list again. librime
++// prefers the schema picked last, and a snapshot would pick it once more.
++void RimeEngine::useDefaultSchema() {
++    releaseAllSession();
++    instance_->inputContextManager().foreach([this](InputContext *ic) {
++        if (auto *state = this->state(ic)) {
++            state->forgetSnapshot();
++        }
++        return true;
++    });
++    RimeConfig user = {nullptr};
++    if (api_->user_config_open("user", &user)) {
++        api_->config_set_string(&user, "var/previously_selected_schema", "");
++        api_->config_close(&user);
++    }
++}
++
+ void RimeEngine::sync(bool userTriggered) {
+     RIME_DEBUG() << "Rime Sync user data";
+     releaseAllSession(true);
+diff --git a/src/rimeengine.h b/src/rimeengine.h
+--- a/src/rimeengine.h
++++ b/src/rimeengine.h
+@@ -176,6 +176,7 @@ private:
+                                         const char *messageValue);
+ 
+     void deploy();
++    void useDefaultSchema();
+     void sync(bool userTriggered);
+     void updateSchemaMenu();
+     void updateActionsForSchema(const std::string &schema);
+diff --git a/src/rimestate.cpp b/src/rimestate.cpp
+--- a/src/rimestate.cpp
++++ b/src/rimestate.cpp
+@@ -490,6 +490,11 @@ void RimeState::snapshot() {
+     });
+ }
+ 
++void RimeState::forgetSnapshot() {
++    savedCurrentSchema_.clear();
++    savedOptions_.clear();
++}
++
+ std::vector<std::string> RimeState::snapshotOptions(const std::string &schema) {
+     if (schema.empty()) {
+         return {};
+diff --git a/src/rimestate.h b/src/rimestate.h
+--- a/src/rimestate.h
++++ b/src/rimestate.h
+@@ -51,6 +51,7 @@ public:
+     RimeSessionId session(bool requestNewSession = true);
+ 
+     void snapshot();
++    void forgetSnapshot();
+     void restore();
+     std::string currentSchema();
+     void addChangedOption(std::string_view option);

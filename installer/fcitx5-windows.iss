@@ -70,32 +70,27 @@ SignedUninstaller=yes
 #define RuntimeStageDir StageDir + "\runtime\" + ReleaseGeneration
 
 [Files]
-#ifdef OnlineInstaller
-; Programs and libraries only: the data files come from the installed copy
-; or the data pack (fcitx5-updater --complete-data-pack). Both copies of a
-; program are sourced from the runtime tree, so each is stored once.
+; Programs and libraries exist twice, at the top level and in the runtime
+; generation, so an update can replace one while the other runs. Both copies
+; are sourced from the runtime tree, so Setup stores each once. The data files
+; (lib and share except libraries) exist once: fcitx5-updater links them into
+; the generation after the last entry.
 Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\data-pack.txt,\bin,\bin\*,\lib,\lib\*,\share,\share\*,\runtime,\runtime\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\*"; DestDir: "{app}\runtime\{#ReleaseGeneration}"; Excludes: "portable.flag,\lib,\lib\*,\share,\share\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\runtime\{#ReleaseGeneration}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef OnlineInstaller
+; The data files come from the installed copy or the data pack.
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
+#else
+Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\arm64\*.dll"; DestDir: "{tmp}\Fcitx5Tsf\arm64"; Flags: deleteafterinstall; Check: IsArm64
 ; Last, so every program it needs is already written.
 Source: "{#StageDir}\data-pack.txt"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: CompleteDataPack
-#else
-; The top-level bin, lib and share trees are byte-identical copies of the
-; runtime generation. Source them from the runtime tree so the compiler stores
-; each file only once instead of compressing the payload twice.
-Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,\bin,\bin\*,\lib,\lib\*,\share,\share\*,tsf\x64\fcitx5-tsf.dll,tsf\x64\fcitx5-tsf.generation,tsf\x86\fcitx5-tsf.dll,tsf\x86\fcitx5-tsf.generation,\tsf\arm64,\tsf\arm64\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
-Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
-Source: "{#StageDir}\tsf\arm64\*.dll"; DestDir: "{tmp}\Fcitx5Tsf\arm64"; Flags: deleteafterinstall; Check: IsArm64
-#endif
 
 [Icons]
 Name: "{group}\Fcitx5 Settings"; Filename: "{app}\bin\fcitx5-config.exe"
@@ -133,10 +128,10 @@ Filename: "{app}\bin\fcitx5-register.exe"; Parameters: "--unregister --dll ""{ap
 ; fcitx5-updater writes the TSF DLLs, so the uninstall log does not list them.
 Type: filesandordirs; Name: "{app}\tsf"
 Type: filesandordirs; Name: "{app}\pending-delete"
-#ifdef OnlineInstaller
-; The data files are written by the data pack step, not by Setup, so the
-; uninstall log does not list them.
+; Nor the data files that it links into the runtime generation.
 Type: filesandordirs; Name: "{app}\runtime"
+#ifdef OnlineInstaller
+; Here the data pack step writes the top-level data files as well.
 Type: filesandordirs; Name: "{app}\share"
 Type: filesandordirs; Name: "{app}\lib"
 #endif
@@ -323,16 +318,21 @@ begin
     DataPackDownloadPage.Hide;
   end;
 end;
+#endif
 
 { Runs before the [Run] entries: puts the data in place, checks every file
-  against data-pack.txt and copies it into the new runtime generation. A
+  against data-pack.txt and links it into the new runtime generation. A
   failure here aborts Setup and rolls the installed files back. }
 procedure CompleteDataPack;
 var
-  Extracted, Parameters: String;
+#ifdef OnlineInstaller
+  Extracted: String;
+#endif
+  Parameters: String;
   ResultCode: Integer;
 begin
   Parameters := '--complete-data-pack "' + ExpandConstant('{app}') + '"';
+#ifdef OnlineInstaller
   if DataPackArchive <> '' then
   begin
     WizardForm.StatusLabel.Caption := 'Extracting the dictionaries and language data...';
@@ -340,13 +340,13 @@ begin
     ExtractArchive(DataPackArchive, Extracted, '', True, nil);
     Parameters := Parameters + ' "' + Extracted + '"';
   end;
+#endif
   if not Exec(ExpandConstant('{app}\bin\fcitx5-updater.exe'), Parameters, '', SW_HIDE,
       ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
     RaiseException('The dictionaries and language data could not be installed (' +
       IntToStr(ResultCode) + ').');
   Log('Data pack complete.');
 end;
-#endif
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var

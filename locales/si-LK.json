@@ -184,7 +184,7 @@
   "rime.error.download": "බාගැනීම අසාර්ථකයි: {error}",
   "rime.error.repository": "iDvel/rime-ice වැනි GitHub ගබඩාවක් ඇතුළත් කරන්න.",
   "rime.schemes.section": "යෝජනා",
-  "rime.schemes.hint": "සක්‍රිය යෝජනා යෝජනා මාරුකරුවේ (F4 හෝ Ctrl+`) පෙන්වයි. පළමුවැන්න පෙරනිමියයි.",
+  "rime.schemes.hint": "සක්‍රිය යෝජනා යෝජනා මාරුකරුවේ (Ctrl+`) පෙන්වයි. පළමුවැන්න පෙරනිමියයි.",
   "rime.schemes.empty": "තවම යෝජනා නැත. පහතින් බාගන්න හෝ ගොනු ආයාත කරන්න.",
   "rime.schemes.default": "පෙරනිමි",
   "rime.schemes.make_default": "පෙරනිමි කරන්න",

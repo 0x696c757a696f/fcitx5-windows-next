@@ -37,6 +37,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -736,17 +737,73 @@ class FcitxRuntime::Impl final {
     void dropUnavailableInputMethods(EngineConfig& next) {
         auto& manager = instance->inputMethodManager();
         // Fcitx lists the input methods of every installed addon, also of one that is
-        // disabled (Rime in Safe Mode) or fails to load; only an engine that loads counts.
-        // This also preloads each enabled engine, which the group change does next anyway.
+        // disabled (Rime in Safe Mode) or has failed to load.
         const auto available = [this, &manager](const std::string& id) {
-            return manager.entry(id) && instance->inputMethodEngine(id);
+            const auto* entry = manager.entry(id);
+            const auto* addon =
+                entry ? instance->addonManager().addonInfo(entry->addon()) : nullptr;
+            return addon && addon->isEnabled();
         };
         std::erase_if(next.enabled, [&available](const std::string& id) { return !available(id); });
-        // When none of the configured input methods is left, Pinyin keeps the user typing
-        // instead of the engine refusing to start and being restarted over and over.
-        if (next.enabled.empty() && available("pinyin"))
-            next.enabled.emplace_back("pinyin");
+        // When none of the configured input methods loads, Pinyin keeps the user typing
+        // instead of the engine refusing to start and being restarted over and over. The
+        // default goes first, so the others stay unloaded when it works.
+        const auto loads = [this](const std::string& id) {
+            return instance->inputMethodEngine(id) != nullptr;
+        };
+        const std::string preferred = next.defaultInputMethod.value_or("");
+        const bool usable =
+            (std::find(next.enabled.begin(), next.enabled.end(), preferred) != next.enabled.end() &&
+             loads(preferred)) ||
+            std::any_of(next.enabled.begin(), next.enabled.end(), loads);
+        if (!usable && available("pinyin")) {
+            next.enabled.assign(1, "pinyin");
+        }
     }
+
+    // Loads the engine of `id` unless it is loaded, and gives it the page size from
+    // Settings. Every switch goes through here: only the default input method is loaded
+    // at startup, and idle ones are released. Returns whether `id` can be used.
+    bool prepareInputMethod(const std::string& id) {
+        if (!instance->inputMethodManager().entry(id) || !instance->inputMethodEngine(id))
+            return false;
+        applyPageSizeTo(id);
+        return true;
+    }
+
+    // Releases an engine once no window has used it for a while; its dictionaries take
+    // tens of megabytes. It loads again on the next switch. Only engines known to survive
+    // being loaded twice in one process are listed; an addon's destructor normally runs
+    // only when the engine exits.
+    void releaseIdleInputMethods() {
+        const auto now = std::chrono::steady_clock::now();
+        std::set<std::string> used;
+        const auto& manager = instance->inputMethodManager();
+        const auto use = [&used, &manager](const std::string& id) {
+            if (const auto* entry = manager.entry(id))
+                used.insert(entry->addon());
+        };
+        use(manager.currentGroup().defaultInputMethod());
+        if (warmupContext)
+            use(instance->inputMethod(warmupContext.get()));
+        for (const auto& [contextKey, context] : contexts)
+            use(instance->inputMethod(context.get()));
+        for (const char* addon : {"pinyin", "rime"}) {
+            if (used.contains(addon) || !instance->addonManager().lookupAddon(addon)) {
+                idleSince.erase(addon);
+                continue;
+            }
+            const auto since = idleSince.try_emplace(addon, now).first->second;
+            if (now - since < inputMethodIdleTime)
+                continue;
+            idleSince.erase(addon);
+            instance->addonManager().unloadAddon(addon);
+        }
+    }
+
+    // When each loaded but unused engine was first seen unused.
+    std::map<std::string, std::chrono::steady_clock::time_point> idleSince;
+    std::chrono::milliseconds inputMethodIdleTime = std::chrono::minutes(5);
 
     void ensureInputMethods() {
         auto& manager = instance->inputMethodManager();
@@ -777,28 +834,24 @@ class FcitxRuntime::Impl final {
                 items.emplace_back(id);
             }
         }
-        // Preload every enabled input method addon at startup so the
-        // Ctrl+Space / Ctrl+Shift switch hotkeys never pay a first-activation
-        // cost inside the 100 ms TSF input deadline. Without this, switching
-        // to an input method that was never focused before (e.g. Rime from a
-        // pinyin default, or vice versa) can time out the key request.
-        for (const std::string& id : config.enabled) {
-            if (manager.entry(id)) {
-                (void)instance->inputMethodEngine(id);
-            }
-        }
+        // Only the default input method is loaded here; the others load when the
+        // user switches to them. A switch hotkey has its own, longer deadline for
+        // that (`may_switch_input_method` in protocol-core).
+        const auto usable = [this, &contains](const std::string& id) {
+            return contains(id) && prepareInputMethod(id);
+        };
         std::string selected;
         const std::string configuredDefault = config.defaultInputMethod.value_or("");
-        if (!configuredDefault.empty() && contains(configuredDefault)) {
+        if (!configuredDefault.empty() && usable(configuredDefault)) {
             selected = configuredDefault;
         }
         if (selected.empty() && !previousDefault.empty() && previousDefault != "keyboard-us" &&
-            contains(previousDefault)) {
+            usable(previousDefault)) {
             selected = previousDefault;
         }
         for (auto fallback = config.enabled.begin();
              selected.empty() && fallback != config.enabled.end(); ++fallback) {
-            if (contains(*fallback))
+            if (usable(*fallback))
                 selected = *fallback;
         }
         if (selected.empty())
@@ -866,7 +919,7 @@ class FcitxRuntime::Impl final {
         const std::string current = instance->inputMethod(&context);
         if (current == "keyboard-us") {
             const auto defaultName = config.defaultInputMethod.value_or("pinyin");
-            if (manager.entry(defaultName))
+            if (prepareInputMethod(defaultName))
                 instance->setCurrentInputMethod(&context, defaultName, true);
         } else if (manager.entry("keyboard-us")) {
             instance->setCurrentInputMethod(&context, "keyboard-us", true);
@@ -880,20 +933,22 @@ class FcitxRuntime::Impl final {
 
     void nextInputMethod(const EngineConfig& config, const ClientContextKey& key,
                          EngineInputContext& context) {
-        auto& manager = instance->inputMethodManager();
         const std::string current = instance->inputMethod(&context);
-        if (config.enabled.empty())
-            return;
-        auto iter = std::find(config.enabled.begin(), config.enabled.end(), current);
-        const std::string next =
-            iter == config.enabled.end()
-                ? config.enabled.front()
-                : config.enabled[(iter - config.enabled.begin() + 1) % config.enabled.size()];
-        if (manager.entry(next)) {
+        const std::size_t count = config.enabled.size();
+        const auto iter = std::find(config.enabled.begin(), config.enabled.end(), current);
+        const std::size_t first = iter == config.enabled.end()
+                                      ? 0
+                                      : static_cast<std::size_t>(iter - config.enabled.begin()) + 1;
+        // One that fails to load is skipped, so it cannot block the cycle.
+        for (std::size_t step = 0; step < count; ++step) {
+            const std::string& next = config.enabled[(first + step) % count];
+            if (!prepareInputMethod(next))
+                continue;
             instance->setCurrentInputMethod(&context, next, true);
             const FcitxEngineContextKeyC ledgerKey = toLedgerKey(key);
             (void)fcitx5_engine_core_set_input_method_overridden(ledger.get(), &ledgerKey, 1);
             recordSharedSwitch(context);
+            return;
         }
     }
 
@@ -938,39 +993,44 @@ class FcitxRuntime::Impl final {
         RawConfig raw;
         instance->globalConfig().save(raw);
         raw.setValueByPath("Behavior/DefaultPageSize", std::to_string(*config.candidatePageSize));
+        instance->globalConfig().load(raw, true);
+        for (const std::string& id : config.enabled)
+            applyPageSizeTo(id);
+    }
+
+    // Pinyin, shuangpin and the tables page with their own PageSize option and
+    // ignore DefaultPageSize, so the Settings value goes to each input method
+    // that has one. One that is not loaded gets it when it loads.
+    void applyPageSizeTo(const std::string& id) {
+        if (!config.candidatePageSize)
+            return;
+        const auto* entry = instance->inputMethodManager().entry(id);
+        if (!entry || !entry->isConfigurable())
+            return;
+        auto* engine =
+            static_cast<InputMethodEngine*>(instance->addonManager().lookupAddon(entry->addon()));
+        if (!engine)
+            return;
+        const auto* configuration = engine->getConfigForInputMethod(*entry);
+        if (!configuration)
+            return;
         // The input methods accept 3 to 10 candidates per page and fall back
         // to their default outside that range.
         const std::string pageSize = std::to_string(std::clamp(*config.candidatePageSize, 3, 10));
-        instance->globalConfig().load(raw, true);
-        // Pinyin, shuangpin and the tables page with their own PageSize option
-        // and ignore DefaultPageSize, so the Settings value goes to each
-        // enabled input method that has one.
-        auto& manager = instance->inputMethodManager();
-        for (const std::string& id : config.enabled) {
-            const auto* entry = manager.entry(id);
-            if (!entry || !entry->isConfigurable())
+        RawConfig current;
+        configuration->save(current);
+        // Pinyin keeps PageSize at the top level, the tables in [Table].
+        for (const char* path : {"PageSize", "Table/PageSize"}) {
+            const auto* value = current.valueByPath(path);
+            if (!value)
                 continue;
-            auto* engine = instance->inputMethodEngine(id);
-            if (!engine)
-                continue;
-            const auto* configuration = engine->getConfigForInputMethod(*entry);
-            if (!configuration)
-                continue;
-            RawConfig current;
-            configuration->save(current);
-            // Pinyin keeps PageSize at the top level, the tables in [Table].
-            for (const char* path : {"PageSize", "Table/PageSize"}) {
-                const auto* value = current.valueByPath(path);
-                if (!value)
-                    continue;
-                if (*value != pageSize) {
-                    RawConfig update;
-                    // Tables take the [Table] section itself.
-                    update.setValueByPath("PageSize", pageSize);
-                    engine->setConfigForInputMethod(*entry, update);
-                }
-                break;
+            if (*value != pageSize) {
+                RawConfig update;
+                // Tables take the [Table] section itself.
+                update.setValueByPath("PageSize", pageSize);
+                engine->setConfigForInputMethod(*entry, update);
             }
+            break;
         }
     }
 
@@ -1250,7 +1310,7 @@ bool FcitxRuntime::initialize(bool safeMode) {
             return false;
         if (!impl_->instance->inputMethodEngine(selected))
             return false;
-        // Load and activate the enabled engines before accepting TSF traffic.
+        // Activate the default engine before accepting TSF traffic.
         // This is an internal context initialization only: no synthetic text key
         // is sent. Addons that need deeper preload must expose an explicit,
         // side-effect-free preload hook; generic warmup must not learn,
@@ -1258,19 +1318,6 @@ bool FcitxRuntime::initialize(bool safeMode) {
         impl_->warmupContext =
             std::make_unique<EngineInputContext>(impl_->instance->inputContextManager());
         impl_->warmupContext->focusIn();
-        std::vector<std::string> warmupIds = impl_->config.enabled;
-        if (std::find(warmupIds.begin(), warmupIds.end(), selected) == warmupIds.end())
-            warmupIds.push_back(selected);
-        for (const auto& id : warmupIds) {
-            if (!impl_->instance->inputMethodManager().entry(id))
-                continue;
-            (void)impl_->instance->inputMethodEngine(id);
-            impl_->instance->setCurrentInputMethod(impl_->warmupContext.get(), id, true);
-            impl_->dispatchPendingEvents();
-            if (!warmupHasNoUserState(*impl_->warmupContext))
-                return false;
-            impl_->warmupContext->reset();
-        }
         impl_->instance->setCurrentInputMethod(impl_->warmupContext.get(), selected, true);
         impl_->dispatchPendingEvents();
         if (!warmupHasNoUserState(*impl_->warmupContext))
@@ -1384,8 +1431,8 @@ RuntimeResult FcitxRuntime::processKey(const ClientContextKey& key,
     if (decision.imSelection != FCITX_ENGINE_CORE_IM_SELECTION_NONE) {
         const std::string& target =
             decision.imSelection == FCITX_ENGINE_CORE_IM_SELECTION_REQUEST ? requestIm : defaultIm;
-        (void)impl_->instance->inputMethodEngine(target);
-        impl_->instance->setCurrentInputMethod(&context, target, true);
+        if (impl_->prepareInputMethod(target))
+            impl_->instance->setCurrentInputMethod(&context, target, true);
         impl_->dispatchPendingEvents();
     }
     // Main path: input-method switch hotkey.
@@ -1805,6 +1852,15 @@ void FcitxRuntime::saveUserDataWhenIdle() {
         return;
     impl_->userDataUnsaved = false;
     impl_->instance->save();
+}
+
+void FcitxRuntime::releaseIdleInputMethods() {
+    if (impl_->instance)
+        impl_->releaseIdleInputMethods();
+}
+
+void FcitxRuntime::setInputMethodIdleTime(std::chrono::milliseconds time) {
+    impl_->inputMethodIdleTime = time;
 }
 
 std::optional<std::string> FcitxRuntime::configGet(std::string_view uri) {

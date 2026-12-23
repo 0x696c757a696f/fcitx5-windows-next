@@ -78,19 +78,7 @@ pub(super) fn synthetic_preview(host: &mut Host, scroll_demo: bool) {
         dpi: 96,
     };
     host.update(&response);
-    // SAFETY: window is a valid HWND.
-    unsafe {
-        if IsWindowVisible(host.window) != 0 {
-            RedrawWindow(
-                host.window,
-                ptr::null(),
-                ptr::null_mut(),
-                RDW_INVALIDATE | RDW_UPDATENOW,
-            );
-        }
-    }
     host.paint_once();
-    paint_test_surface_overlay(host);
 }
 
 pub(super) fn make_ux_response(

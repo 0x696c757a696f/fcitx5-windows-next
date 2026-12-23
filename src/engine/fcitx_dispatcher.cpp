@@ -70,6 +70,8 @@ bool FcitxDispatcher::start(bool safeMode) {
                 ready->set_value(false);
                 return;
             }
+            if (testInputMethodIdleMs_ > 0)
+                runtime_->setInputMethodIdleTime(std::chrono::milliseconds(testInputMethodIdleMs_));
             dispatcher_ = std::make_unique<::fcitx::EventDispatcher>();
             dispatcher_->attach(&runtime_->eventLoop());
             accepting_.store(true, std::memory_order_release);
@@ -160,6 +162,7 @@ void FcitxDispatcher::watch() {
             lastHeartbeatMs_.store(steadyMilliseconds(), std::memory_order_release);
             try {
                 runtime_->saveUserDataWhenIdle();
+                runtime_->releaseIdleInputMethods();
             } catch (...) {
             }
         });

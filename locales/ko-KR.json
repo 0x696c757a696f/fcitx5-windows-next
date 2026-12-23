@@ -184,7 +184,7 @@
   "rime.error.download": "다운로드 실패: {error}",
   "rime.error.repository": "iDvel/rime-ice 같은 GitHub 저장소를 입력하세요.",
   "rime.schemes.section": "스키마",
-  "rime.schemes.hint": "켜 둔 스키마는 스키마 전환(F4 또는 Ctrl+`)에 표시되며 첫 번째가 기본입니다.",
+  "rime.schemes.hint": "켜 둔 스키마는 스키마 전환(Ctrl+`)에 표시되며 첫 번째가 기본입니다.",
   "rime.schemes.empty": "아직 스키마가 없습니다. 아래에서 다운로드하거나 파일을 가져오세요.",
   "rime.schemes.default": "기본",
   "rime.schemes.make_default": "기본으로",

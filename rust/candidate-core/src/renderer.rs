@@ -835,8 +835,15 @@ pub(crate) fn render_candidate_window(input: &RenderWindowInput<'_>) -> RenderWi
 
     drop(canvas);
     PAINT_ENGINE.with(|slot| *slot.borrow_mut() = Some(engine));
+    let mut pixels = pixmap_to_bgra(&pixmap);
+    shape_panel_alpha(
+        &mut pixels,
+        width,
+        height,
+        input.theme.corner_radius * scale,
+    );
     RenderWindowOutput {
-        pixels: pixmap_to_bgra(&pixmap),
+        pixels,
         width,
         height,
         stride,
@@ -1426,16 +1433,41 @@ fn draw_border(
 ) {
     let width = 1.0_f32;
     if window_w > width && window_h > width {
-        let inset = width / 2.0;
+        // The canvas insets the stroke by half its width itself, so the window
+        // rectangle puts the line on the outermost pixels of all four edges.
         canvas.stroke_round_rect(
-            inset,
-            inset,
-            window_w - width,
-            window_h - width,
+            0.0,
+            0.0,
+            window_w,
+            window_h,
             input.theme.corner_radius.max(0.0),
             width,
             &WindPaint::fill(input.theme.border.wind()),
         );
+    }
+}
+
+/// Writes the panel shape into the alpha channel of straight BGRA `pixels`:
+/// opaque inside, antialiased along the rounded corners, transparent outside.
+/// Colors stay as painted, so a target without alpha still gets a full frame.
+fn shape_panel_alpha(pixels: &mut [u8], width: u32, height: u32, radius: f32) {
+    let radius = radius.clamp(0.0, width.min(height) as f32 / 2.0);
+    // Distance of a pixel center into the corner zone, 0 between the corners.
+    let depth = |position: u32, extent: u32| {
+        let center = position as f32 + 0.5;
+        (radius - center)
+            .max(center - (extent as f32 - radius))
+            .max(0.0)
+    };
+    for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let index = index as u32;
+        let dx = depth(index % width, width);
+        let dy = depth(index / width, height);
+        pixel[3] = if dx > 0.0 && dy > 0.0 {
+            ((radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8
+        } else {
+            255
+        };
     }
 }
 

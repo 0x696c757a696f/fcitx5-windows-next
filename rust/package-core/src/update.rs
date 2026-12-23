@@ -767,7 +767,10 @@ fn runtime_payload_complete(root: &Path) -> bool {
         && root.join("share").is_dir()
 }
 
-fn copy_directory_tree(source: &Path, destination: &Path) -> Result<(), String> {
+/// Copies `source`, or with `link_data` gives files other than programs and
+/// libraries a second name instead of a second copy. Links keep the access
+/// rights of the source, so only an installation's own files may be linked.
+fn copy_directory_tree(source: &Path, destination: &Path, link_data: bool) -> Result<(), String> {
     if !source.is_dir() {
         return Ok(());
     }
@@ -786,7 +789,7 @@ fn copy_directory_tree(source: &Path, destination: &Path) -> Result<(), String> 
             .map_err(|_| "runtime source file inspection failed".to_owned())?;
         let file_type = metadata.file_type();
         if file_type.is_dir() {
-            copy_directory_tree(&source_path, &target_path)?;
+            copy_directory_tree(&source_path, &target_path, link_data)?;
         } else if file_type.is_file() {
             fs::create_dir_all(
                 target_path
@@ -794,8 +797,15 @@ fn copy_directory_tree(source: &Path, destination: &Path) -> Result<(), String> 
                     .ok_or_else(|| "runtime destination path is invalid".to_owned())?,
             )
             .map_err(|_| "runtime destination directory creation failed".to_owned())?;
-            fs::copy(&source_path, &target_path)
-                .map_err(|_| "runtime payload copy failed".to_owned())?;
+            let program = source_path.extension().is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("dll")
+            });
+            if link_data && !program {
+                crate::data_pack::link_or_copy(&source_path, &target_path)
+            } else {
+                fs::copy(&source_path, &target_path).map(|_| ())
+            }
+            .map_err(|_| "runtime payload copy failed".to_owned())?;
         } else {
             return Err("runtime source contains unsupported file type".to_owned());
         }
@@ -817,6 +827,8 @@ fn copy_optional_file(source: &Path, destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// `include_data` is false when an installation builds a generation from its own
+/// top-level payload; dictionaries and other data then take their space once.
 fn stage_runtime_payload(
     verified_payload_root: &Path,
     destination: &Path,
@@ -825,20 +837,31 @@ fn stage_runtime_payload(
     if !verified_payload_root.is_dir() {
         return Err("runtime generation payload is incomplete".to_owned());
     }
-    copy_directory_tree(&verified_payload_root.join("bin"), &destination.join("bin"))?;
-    copy_directory_tree(&verified_payload_root.join("lib"), &destination.join("lib"))?;
+    copy_directory_tree(
+        &verified_payload_root.join("bin"),
+        &destination.join("bin"),
+        false,
+    )?;
+    copy_directory_tree(
+        &verified_payload_root.join("lib"),
+        &destination.join("lib"),
+        !include_data,
+    )?;
     copy_directory_tree(
         &verified_payload_root.join("share"),
         &destination.join("share"),
+        !include_data,
     )?;
     copy_directory_tree(
         &verified_payload_root.join("themes"),
         &destination.join("themes"),
+        false,
     )?;
     if include_data {
         copy_directory_tree(
             &verified_payload_root.join("data"),
             &destination.join("data"),
+            false,
         )?;
     } else {
         fs::create_dir_all(destination.join("data"))

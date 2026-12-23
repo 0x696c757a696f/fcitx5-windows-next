@@ -358,10 +358,11 @@ int runCorpus() {
                                 fcitx5_engine_core_accept_frame_sequence(5, 5) == 0 &&
                                 fcitx5_engine_core_accept_frame_sequence(4, 5) == 0,
                             "request ordering must accept only strictly newer ids");
-        failures += !expect(fcitx5_engine_core_key_request_timeout_ms(0) == 7500 &&
-                                fcitx5_engine_core_key_request_timeout_ms(1) == 250 &&
-                                fcitx5_engine_core_key_request_timeout_ms(42) == 250,
-                            "key request deadline policy must be 7500 ms cold / 250 ms warm");
+        failures += !expect(fcitx5_engine_core_key_request_timeout_ms(0, 0x41, 0) == 7500 &&
+                                fcitx5_engine_core_key_request_timeout_ms(1, 0x41, 0) == 250 &&
+                                fcitx5_engine_core_key_request_timeout_ms(42, 0x10, 0) == 2000,
+                            "key request deadline policy must be 7500 ms cold, 250 ms warm and "
+                            "2000 ms for a switch key");
     }
 
     // E5-1: snapshot/status canonicalization.

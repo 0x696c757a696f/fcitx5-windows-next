@@ -352,6 +352,19 @@ default = "rime"
       Write-Host "Running real Fcitx acceptance: $architecture rime-lua"
       Invoke-EngineE2e $build $engine @('--rime-lua')
     }
+    # Choosing the default scheme is a configuration request, so the test client
+    # runs as Settings again.
+    Write-Host 'Running real Fcitx acceptance: x64 rime-default-schema'
+    Invoke-EngineE2e $x64Build $i18nEngine @('--rime-default-schema') $i18nClient
+    # The default loads at startup, the other input method on the first switch;
+    # an unused one is released. The idle time is shortened from minutes.
+    Write-Host 'Running real Fcitx acceptance: x64 input-method-release'
+    $env:FCITX5_TEST_INPUT_METHOD_IDLE_MS = '1000'
+    try {
+      Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--input-method-release')
+    } finally {
+      Remove-Item Env:FCITX5_TEST_INPUT_METHOD_IDLE_MS
+    }
     # Scroll layout: Rime's list has no total, so the engine reads it ahead.
     Set-Content -LiteralPath (Join-Path $rimeTestDataRoot 'Fcitx5/config.toml') -Encoding utf8NoBOM `
       -Value @'

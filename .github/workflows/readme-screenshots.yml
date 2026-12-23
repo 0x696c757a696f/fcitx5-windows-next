@@ -16,6 +16,7 @@ on:
         type: string
   pull_request:
     paths:
+      - rust/candidate-core/**
       - tools/capture-readme-candidates.ps1
       - .github/workflows/readme-screenshots.yml
 

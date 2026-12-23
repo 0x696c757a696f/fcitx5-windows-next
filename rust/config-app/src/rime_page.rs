@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! The Rime page: which schemes the scheme switcher (F4) offers, importing
+//! The Rime page: which schemes the scheme switcher (Ctrl+`) offers, importing
 //! scheme files, and downloading scheme repositories the way Rime's own
 //! installer (plum, "东风破") does. Every change is written at once and Rime
 //! redeploys right after.
@@ -37,6 +37,8 @@ use super::{
 pub(crate) const RIME_ADDON: &str = "rime";
 const RIME_PATHS_URI: &str = "fcitx://config/windows/rime";
 const RIME_DEPLOY_URI: &str = "fcitx://config/windows/rime/deploy";
+/// Redeploys and starts with the default scheme, not the one picked last.
+const RIME_DEFAULT_URI: &str = "fcitx://config/windows/rime/default";
 const RIME_SYNC_URI: &str = "fcitx://config/windows/rime/sync";
 /// A repository download can be large (rime-ice is tens of megabytes).
 const DOWNLOAD_TIMEOUT_MS: u32 = 30 * 60 * 1000;
@@ -309,10 +311,17 @@ impl RimePage {
             self.rescan();
             return;
         }
-        self.write_order(ctx, next, locale);
+        self.write_order(ctx, next, RIME_DEPLOY_URI, locale);
     }
 
-    fn write_order(self, ctx: &mut EventCtx, order: Vec<String>, locale: &LocaleCatalog) {
+    /// Saves the switcher list and applies it through `deploy_uri`.
+    fn write_order(
+        self,
+        ctx: &mut EventCtx,
+        order: Vec<String>,
+        deploy_uri: &'static str,
+        locale: &LocaleCatalog,
+    ) {
         let Some(paths) = self.paths.get() else {
             return;
         };
@@ -320,7 +329,7 @@ impl RimePage {
             Ok(()) => {
                 self.order.set(order);
                 self.rescan();
-                self.deploy();
+                self.deploy_with(deploy_uri);
             }
             Err(error) => {
                 ctx.toast_err(locale.format("rime.error.save", &[("error", &error.to_string())]));
@@ -337,13 +346,15 @@ impl RimePage {
         };
         let item = order.remove(index);
         order.insert(0, item);
-        self.write_order(ctx, order, locale);
+        self.write_order(ctx, order, RIME_DEFAULT_URI, locale);
     }
 
     fn deploy(self) {
-        self.spawn(|root| {
-            RimeMessage::Deployed(engine_set(root, RIME_DEPLOY_URI, &Tree::default()))
-        });
+        self.deploy_with(RIME_DEPLOY_URI);
+    }
+
+    fn deploy_with(self, uri: &'static str) {
+        self.spawn(move |root| RimeMessage::Deployed(engine_set(root, uri, &Tree::default())));
     }
 
     /// Merges the user dictionaries with the sync folder and backs up the

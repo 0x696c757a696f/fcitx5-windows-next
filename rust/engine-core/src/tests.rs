@@ -1224,10 +1224,20 @@ fn frame_sequence_accepts_strictly_newer_ids() {
 #[test]
 fn key_request_timeout_policy() {
     // Cold context (revision 0) gets the widened first-context deadline.
-    assert_eq!(key_request_timeout_ms(0), 7500);
+    assert_eq!(key_request_timeout_ms(0, 0x41, 0), 7500);
     // Warm keys get the tight input deadline shared with the IPC client.
-    assert_eq!(key_request_timeout_ms(1), 250);
-    assert_eq!(key_request_timeout_ms(42), 250);
+    assert_eq!(key_request_timeout_ms(1, 0x41, 0), 250);
+    assert_eq!(
+        key_request_timeout_ms(42, 0x41, fcitx5_protocol_core::KEY_FLAG_SHIFT),
+        250
+    );
+    // A switch hotkey may have to load the next input method first.
+    let control = fcitx5_protocol_core::KEY_FLAG_CONTROL;
+    assert_eq!(key_request_timeout_ms(42, 0x10, 0), 2000);
+    assert_eq!(key_request_timeout_ms(42, 0x20, control), 2000);
+    // Space alone and shortcuts of the application are not switch hotkeys.
+    assert_eq!(key_request_timeout_ms(42, 0x20, 0), 250);
+    assert_eq!(key_request_timeout_ms(42, 0x43, control), 250);
 }
 
 // ---------------------------------------------------------------------------

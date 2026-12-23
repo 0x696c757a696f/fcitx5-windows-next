@@ -781,12 +781,15 @@ pub fn accept_frame_sequence(request_id: u64, last_request_id: u64) -> bool {
 /// Key-request dispatcher deadline in milliseconds (mirrors the
 /// `FcitxRuntime::processKey` timeout policy in `handleRequest`): a cold
 /// context (revision 0) gets the widened first-context deadline, warm keys
-/// the tight input deadline. The warm deadline intentionally matches the IPC
+/// the tight input deadline, and a key that may switch to an input method that
+/// still has to load gets time for that. The warm deadline intentionally matches the IPC
 /// client hot-path bound so the engine dispatcher does not drop a valid input
 /// request before the caller's bounded wait expires.
-pub fn key_request_timeout_ms(revision: u64) -> u32 {
+pub fn key_request_timeout_ms(revision: u64, virtual_key: u32, key_flags: u32) -> u32 {
     if revision == 0 {
         7500
+    } else if fcitx5_protocol_core::may_switch_input_method(virtual_key, key_flags) {
+        fcitx5_protocol_core::SWITCH_DEADLINE_MILLISECONDS
     } else {
         250
     }

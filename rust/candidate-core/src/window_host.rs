@@ -8,9 +8,9 @@
 
 use core::ffi::c_void;
 
-const CS_DROPSHADOW: u32 = 0x0002_0000;
-const GCL_STYLE: i32 = -26;
+const AC_SRC_ALPHA: u8 = 1;
 const GWL_USERDATA: i32 = -21;
+const ULW_ALPHA: u32 = 2;
 const SW_SHOWNOACTIVATE: i32 = 4;
 const HTCLIENT: isize = 1;
 const MA_NOACTIVATE: isize = 3;
@@ -66,6 +66,14 @@ struct BitmapInfo {
 struct Point {
     x: i32,
     y: i32,
+}
+
+#[repr(C)]
+struct BlendFunction {
+    operation: u8,
+    flags: u8,
+    source_constant_alpha: u8,
+    alpha_format: u8,
 }
 
 #[repr(C)]
@@ -127,7 +135,6 @@ pub struct Fcitx5CandidateWindowCreateInput {
     pub class_name: *const u16,
     pub class_name_len: usize,
     pub visible: u8,
-    pub interaction_test: u8,
 }
 
 struct WindowHost {
@@ -157,14 +164,6 @@ unsafe extern "system" {
     fn DispatchMessageW(message: *const Msg) -> isize;
     fn GetMessageW(message: *mut Msg, window: Hwnd, min: u32, max: u32) -> i32;
     #[cfg(target_pointer_width = "64")]
-    fn GetClassLongPtrW(window: Hwnd, index: i32) -> usize;
-    #[cfg(target_pointer_width = "32")]
-    fn GetClassLongW(window: Hwnd, index: i32) -> u32;
-    #[cfg(target_pointer_width = "64")]
-    fn SetClassLongPtrW(window: Hwnd, index: i32, value: isize) -> usize;
-    #[cfg(target_pointer_width = "32")]
-    fn SetClassLongW(window: Hwnd, index: i32, value: i32) -> u32;
-    #[cfg(target_pointer_width = "64")]
     fn GetWindowLongPtrW(window: Hwnd, index: i32) -> isize;
     #[cfg(target_pointer_width = "32")]
     fn GetWindowLongW(window: Hwnd, index: i32) -> i32;
@@ -183,10 +182,20 @@ unsafe extern "system" {
         height: i32,
         flags: u32,
     ) -> i32;
-    fn SetWindowRgn(window: Hwnd, region: *mut c_void, redraw: i32) -> i32;
     fn ShowWindow(window: Hwnd, command: i32) -> i32;
     fn PostQuitMessage(exit_code: i32);
     fn TranslateMessage(message: *const Msg) -> i32;
+    fn UpdateLayeredWindow(
+        window: Hwnd,
+        screen: Hdc,
+        position: *const Point,
+        size: *const Point,
+        source: Hdc,
+        source_origin: *const Point,
+        color_key: u32,
+        blend: *const BlendFunction,
+        flags: u32,
+    ) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -200,14 +209,6 @@ unsafe extern "system" {
         offset: u32,
     ) -> *mut c_void;
     fn CreateCompatibleDC(dc: Hdc) -> Hdc;
-    fn CreateRoundRectRgn(
-        left: i32,
-        top: i32,
-        right: i32,
-        bottom: i32,
-        ellipse_width: i32,
-        ellipse_height: i32,
-    ) -> *mut c_void;
     #[allow(dead_code)]
     fn DeleteDC(dc: Hdc) -> i32;
     fn DeleteObject(object: *mut c_void) -> i32;
@@ -374,9 +375,8 @@ pub unsafe extern "C" fn fcitx5_candidate_window_create(
     let mut registered_name = Vec::with_capacity(class_name.len() + 1);
     registered_name.extend_from_slice(class_name);
     registered_name.push(0);
-    // No class drop shadow by default: it is a plain rectangle that ignores
-    // the rounded window region. set_corner_region turns it back on for
-    // square corners only.
+    // No class drop shadow: it is a plain rectangle that ignores the rounded
+    // corners of the panel.
     let class = WndClassW {
         style: 0,
         window_proc: Some(candidate_window_procedure),
@@ -393,10 +393,7 @@ pub unsafe extern "C" fn fcitx5_candidate_window_create(
     // SAFETY: WndClassW and its class-name storage remain valid for the call.
     unsafe { RegisterClassW(&class) };
 
-    let mut extended_style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
-    if input.interaction_test == 0 {
-        extended_style |= WS_EX_LAYERED;
-    }
+    let extended_style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED;
     let host = Box::new(WindowHost {
         owner: input.owner,
         callback,
@@ -454,85 +451,111 @@ pub unsafe extern "C" fn fcitx5_candidate_window_destroy(window: Hwnd) {
     }
 }
 
-/// Clips `window` to a rounded rectangle of `width` x `height` physical pixels.
-///
-/// The candidate window is layered with a uniform alpha, so the transparent
-/// corners of the painted bitmap would otherwise show as solid pixels, and
-/// DWM's own corner rounding is not applied to layered windows (nor on
-/// Windows 10). A `radius` of 0 removes the region.
+/// Replaces the content, position and size of the layered `window` with the
+/// straight-alpha BGRA `pixels`. The alpha channel shapes the window, so
+/// rounded corners blend with whatever is behind them.
 ///
 /// # Safety
 ///
-/// `window` must be null or a live HWND created by
-/// [`fcitx5_candidate_window_create`].
-pub unsafe fn fcitx5_candidate_window_set_corner_region(
+/// `window` must be a live layered HWND created by this module.
+pub(crate) unsafe fn update_layered_window(
     window: Hwnd,
-    width: i32,
-    height: i32,
-    radius: i32,
-) {
-    if window.is_null() || width <= 0 || height <= 0 {
-        return;
+    left: i32,
+    top: i32,
+    pixels: &[u8],
+    stride: usize,
+    opacity: u8,
+) -> bool {
+    if window.is_null()
+        || stride == 0
+        || pixels.is_empty()
+        || !stride.is_multiple_of(4)
+        || !pixels.len().is_multiple_of(stride)
+    {
+        return false;
     }
-    // SAFETY: the caller supplies a live HWND created by this module.
-    unsafe { set_class_drop_shadow(window, radius <= 0) };
-    if radius <= 0 {
-        // SAFETY: the caller supplies a live HWND; a null region removes clipping.
-        unsafe { SetWindowRgn(window, core::ptr::null_mut(), 0) };
-        return;
+    let size = Point {
+        x: (stride / 4) as i32,
+        y: (pixels.len() / stride) as i32,
+    };
+    let info = BitmapInfo {
+        bmi_header: BitmapInfoHeader {
+            bi_size: core::mem::size_of::<BitmapInfoHeader>() as u32,
+            bi_width: size.x,
+            bi_height: -size.y,
+            bi_planes: 1,
+            bi_bit_count: 32,
+            bi_compression: BI_RGB,
+            ..BitmapInfoHeader::default()
+        },
+        bmi_colors: [0; 1],
+    };
+    // SAFETY: a null DC asks for a memory DC compatible with the screen.
+    let dc = unsafe { CreateCompatibleDC(core::ptr::null_mut()) };
+    if dc.is_null() {
+        return false;
     }
-    let diameter = radius.saturating_mul(2).min(width).min(height);
-    // SAFETY: plain GDI region creation with in-range coordinates; the
-    // region end points are exclusive, hence the +1.
-    let region = unsafe { CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter) };
-    if region.is_null() {
-        return;
+    let mut bits: *mut c_void = core::ptr::null_mut();
+    // SAFETY: `dc` and `info` are valid, and `bits` receives the pixel storage.
+    let bitmap = unsafe {
+        CreateDIBSection(
+            dc,
+            &info,
+            DIB_RGB_COLORS,
+            &mut bits,
+            core::ptr::null_mut(),
+            0,
+        )
+    };
+    let mut updated = false;
+    if !bitmap.is_null() && !bits.is_null() {
+        // SAFETY: the 32-bit DIB section holds size.x * size.y * 4 bytes,
+        // exactly the length of `pixels`, and nothing else refers to it.
+        let target = unsafe { core::slice::from_raw_parts_mut(bits.cast::<u8>(), pixels.len()) };
+        premultiply_bgra(pixels, target);
+        let position = Point { x: left, y: top };
+        let origin = Point::default();
+        let blend = BlendFunction {
+            operation: 0,
+            flags: 0,
+            source_constant_alpha: opacity,
+            alpha_format: AC_SRC_ALPHA,
+        };
+        // SAFETY: both objects are owned by this call; the caller supplies a
+        // live layered HWND, and every pointer refers to a live local.
+        unsafe {
+            let previous = SelectObject(dc, bitmap);
+            updated = UpdateLayeredWindow(
+                window,
+                core::ptr::null_mut(),
+                &position,
+                &size,
+                dc,
+                &origin,
+                0,
+                &blend,
+                ULW_ALPHA,
+            ) != 0;
+            SelectObject(dc, previous);
+        }
     }
-    // SAFETY: the caller supplies a live HWND. On success the system owns the
-    // region; on failure it stays ours and is deleted here. No redraw: the
-    // caller paints the frame right after.
-    if unsafe { SetWindowRgn(window, region, 0) } == 0 {
-        // SAFETY: the region was created above and not handed to the system.
-        unsafe { DeleteObject(region) };
+    // SAFETY: the DC and bitmap were created above and are no longer in use.
+    unsafe {
+        if !bitmap.is_null() {
+            DeleteObject(bitmap);
+        }
+        DeleteDC(dc);
     }
+    updated
 }
 
-/// Turns the class drop shadow on or off. The system shadow is always the
-/// window rectangle, so with a rounded region it shows as square corners
-/// around the rounded panel. The change applies the next time the window is
-/// shown, and the candidate window is hidden and shown for every session.
-///
-/// # Safety
-///
-/// `window` must be a live HWND created by [`fcitx5_candidate_window_create`].
-unsafe fn set_class_drop_shadow(window: Hwnd, enabled: bool) {
-    #[cfg(target_pointer_width = "64")]
-    {
-        // SAFETY: the caller supplies a live HWND; GCL_STYLE is a valid index.
-        let style = unsafe { GetClassLongPtrW(window, GCL_STYLE) };
-        let wanted = if enabled {
-            style | CS_DROPSHADOW as usize
-        } else {
-            style & !(CS_DROPSHADOW as usize)
-        };
-        if wanted != style {
-            // SAFETY: as above; only the CS_DROPSHADOW bit changes.
-            unsafe { SetClassLongPtrW(window, GCL_STYLE, wanted as isize) };
-        }
-    }
-    #[cfg(target_pointer_width = "32")]
-    {
-        // SAFETY: the caller supplies a live HWND; GCL_STYLE is a valid index.
-        let style = unsafe { GetClassLongW(window, GCL_STYLE) };
-        let wanted = if enabled {
-            style | CS_DROPSHADOW
-        } else {
-            style & !CS_DROPSHADOW
-        };
-        if wanted != style {
-            // SAFETY: as above; only the CS_DROPSHADOW bit changes.
-            unsafe { SetClassLongW(window, GCL_STYLE, wanted as i32) };
-        }
+fn premultiply_bgra(source: &[u8], target: &mut [u8]) {
+    let source = source.as_chunks::<4>().0;
+    let target = target.as_chunks_mut::<4>().0;
+    for (from, to) in source.iter().zip(target) {
+        let alpha = u32::from(from[3]);
+        let scaled = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
+        *to = [scaled(from[0]), scaled(from[1]), scaled(from[2]), from[3]];
     }
 }
 
@@ -657,7 +680,14 @@ pub(crate) unsafe fn blit_bgra_to_dc(
 
 #[cfg(test)]
 mod tests {
-    use super::quit_exit_code;
+    use super::{premultiply_bgra, quit_exit_code};
+
+    #[test]
+    fn premultiplied_colors_never_exceed_their_alpha() {
+        let mut target = [0; 12];
+        premultiply_bgra(&[255, 100, 0, 128, 9, 9, 9, 0, 1, 2, 3, 255], &mut target);
+        assert_eq!(target, [128, 50, 0, 128, 0, 0, 0, 0, 1, 2, 3, 255]);
+    }
 
     #[test]
     fn quit_exit_code_rejects_values_outside_i32() {

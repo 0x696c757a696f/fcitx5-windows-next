@@ -48,7 +48,7 @@
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> | Next input method |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>Space</kbd> | Pick a candidate; Space picks the first |
 | <kbd>PageUp</kbd> / <kbd>PageDown</kbd>, arrow keys | Turn the page, or move through the scroll layout |
-| <kbd>F4</kbd> or <kbd>Ctrl</kbd> + <kbd>`</kbd> | Rime scheme menu |
+| <kbd>Ctrl</kbd> + <kbd>`</kbd> | Rime scheme menu |
 
 Both switch keys can be changed in **Settings → Input Methods**. The [Getting Started](docs/wiki/Getting-Started.md) wiki page goes into more detail.
 

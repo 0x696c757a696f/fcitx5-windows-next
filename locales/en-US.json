@@ -184,7 +184,7 @@
   "rime.error.download": "Download failed: {error}",
   "rime.error.repository": "Enter a GitHub repository such as iDvel/rime-ice.",
   "rime.schemes.section": "Schemes",
-  "rime.schemes.hint": "Schemes that are on appear in the scheme switcher (F4 or Ctrl+`). The first one is used when Rime starts.",
+  "rime.schemes.hint": "Schemes that are on appear in the scheme switcher (Ctrl+`). The first one is used when Rime starts.",
   "rime.schemes.empty": "No schemes yet. Download one below or import scheme files.",
   "rime.schemes.default": "Default",
   "rime.schemes.make_default": "Make default",
