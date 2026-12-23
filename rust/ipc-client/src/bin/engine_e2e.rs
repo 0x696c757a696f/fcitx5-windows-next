@@ -26,6 +26,8 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--elevated-client`      — this process is elevated, the engine is not:
+//!   apps run as administrator must still get their input method;
 //! * `--safe-mode-fallback`   — a profile whose only input method is Rime still
 //!   starts in Safe Mode (no Rime addon) and types with Pinyin
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
@@ -81,6 +83,7 @@ struct Flags {
     hangul: bool,
     default_switch: bool,
     safe_mode_fallback: bool,
+    elevated_client: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -103,6 +106,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
+            "--elevated-client" => flags.elevated_client = true,
             _ => return None,
         }
     }
@@ -111,7 +115,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
         || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
         || flags.default_switch
             && (flags.safe_mode || flags.first_run_rime || flags.i18n || flags.hangul)
-        || flags.safe_mode_fallback
+        || (flags.safe_mode_fallback || flags.elevated_client)
             && (flags.safe_mode
                 || flags.first_run_rime
                 || flags.i18n
@@ -1542,6 +1546,62 @@ fn run_safe_mode_fallback_main(engine_path: &Path) -> Result<(), String> {
     result
 }
 
+/// Apps run as administrator talk to the engine of the ordinary session. This
+/// process stands in for such an app, so it must be elevated; the engine is
+/// started with the rights of a standard user. That engine may not open this
+/// process's token, which used to make it refuse the connection.
+fn run_elevated_client_main(engine_path: &Path) -> Result<(), String> {
+    let identity = identity_security()?;
+    let security = identity
+        .security_attributes()
+        .ok_or("security attributes unavailable")?;
+    let pid = std::process::id();
+    let ready_name = format!("Local\\Fcitx5WindowsNext.RealEngine.Ready.{pid}.user");
+    let stop_name = format!("Local\\Fcitx5WindowsNext.RealEngine.Stop.{pid}.user");
+    let ready = NamedEvent::create(&OsString::from(&ready_name), &security)
+        .map_err(|error| format!("create ready event failed: {error}"))?;
+    let stop = NamedEvent::create(&OsString::from(&stop_name), &security)
+        .map_err(|error| format!("create stop event failed: {error}"))?;
+    // 0x20000 is the "Basic User" trust level: no administrator group, medium integrity.
+    let started = Command::new("runas.exe")
+        .arg("/trustlevel:0x20000")
+        .arg(format!(
+            "\"{}\" --stop-event {stop_name} --ready-event {ready_name}",
+            engine_path.display()
+        ))
+        .status()
+        .map_err(|error| format!("runas could not start: {error}"))?;
+    if !started.success() {
+        return Err(format!("runas could not start the engine: {started}"));
+    }
+    let deadline = deadline_after(30_000);
+    while !ready.is_signaled() && deadline_has_time_remaining(deadline) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let result = (|| {
+        if !ready.is_signaled() {
+            return Err("standard-user engine readiness timed out".to_owned());
+        }
+        let mut client = connect_engine(&identity, engine_path)?;
+        let context = 0x454C_4556_u64;
+        let typed = client
+            .process_key(context, b'N' as u32, 0, 0)
+            .ok_or("the engine refused an elevated app")?;
+        let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+        client.close();
+        if !typed.handled || typed.preedit != b"n" {
+            return Err(format!(
+                "typing in an elevated app did not compose: handled={} preedit={}",
+                typed.handled,
+                utf8(&typed.preedit)
+            ));
+        }
+        Ok(())
+    })();
+    let _ = stop.signal();
+    result
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.i18n {
         return run_i18n_main(engine_path);
@@ -1551,6 +1611,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.default_switch {
         return run_default_switch_main(engine_path);
+    }
+    if flags.elevated_client {
+        return run_elevated_client_main(engine_path);
     }
     if flags.safe_mode_fallback {
         return run_safe_mode_fallback_main(engine_path);
