@@ -298,8 +298,14 @@ pub(super) fn windui_plugins_page(
     let refresh_sender = sender.clone();
     let refresh_locale = locale.clone();
     let repair_locale = locale.clone();
+    // The repository's state reads as a heading; what the last action did
+    // sits under it and is hidden while there is nothing to say.
     let header = WindUiElement::row()
         .width_match()
+        .bg_role(WindUiRole::Surface)
+        .corner(RADIUS_XL)
+        .border_role(WindUiRole::Border, 1)
+        .padding_xy(SPACE_LG, SPACE_MD)
         .cross(WindUiAlign::Center)
         .spacing(SPACE_SM)
         .child(
@@ -308,14 +314,17 @@ pub(super) fn windui_plugins_page(
                 .spacing(SPACE_2XS)
                 .child(
                     WindUiElement::label_signal(repository)
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted),
+                        .font_size(TEXT_SM)
+                        .font_weight(WEIGHT_SEMIBOLD)
+                        .fg_role(WindUiRole::Text)
+                        .width_match(),
                 )
                 .child(
                     WindUiElement::label_signal(operation_status)
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted)
-                        .width_match(),
+                        .width_match()
+                        .visible_when(move || operation_status.with(|text| !text.is_empty())),
                 ),
         )
         .child(

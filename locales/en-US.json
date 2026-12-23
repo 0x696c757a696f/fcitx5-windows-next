@@ -191,6 +191,7 @@
   "rime.plum.hint": "Download scheme repositories from GitHub into your Rime folder, like Rime's plum installer.",
   "rime.plum.install": "Install",
   "rime.plum.custom_hint": "Other repository, e.g. owner/rime-xxx",
+  "rime.plum.more": "More schemes",
   "rime.recipe.ice": "Rime Ice (雾凇拼音)",
   "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
   "rime.import.section": "Import from this computer",

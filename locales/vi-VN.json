@@ -191,6 +191,7 @@
   "rime.plum.hint": "Giống plum của Rime: tải kho lược đồ từ GitHub vào thư mục Rime của bạn.",
   "rime.plum.install": "Cài đặt",
   "rime.plum.custom_hint": "Kho khác, ví dụ owner/rime-xxx",
+  "rime.plum.more": "Thêm bộ gõ",
   "rime.recipe.ice": "Rime Ice (雾凇拼音)",
   "rime.recipe.ice_hint": "Popular full pinyin with a large modern lexicon, double pinyin included",
   "rime.import.section": "Nhập từ máy này",

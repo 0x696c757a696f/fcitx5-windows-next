@@ -191,6 +191,7 @@
   "rime.plum.hint": "Rime のインストーラー東風破（plum）と同じく、GitHub からスキームを Rime フォルダーにダウンロードします。",
   "rime.plum.install": "インストール",
   "rime.plum.custom_hint": "他のリポジトリ（例：owner/rime-xxx）",
+  "rime.plum.more": "その他のスキーマ",
   "rime.recipe.ice": "雾凇拼音（Rime Ice）",
   "rime.recipe.ice_hint": "語彙が豊富で更新が続くピンイン（双拼も含む）",
   "rime.import.section": "この PC から読み込む",

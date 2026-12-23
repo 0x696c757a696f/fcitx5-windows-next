@@ -29,6 +29,11 @@ $labels = Get-Content -LiteralPath (Join-Path $repoRoot "locales/$Locale.json") 
 $pages = @('nav.general', 'nav.appearance', 'nav.packages', 'nav.rime', 'nav.fcitx', 'nav.system') | ForEach-Object {
   [pscustomobject]@{ Key = $_.Substring(4); Label = [string]$labels.$_ }
 }
+# Pages with option pages behind a button, and that button's label.
+$subpages = @{
+  general = [string]$labels.'settings.input.options'
+  fcitx   = [string]$labels.'settings.fcitx.global'
+}
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $configPath = Join-Path $root 'data/config.toml'
@@ -138,6 +143,51 @@ function Get-NavigationPoint([uint32] $processId, [string] $label, [SettingsCapt
   $null
 }
 
+# The first control with this name in the content area, right of the sidebar.
+function Get-ContentPoint([uint32] $processId, [string] $label, [SettingsCaptureNative+RECT] $rectangle) {
+  $automation = [System.Windows.Automation.AutomationElement]
+  $window = $automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
+    (New-Object System.Windows.Automation.PropertyCondition $automation::ProcessIdProperty, ([int]$processId)))
+  if (-not $window) { return $null }
+  $named = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    (New-Object System.Windows.Automation.PropertyCondition $automation::NameProperty, $label))
+  $best = $null
+  foreach ($element in $named) {
+    $bounds = $element.Current.BoundingRectangle
+    if ($bounds.IsEmpty -or $bounds.Width -le 0) { continue }
+    if ($bounds.X -lt $rectangle.Left + 200 -or $bounds.Y -lt $rectangle.Top + 48 -or
+        $bounds.Y + $bounds.Height -gt $rectangle.Bottom - 56) { continue }
+    if (-not $best -or $bounds.Y -lt $best.Y) {
+      $best = [pscustomobject]@{ X = [int]($bounds.X + $bounds.Width / 2); Y = [int]($bounds.Y + $bounds.Height / 2) }
+    }
+  }
+  $best
+}
+
+# Captures what is shown, then follows it down with the wheel until the
+# picture stops changing: <prefix>.png, <prefix>-1.png, ...
+function Save-PageCaptures([SettingsCaptureNative+RECT] $rectangle, [string] $prefix) {
+  $contentX = $rectangle.Left + [int](($rectangle.Right - $rectangle.Left) * 0.6)
+  $contentY = $rectangle.Top + [int](($rectangle.Bottom - $rectangle.Top) * 0.5)
+  $previous = ''
+  for ($step = 0; $step -le $MaxScrollSteps; $step++) {
+    if ($step -gt 0) {
+      [SettingsCaptureNative]::Wheel($contentX, $contentY, -4)
+      Start-Sleep -Milliseconds 700
+    }
+    $bitmap = Get-WindowBitmap $rectangle
+    try {
+      $hash = Get-BitmapHash $bitmap
+      if ($hash -eq $previous) { break }
+      $previous = $hash
+      $suffix = if ($step -eq 0) { '' } else { "-$step" }
+      $bitmap.Save((Join-Path $output "$prefix$suffix.png"), [Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+      $bitmap.Dispose()
+    }
+  }
+}
+
 function Stop-PortableProcesses {
   $prefix = $root.TrimEnd('\') + '\'
   Get-CimInstance Win32_Process |
@@ -197,24 +247,20 @@ try {
         }
         [SettingsCaptureNative]::Click($point.X, $point.Y)
         Start-Sleep -Milliseconds 1500
-        $contentX = $rectangle.Left + [int](($rectangle.Right - $rectangle.Left) * 0.6)
-        $contentY = $rectangle.Top + [int](($rectangle.Bottom - $rectangle.Top) * 0.5)
-        $previous = ''
-        for ($step = 0; $step -le $MaxScrollSteps; $step++) {
-          if ($step -gt 0) {
-            [SettingsCaptureNative]::Wheel($contentX, $contentY, -4)
-            Start-Sleep -Milliseconds 700
-          }
-          $bitmap = Get-WindowBitmap $rectangle
-          try {
-            $hash = Get-BitmapHash $bitmap
-            if ($hash -eq $previous) { break }
-            $previous = $hash
-            $suffix = if ($step -eq 0) { '' } else { "-$step" }
-            $bitmap.Save((Join-Path $output "settings-$mode-$($index + 1)-$($page.Key)$suffix.png"),
-              [Drawing.Imaging.ImageFormat]::Png)
-          } finally {
-            $bitmap.Dispose()
+        Save-PageCaptures $rectangle "settings-$mode-$($index + 1)-$($page.Key)"
+
+        # The option pages behind a page: the first control with the
+        # page's entry label, captured the same way, then back through the sidebar.
+        if ($subpages.ContainsKey($page.Key)) {
+          $button = Get-ContentPoint ([uint32]$process.Id) $subpages[$page.Key] $rectangle
+          if ($button) {
+            [SettingsCaptureNative]::Click($button.X, $button.Y)
+            Start-Sleep -Milliseconds 2500
+            Save-PageCaptures $rectangle "settings-$mode-$($index + 1)-$($page.Key)-options"
+            [SettingsCaptureNative]::Click($point.X, $point.Y)
+            Start-Sleep -Milliseconds 800
+          } else {
+            Write-Warning "No '$($subpages[$page.Key])' button on the $($page.Key) page."
           }
         }
       }

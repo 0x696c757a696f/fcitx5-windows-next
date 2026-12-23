@@ -793,23 +793,25 @@ fn windui_settings_root(
         .child(windui_settings_shell_wrap(&locale.text("app.title"), body))
 }
 
-fn windui_fcitx_addon_row(
-    addon: AddonEntry,
-    fcitx_pages: FcitxConfigPages,
-    locale: &LocaleCatalog,
-) -> WindUiElement {
+/// The mark at the end of a row that opens another page.
+fn windui_settings_chevron() -> WindUiElement {
+    WindUiElement::label("\u{203A}")
+        .font_size(TEXT_BASE)
+        .fg_role(WindUiRole::TextMuted)
+}
+
+/// A row that opens an option page when clicked anywhere.
+fn windui_fcitx_addon_row(addon: AddonEntry, fcitx_pages: FcitxConfigPages) -> WindUiElement {
     let (uri, title) = (addon_uri(&addon.id), addon.name.clone());
     WindUiElement::row()
         .width_match()
         .height(44)
         .cross(WindUiAlign::Center)
         .spacing(SPACE_SM)
-        .padding_xy(SPACE_SM, SPACE_XS)
+        .padding_xy(SPACE_MD, SPACE_XS)
+        .corner(RADIUS_MD)
         .clickable()
-        .on_click({
-            let (uri, title) = (uri.clone(), title.clone());
-            move |_| fcitx_pages.open(uri.clone(), title.clone())
-        })
+        .on_click(move |_| fcitx_pages.open(uri.clone(), title.clone()))
         .child(
             WindUiElement::label(addon.name)
                 .font_size(TEXT_SM)
@@ -818,13 +820,7 @@ fn windui_fcitx_addon_row(
                 .truncate(WindUiTruncate::End)
                 .tooltip(addon.id),
         )
-        .child(
-            WindUiElement::button(locale.text("settings.fcitx.open"))
-                .small()
-                .outline()
-                .neutral()
-                .on_click(move |_| fcitx_pages.open(uri.clone(), title.clone())),
-        )
+        .child(windui_settings_chevron())
 }
 
 /// Addon categories in the order the page shows them, with their titles.
@@ -857,14 +853,38 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
             &locale.text("nav.fcitx"),
             &locale.text("settings.fcitx.subtitle"),
         ))
-        .child(windui_settings_card(WindUiElement::setting_row_desc(
-            global_title.clone(),
-            locale.text("settings.fcitx.global_hint"),
-            WindUiElement::button(locale.text("settings.fcitx.open"))
-                .small()
-                .outline()
-                .on_click(move |_| fcitx_pages.open(GLOBAL_URI.to_owned(), global_title.clone())),
-        )))
+        .child(
+            WindUiElement::row()
+                .width_match()
+                .bg_role(WindUiRole::Surface)
+                .corner(RADIUS_XL)
+                .border_role(WindUiRole::Border, 1)
+                .padding_xy(SPACE_LG, SPACE_MD)
+                .cross(WindUiAlign::Center)
+                .spacing(SPACE_MD)
+                .clickable()
+                .on_click({
+                    let global_title = global_title.clone();
+                    move |_| fcitx_pages.open(GLOBAL_URI.to_owned(), global_title.clone())
+                })
+                .child(
+                    WindUiElement::col()
+                        .weight(1.0)
+                        .spacing(SPACE_2XS)
+                        .child(
+                            WindUiElement::label(global_title.clone())
+                                .font_size(TEXT_SM)
+                                .font_weight(WEIGHT_SEMIBOLD)
+                                .fg_role(WindUiRole::Text),
+                        )
+                        .child(
+                            WindUiElement::label(locale.text("settings.fcitx.global_hint"))
+                                .font_size(TEXT_XS)
+                                .fg_role(WindUiRole::TextMuted),
+                        ),
+                )
+                .child(windui_settings_chevron()),
+        )
         .child(
             WindUiElement::row()
                 .width_match()
@@ -898,13 +918,11 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
                 .cloned()
                 .collect::<Vec<_>>()
         });
-        let row_locale = locale.clone();
-        let mut list = WindUiElement::col().width_match();
-        list = list.child(
+        let list = WindUiElement::col().width_match().child(
             WindUiElement::list_signal(
                 group,
                 |addon| addon.id.clone(),
-                move |addon| windui_fcitx_addon_row(addon, fcitx_pages, &row_locale),
+                move |addon| windui_fcitx_addon_row(addon, fcitx_pages),
             )
             .width_match(),
         );

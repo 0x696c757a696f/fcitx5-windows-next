@@ -191,6 +191,7 @@
   "rime.plum.hint": "像東風破（plum）一樣，從 GitHub 下載方案到你的 Rime 目錄。",
   "rime.plum.install": "安裝",
   "rime.plum.custom_hint": "其他倉庫，如 owner/rime-xxx",
+  "rime.plum.more": "更多方案",
   "rime.recipe.ice": "霧凇拼音",
   "rime.recipe.ice_hint": "詞庫豐富、持續更新的全拼，含多種雙拼",
   "rime.import.section": "從本機匯入",

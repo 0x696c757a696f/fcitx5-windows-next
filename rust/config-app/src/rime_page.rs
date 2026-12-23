@@ -42,6 +42,8 @@ const RIME_SYNC_URI: &str = "fcitx://config/windows/rime/sync";
 const DOWNLOAD_TIMEOUT_MS: u32 = 30 * 60 * 1000;
 const DOWNLOAD_OUTPUT_BYTES: usize = 64 * 1024;
 /// Quiet time after the last switch before the list is written.
+/// How many download recipes show before the "more" row.
+const FEATURED_RECIPES: usize = 5;
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 
 /// Rime's folders, from the engine.
@@ -824,51 +826,56 @@ impl RimePage {
         }
         let grammar_card = windui_settings_card(models);
 
+        // The best-known schemes stay in view; the long tail opens on demand.
         let mut recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
-        for recipe in RECIPES {
+        let mut more_recipes = WindUiElement::col().width_match().spacing(SPACE_XS);
+        for (index, recipe) in RECIPES.into_iter().enumerate() {
             let recipe_locale = locale.clone();
-            recipes = recipes.child(
-                WindUiElement::row()
-                    .width_match()
-                    .cross(WindUiAlign::Center)
-                    .spacing(SPACE_SM)
-                    .padding_xy(SPACE_SM, SPACE_XS)
-                    .child(
-                        WindUiElement::col()
-                            .weight(1.0)
-                            .spacing(2)
-                            .child(
-                                WindUiElement::label(locale.text(recipe.name_key))
-                                    .font_size(TEXT_SM)
-                                    .max_lines(1),
+            let row = WindUiElement::row()
+                .width_match()
+                .cross(WindUiAlign::Center)
+                .spacing(SPACE_SM)
+                .padding_xy(SPACE_SM, SPACE_XS)
+                .child(
+                    WindUiElement::col()
+                        .weight(1.0)
+                        .spacing(2)
+                        .child(
+                            WindUiElement::label(locale.text(recipe.name_key))
+                                .font_size(TEXT_SM)
+                                .max_lines(1),
+                        )
+                        .child(
+                            WindUiElement::label(format!(
+                                "{} · {}",
+                                locale.text(recipe.summary_key),
+                                recipe.repository
+                            ))
+                            .font_size(TEXT_XS)
+                            .fg_role(WindUiRole::TextMuted)
+                            .max_lines(1)
+                            .truncate(WindUiTruncate::End),
+                        ),
+                )
+                .child(
+                    WindUiElement::button(locale.text("rime.plum.install"))
+                        .small()
+                        .outline()
+                        .enabled_when(idle)
+                        .on_click(move |_| {
+                            self.download(
+                                recipe.repository,
+                                recipe.folder,
+                                recipe.release_asset,
+                                &recipe_locale,
                             )
-                            .child(
-                                WindUiElement::label(format!(
-                                    "{} · {}",
-                                    locale.text(recipe.summary_key),
-                                    recipe.repository
-                                ))
-                                .font_size(TEXT_XS)
-                                .fg_role(WindUiRole::TextMuted)
-                                .max_lines(1)
-                                .truncate(WindUiTruncate::End),
-                            ),
-                    )
-                    .child(
-                        WindUiElement::button(locale.text("rime.plum.install"))
-                            .small()
-                            .outline()
-                            .enabled_when(idle)
-                            .on_click(move |_| {
-                                self.download(
-                                    recipe.repository,
-                                    recipe.folder,
-                                    recipe.release_asset,
-                                    &recipe_locale,
-                                )
-                            }),
-                    ),
-            );
+                        }),
+                );
+            if index < FEATURED_RECIPES {
+                recipes = recipes.child(row);
+            } else {
+                more_recipes = more_recipes.child(row);
+            }
         }
         let custom_locale = locale.clone();
         let plum_card = windui_settings_card(
@@ -885,6 +892,11 @@ impl RimePage {
                         .width_match(),
                 )
                 .child(recipes)
+                .child(WindUiElement::collapsible(
+                    locale.text("rime.plum.more"),
+                    windui_signal(false),
+                    more_recipes,
+                ))
                 .child(WindUiElement::divider())
                 .child(
                     WindUiElement::row()
