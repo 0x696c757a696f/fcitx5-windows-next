@@ -26,6 +26,8 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--rime-leave-keys`      — Enter, Shift+Enter and a Shift tap in Rime,
+//!   through an engine something else started;
 //! * `--running-engine`       — types through an engine something else started:
 //!   one with standard rights from an elevated app, or the emulated x64 engine
 //!   from an ARM64 app
@@ -88,6 +90,7 @@ struct Flags {
     input_method_release: bool,
     safe_mode_fallback: bool,
     running_engine: bool,
+    rime_leave_keys: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -113,6 +116,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             "--running-engine" => flags.running_engine = true,
+            "--rime-leave-keys" => flags.rime_leave_keys = true,
             _ => return None,
         }
     }
@@ -579,6 +583,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.input_method_release {
         return run_input_method_release_main(engine_path);
+    }
+    if flags.rime_leave_keys {
+        return run_rime_leave_keys_main(engine_path);
     }
     if flags.running_engine {
         return run_running_engine_main(engine_path);

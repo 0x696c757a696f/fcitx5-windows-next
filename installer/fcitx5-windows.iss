@@ -130,6 +130,9 @@ Type: filesandordirs; Name: "{app}\tsf"
 Type: filesandordirs; Name: "{app}\pending-delete"
 ; Nor the data files that it links into the runtime generation.
 Type: filesandordirs; Name: "{app}\runtime"
+; And two records of what the installer owns, written after the files.
+Type: files; Name: "{app}\install-ownership.json"
+Type: files; Name: "{app}\update-owner.json"
 #ifdef OnlineInstaller
 ; Here the data pack step writes the top-level data files as well.
 Type: filesandordirs; Name: "{app}\share"
