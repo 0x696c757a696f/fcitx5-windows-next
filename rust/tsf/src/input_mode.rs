@@ -231,7 +231,7 @@ fn is_han(character: char) -> bool {
 /// smaller so both fit.
 pub(crate) fn glyph_height(size: i32, glyph: &str) -> i32 {
     if glyph.chars().count() > 1 {
-        size * 5 / 8
+        size * 11 / 16
     } else {
         size * 13 / 16
     }
@@ -715,7 +715,7 @@ mod tests {
         center_ink(&mut empty, 4);
         assert_eq!(empty, [0_u32; 16]);
         assert_eq!(glyph_height(16, "中"), 13);
-        assert_eq!(glyph_height(16, "ko"), 10);
+        assert_eq!(glyph_height(16, "ko"), 11);
     }
 
     #[test]
