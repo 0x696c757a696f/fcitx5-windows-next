@@ -1695,7 +1695,8 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
     // The icon is an extra: nothing about it may cost the indicator its
     // status.
     try {
-        if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id), latin);
+        if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id),
+                                             instance.inputMethodIcon(&context), latin);
             !icon.empty()) {
             payload += "icon\t" + statusAreaField(icon) + '\n';
         }

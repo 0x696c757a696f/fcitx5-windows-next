@@ -207,6 +207,9 @@ try {
       throw "fcitx5-lua did not execute the isolated functional extension for $architecture."
     }
   }
+  Write-Host 'Running real Fcitx acceptance: x64 elevated-client'
+  & (Join-Path $PSScriptRoot 'test-elevated-client.ps1') -Engine $engine -RuntimeRoot $runtimeRoot `
+    -TestClient (Join-Path $repoRoot "out/build/windows-x64-dev/$Configuration/engine_e2e.exe")
   # Settings set to Simplified Chinese: Fcitx's option pages and addon names
   # must follow it, whatever the language of the test machine.
   $i18nTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))

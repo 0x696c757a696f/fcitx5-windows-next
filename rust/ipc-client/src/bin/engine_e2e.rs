@@ -26,6 +26,8 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--elevated-client`      — this process is elevated, the engine is not:
+//!   apps run as administrator must still get their input method
 //! * `--safe-mode-fallback`   — a profile whose only input method is Rime still
 //!   starts in Safe Mode (no Rime addon) and types with Pinyin
 // 084: per-site SAFETY documentation is enforced by clippy; keep it green.
@@ -81,6 +83,7 @@ struct Flags {
     hangul: bool,
     default_switch: bool,
     safe_mode_fallback: bool,
+    elevated_client: bool,
 }
 
 fn parse_flags(arguments: &[String]) -> Option<Flags> {
@@ -103,6 +106,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
+            "--elevated-client" => flags.elevated_client = true,
             _ => return None,
         }
     }
@@ -111,7 +115,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
         || flags.hangul && (flags.safe_mode || flags.first_run_rime || flags.i18n)
         || flags.default_switch
             && (flags.safe_mode || flags.first_run_rime || flags.i18n || flags.hangul)
-        || flags.safe_mode_fallback
+        || (flags.safe_mode_fallback || flags.elevated_client)
             && (flags.safe_mode
                 || flags.first_run_rime
                 || flags.i18n
@@ -523,6 +527,32 @@ fn run_candidate_ui_and_navigation(
         .ok_or("candidate poll state failed")?;
     if polled.commit.is_empty() || !polled.preedit.is_empty() {
         return Err("polled candidate commit missing".to_owned());
+    }
+
+    // A game that draws the list itself chooses in its own process.
+    let own_context = 0x4F57_4E4C_4953_5454_u64;
+    client
+        .process_key(own_context, b'N' as u32, 0, 0)
+        .ok_or("own list N transport failed")?;
+    let own = client
+        .process_key(own_context, b'I' as u32, 0, 0)
+        .ok_or("own list I transport failed")?;
+    let wanted = own
+        .candidates
+        .get(1)
+        .ok_or("own list shows no second candidate")?;
+    if !client.select_candidate(own_context, wanted.id) {
+        return Err("the engine refused an app's choice in its own list".to_owned());
+    }
+    let chosen = client
+        .poll_state(own_context)
+        .ok_or("own list poll state failed")?;
+    if chosen.commit != wanted.text_utf8 {
+        return Err(format!(
+            "the app's own list committed {} instead of {}",
+            utf8(&chosen.commit),
+            utf8(&wanted.text_utf8)
+        ));
     }
 
     let nav_context = 0x4E41_5649_4741_5445_u64;
@@ -1542,6 +1572,34 @@ fn run_safe_mode_fallback_main(engine_path: &Path) -> Result<(), String> {
     result
 }
 
+/// Types through an engine that is already running with standard rights, from
+/// this elevated process (tools/test-elevated-client.ps1 starts both).
+fn run_elevated_client_main(engine_path: &Path) -> Result<(), String> {
+    let identity = identity_security()?;
+    let mut client = connect_engine(&identity, engine_path)?;
+    let context = 0x454C_4556_u64;
+    let deadline = deadline_after(30_000);
+    let typed = loop {
+        if let Some(typed) = client.process_key(context, b'N' as u32, 0, 0) {
+            break typed;
+        }
+        if !deadline_has_time_remaining(deadline) {
+            return Err("the engine did not answer an elevated app".to_owned());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+    client.close();
+    if !typed.handled || typed.preedit != b"n" {
+        return Err(format!(
+            "typing in an elevated app did not compose: handled={} preedit={}",
+            typed.handled,
+            utf8(&typed.preedit)
+        ));
+    }
+    Ok(())
+}
+
 fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.i18n {
         return run_i18n_main(engine_path);
@@ -1551,6 +1609,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.default_switch {
         return run_default_switch_main(engine_path);
+    }
+    if flags.elevated_client {
+        return run_elevated_client_main(engine_path);
     }
     if flags.safe_mode_fallback {
         return run_safe_mode_fallback_main(engine_path);

@@ -380,9 +380,12 @@ std::vector<std::uint8_t> handleRequest(
         FcitxCandidateSelectRequestC request{};
         std::vector<std::uint8_t> requestStrings;
         engine::RuntimeResult runtimeResult;
-        if (!platform::pathsReferToSameFile(clientIdentity.executablePath, uiExecutable) ||
-            !decodeMessage(frame, fcitx5_protocol_core_decode_candidate_select_request, request,
+        // The candidate window may choose for any app. An app may choose for
+        // itself: games that draw their own candidate list do.
+        if (!decodeMessage(frame, fcitx5_protocol_core_decode_candidate_select_request, request,
                            requestStrings) ||
+            (request.targetProcessId != clientIdentity.processId &&
+             !platform::pathsReferToSameFile(clientIdentity.executablePath, uiExecutable)) ||
             !dispatcher.selectCandidate(request.targetProcessId, request, runtimeResult,
                                         std::chrono::milliseconds(75)))
             return {};

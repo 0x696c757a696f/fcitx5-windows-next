@@ -262,6 +262,39 @@ impl EngineClient {
         Some(outcome_from_key_response(response))
     }
 
+    /// Chooses a candidate of this process's own context, as a host that draws
+    /// the candidate list itself does. The text arrives through
+    /// [`Self::poll_state`].
+    pub fn select_candidate(&mut self, context_id: u64, candidate_id: u64) -> bool {
+        let timeout = Duration::from_millis(u64::from(INPUT_DEADLINE_MS));
+        if !self.connect(timeout) || !self.handshake(timeout) {
+            return false;
+        }
+        let request_id = next_request_id();
+        let request = protocol::CandidateSelectRequest {
+            metadata: protocol::Metadata {
+                request_id,
+                engine_epoch: self.engine_epoch,
+                session_id: self.session_id,
+                context_id,
+                composition_id: *self.compositions.get(&context_id).unwrap_or(&0),
+                revision: *self.revisions.get(&context_id).unwrap_or(&0),
+                ..protocol::Metadata::default()
+            },
+            target_process_id: self.process_id,
+            candidate_id,
+        };
+        let Some(response) = protocol::encode_candidate_select_request(&request)
+            .and_then(|bytes| self.transact(bytes, timeout))
+        else {
+            self.disconnect();
+            return false;
+        };
+        protocol::decode_frame(&response)
+            .and_then(|frame| protocol::decode_candidate_select_response(&frame))
+            .is_some_and(|response| response.metadata.response_to == request_id)
+    }
+
     /// One state request (mirrors the C++ `pollState`): asks the engine for
     /// the current composition state of an existing context without sending a
     /// key. Returns `None` when the context was never started through

@@ -232,8 +232,19 @@ pub(crate) fn paused_label(language: u16) -> &'static str {
     }
 }
 
+/// The largest icon file this side reads.
+const MAX_ICON_BYTES: u64 = 1024 * 1024;
+
+fn has_extension(path: &str, extension: &str) -> bool {
+    path.len()
+        .checked_sub(extension.len())
+        .and_then(|start| path.get(start..))
+        .is_some_and(|end| end.eq_ignore_ascii_case(extension))
+}
+
 /// Whether the engine's icon path is one this side will open: an absolute
-/// drive path to an `.ico` file, short enough for the classic file API.
+/// drive path to an `.ico` or `.png` file, short enough for the classic file
+/// API.
 pub(crate) fn is_icon_path(path: &str) -> bool {
     let bytes = path.as_bytes();
     bytes.len() > 7
@@ -241,15 +252,16 @@ pub(crate) fn is_icon_path(path: &str) -> bool {
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
         && (bytes[2] == b'\\' || bytes[2] == b'/')
-        && path
-            .get(path.len() - 4..)
-            .is_some_and(|extension| extension.eq_ignore_ascii_case(".ico"))
+        && (has_extension(path, ".ico") || has_extension(path, ".png"))
         && !path.contains("..")
 }
 
 /// Loads the input method's own icon at the taskbar's size. The caller owns
 /// the icon.
 pub(crate) fn load_icon_file(path: &str, size: i32) -> Option<wam::HICON> {
+    if has_extension(path, ".png") {
+        return load_png_icon(path, size);
+    }
     let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
     // SAFETY: `wide` is a NUL-terminated string that outlives the call; a
     // file that is missing or not an icon yields an error.
@@ -265,6 +277,35 @@ pub(crate) fn load_icon_file(path: &str, size: i32) -> Option<wam::HICON> {
     }
     .ok()?;
     (!handle.is_invalid()).then_some(wam::HICON(handle.0))
+}
+
+/// Fcitx addons bring PNGs. Windows takes one wherever an icon file may hold
+/// one, so the picture needs no decoder in the host process.
+fn load_png_icon(path: &str, size: i32) -> Option<wam::HICON> {
+    const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+    const ICON_FORMAT: u32 = 0x0003_0000;
+
+    if std::fs::metadata(path).ok()?.len() > MAX_ICON_BYTES {
+        return None;
+    }
+    let picture = std::fs::read(path).ok()?;
+    if !picture.starts_with(PNG_SIGNATURE) {
+        return None;
+    }
+    // SAFETY: `picture` is an initialized buffer that Windows only reads
+    // during the call; content it cannot decode yields an error.
+    unsafe {
+        wam::CreateIconFromResourceEx(
+            &picture,
+            true,
+            ICON_FORMAT,
+            size,
+            size,
+            wam::LR_DEFAULTCOLOR,
+        )
+    }
+    .ok()
+    .filter(|icon| !icon.is_invalid())
 }
 
 /// Whether a character is a Chinese character (CJK unified ideographs and
@@ -785,13 +826,32 @@ mod tests {
     }
 
     #[test]
-    fn only_absolute_ico_paths_are_opened() {
+    fn a_png_from_an_addon_becomes_an_icon_and_other_content_does_not() {
+        let directory = std::env::temp_dir().join(format!("fcitx5-png-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("directory");
+        let picture = directory.join("addon.png");
+        std::fs::write(
+            &picture,
+            include_bytes!("../../../tests/fixtures/status-icon/addon.png"),
+        )
+        .expect("picture");
+        let icon = load_icon_file(picture.to_str().expect("path"), 16).expect("icon");
+        // SAFETY: `icon` was created above and is not used afterwards.
+        unsafe { wam::DestroyIcon(icon) }.expect("destroy");
+        std::fs::write(&picture, b"not a picture").expect("text");
+        assert!(load_icon_file(picture.to_str().expect("path"), 16).is_none());
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn only_absolute_icon_paths_are_opened() {
         assert!(is_icon_path("C:\\Users\\me\\Rime\\icons\\zh.ico"));
         assert!(is_icon_path("d:/rime/zh.ICO"));
         assert!(!is_icon_path("icons\\zh.ico"));
         assert!(!is_icon_path("\\\\server\\share\\zh.ico"));
         assert!(!is_icon_path("C:\\Users\\me\\..\\zh.ico"));
-        assert!(!is_icon_path("C:\\Users\\me\\zh.png"));
+        assert!(is_icon_path("C:\\Users\\me\\zh.png"));
+        assert!(!is_icon_path("C:\\Users\\me\\zh.svg"));
         assert!(!is_icon_path(""));
         let area = StatusArea::parse("im\trime\tRime\t中州韻\t白\nicon\tzh.ico\n");
         assert!(InputModeStatus::from_status_area(area).icon.is_empty());

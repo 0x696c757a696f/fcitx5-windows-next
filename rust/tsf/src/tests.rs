@@ -266,6 +266,7 @@ fn empty_preedit_never_reopens_candidate_ui_as_prediction() {
         handled: true,
         preedit: String::new(),
         candidates: vec![CandidateUiRecord {
+            id: 1,
             text: "残留候选".to_owned(),
         }],
         candidate_visibility: 2,
@@ -782,11 +783,54 @@ fn objects_tsf_keeps_after_the_service_hold_the_module() {
     let _module_state = lock_module_state();
     let before = module_reference_count();
     let sink = ComObject::new(Fcitx5CompositionSink::new(Rc::default()));
-    let element = ComObject::new(Fcitx5CandidateListUiElement::new(Vec::new(), 0, 0));
+    let element = ComObject::new(Fcitx5CandidateListUiElement::new(
+        Vec::new(),
+        0,
+        None,
+        CandidateChoiceTarget {
+            window: null_mut(),
+            serial: 0,
+        },
+    ));
     assert_eq!(module_reference_count(), before + 2);
     drop(sink);
     drop(element);
     assert_eq!(module_reference_count(), before);
+}
+
+/// Games that draw the candidates themselves pick one through this interface.
+#[test]
+fn a_host_can_move_the_selection_and_choose_from_its_own_list() {
+    let _module_state = lock_module_state();
+    let record = |id: u64, text: &str| CandidateUiRecord {
+        id,
+        text: text.to_owned(),
+    };
+    let element = ComObject::new(Fcitx5CandidateListUiElement::new(
+        vec![record(11, "你"), record(12, "呢")],
+        0,
+        None,
+        CandidateChoiceTarget {
+            window: null_mut(),
+            serial: 1,
+        },
+    ));
+    let list = element.to_interface::<ITfCandidateListUIElement>();
+    let behavior: ITfCandidateListUIElementBehavior =
+        list.cast().expect("hosts ask the list for its behavior");
+    // SAFETY: in-process calls on a live COM object with valid out pointers.
+    unsafe {
+        let (mut start, mut pages) = ([9_u32], 0_u32);
+        list.GetPageIndex(&mut start, &mut pages).expect("pages");
+        assert_eq!((start, pages), ([0], 1));
+        behavior.SetSelection(1).expect("second candidate");
+        assert_eq!(list.GetSelection().expect("selection"), 1);
+        assert!(behavior.SetSelection(2).is_err());
+        assert_eq!(list.GetSelection().expect("selection"), 1);
+        // Nothing listens any more: the host learns that, and nothing breaks.
+        assert!(behavior.Finalize().is_err());
+        assert!(behavior.Abort().is_err());
+    }
 }
 
 #[test]

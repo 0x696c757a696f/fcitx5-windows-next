@@ -45,10 +45,11 @@ std::string lowered(std::string_view text) {
     return output;
 }
 
-// `base / name` when it is a regular .ico file of an acceptable size that
-// stays inside `base`; otherwise empty.
-std::string iconInside(const std::filesystem::path& base, std::string_view name) {
-    if (base.empty() || name.empty() || !endsWith(lowered(name), ".ico"))
+// `base / name` when it is a regular file of that kind and of an acceptable
+// size that stays inside `base`; otherwise empty.
+std::string iconInside(const std::filesystem::path& base, std::string_view name,
+                       std::string_view extension = ".ico") {
+    if (base.empty() || name.empty() || !endsWith(lowered(name), extension))
         return {};
     const auto relative = pathFromUtf8(name).lexically_normal();
     if (relative.is_absolute() || relative.has_root_name() || relative.has_root_directory())
@@ -234,15 +235,19 @@ class RimeIcons {
     std::jthread reader_;
 };
 
-std::string addonIcon(std::string_view inputMethodId) {
-    const bool plain =
-        !inputMethodId.empty() && inputMethodId.size() <= 64 &&
-        std::all_of(inputMethodId.begin(), inputMethodId.end(), [](unsigned char character) {
-            return (character >= 'a' && character <= 'z') ||
-                   (character >= 'A' && character <= 'Z') ||
-                   (character >= '0' && character <= '9') || character == '-' || character == '_';
-        });
-    if (!plain)
+// A name that is safe to build a file name from.
+bool plainName(std::string_view name) {
+    return !name.empty() && name.size() <= 96 && name.front() != '.' &&
+           std::all_of(name.begin(), name.end(), [](unsigned char character) {
+               return (character >= 'a' && character <= 'z') ||
+                      (character >= 'A' && character <= 'Z') ||
+                      (character >= '0' && character <= '9') || character == '-' ||
+                      character == '_' || character == '.';
+           });
+}
+
+std::string ownIcon(std::string_view inputMethodId) {
+    if (!plainName(inputMethodId))
         return {};
     const auto name = "status-icons/" + std::string(inputMethodId) + ".ico";
     const auto file = StandardPaths::global().locate(StandardPathsType::PkgData, name);
@@ -251,10 +256,32 @@ std::string addonIcon(std::string_view inputMethodId) {
     return iconInside(file.parent_path(), pathUtf8(file.filename()));
 }
 
+// The PNG an addon installs for Linux desktops. The indicator is 16 to 32
+// pixels wide on most screens, so 48 pixels scale down cleanly; the other
+// sizes follow by how well they would.
+std::string themeIcon(std::string_view iconName) {
+    if (!plainName(iconName))
+        return {};
+    const auto fileName = std::string(iconName) + ".png";
+    for (const std::string_view size :
+         {"48x48", "64x64", "32x32", "128x128", "256x256", "24x24", "22x22", "16x16"}) {
+        for (const std::string_view context : {"apps", "status"}) {
+            const auto name =
+                "icons/hicolor/" + std::string(size) + '/' + std::string(context) + '/' + fileName;
+            const auto file = StandardPaths::global().locate(StandardPathsType::Data, name);
+            if (file.empty())
+                continue;
+            if (auto icon = iconInside(file.parent_path(), fileName, ".png"); !icon.empty())
+                return icon;
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 std::string statusIconPath(std::string_view inputMethodId, std::string_view schemaName,
-                           bool latin) {
+                           std::string_view iconName, bool latin) {
     if (inputMethodId.empty() || inputMethodId.rfind("keyboard-", 0) == 0)
         return {};
     if (inputMethodId == "rime") {
@@ -266,10 +293,14 @@ std::string statusIconPath(std::string_view inputMethodId, std::string_view sche
     static std::mutex mutex;
     static std::unordered_map<std::string, std::string> remembered;
     const std::lock_guard lock(mutex);
-    std::string key(inputMethodId);
+    // One input method can have an icon for each of its modes.
+    std::string key = std::string(inputMethodId) + '\n' + std::string(iconName);
     if (const auto found = remembered.find(key); found != remembered.end())
         return found->second;
-    auto icon = addonIcon(key);
+    auto icon = ownIcon(inputMethodId);
+    // The built-in Pinyin keeps the 中 glyph every Windows user knows.
+    if (icon.empty() && inputMethodId != "pinyin" && inputMethodId != "shuangpin")
+        icon = themeIcon(iconName);
     if (remembered.size() >= kMaxRemembered)
         remembered.clear();
     remembered.emplace(std::move(key), icon);

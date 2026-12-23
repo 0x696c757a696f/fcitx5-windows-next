@@ -516,6 +516,11 @@ pub(super) const PEER_POLICY_EXACT_EXECUTABLE: u32 = 0;
 pub(super) const PEER_POLICY_DEVELOPMENT_SAME_USER_SESSION: u32 = 1;
 pub(super) const CANDIDATE_VISIBILITY_HIDDEN: u8 = 0;
 pub(super) const CANDIDATE_NOTIFICATION_MESSAGE: u32 = 0x8000 + 0x5A;
+/// The host picked a candidate in its own list: the index and the list's
+/// serial number.
+pub(super) const CANDIDATE_FINALIZE_MESSAGE: u32 = 0x8000 + 0x5B;
+/// The host closed its own candidate list without a choice: the serial number.
+pub(super) const CANDIDATE_ABORT_MESSAGE: u32 = 0x8000 + 0x5C;
 pub(super) const CANDIDATE_NOTIFICATION_CLASS: &[u16] = &[
     b'F' as u16,
     b'c' as u16,

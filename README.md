@@ -151,7 +151,7 @@ Label styles are `plain`, `dot`, `paren`, `bracket` and `circled`. They change t
 ## 🖥️ Taskbar indicator and switch hint
 
 - **The taskbar indicator** follows the convention of Windows input methods: 中 while typing Chinese, 英 while typing English, and the input method's own label for other scripts. Left-click switches between Chinese and English, right-click opens the menu (Rime's scheme switch, redeploy and sync are there), and hovering shows the name of the input method and scheme.
-- **Icons that schemes and input methods bring along.** When a Rime scheme sets `icon` / `ascii_icon` under `schema` (the same keys Weasel uses), the indicator and the hint show that `.ico`; a plugin can ship `status-icons/<input method id>.ico`. Without an icon the glyph is used.
+- **Icons that schemes and input methods bring along.** When a Rime scheme sets `icon` / `ascii_icon` under `schema` (the same keys Weasel uses), the indicator and the hint show that `.ico`; other plugins use the Fcitx icon they already bring, or can ship `status-icons/<input method id>.ico`. Without an icon the glyph is used.
 - **Switch hint.** After you switch between Chinese and English or change the scheme, the current state appears next to the caret for about a second without taking focus. Turn it off under **Settings → General → Switch hint** if you do not want it.
 - **High-DPI displays.** The candidate window, Settings, the indicator and the hint are all drawn at the scale of the monitor they are on, so each stays sharp when monitors use different scales.
 
