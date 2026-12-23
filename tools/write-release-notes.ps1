@@ -137,7 +137,7 @@ Add-Line
 Add-Line "**大多数人只需要下载 [``$setup``]($downloadBase/$setup)。** 其他文件都是可选的。"
 Add-Line "<br>**Most people only need [``$setup``]($downloadBase/$setup).** Everything else is optional."
 Add-Line
-Add-Line '系统要求 · Requirements：Windows 10 / 11，x64（同时支持 32 位应用）· x64, 32-bit apps included.'
+Add-Line '系统要求 · Requirements：Windows 10 / 11 x64，或 ARM64 版 Windows 11（同时支持 32 位应用）· Windows 10 / 11 x64, or Windows 11 on ARM64; 32-bit apps included.'
 Add-Line
 Add-Line '### 🖥️ 程序 · Application'
 Add-Line
