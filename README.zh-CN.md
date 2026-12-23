@@ -213,7 +213,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 <details>
 <summary><b>游戏里按键冲突，或者反作弊不让加载</b></summary>
 
-在 **设置 → 输入法 → 不使用输入法的程序** 里写上游戏的程序名（每行一个，例如 `game.exe`），之后启动的这个程序里按键会原样送给游戏。背景和各种反作弊的情况见 [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md)。
+在 **设置 → 通用 → 不使用输入法的程序** 里写上游戏的程序名（每行一个，例如 `game.exe`），之后启动的这个程序里按键会原样送给游戏。背景和各种反作弊的情况见 [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md)。
 
 </details>
 
@@ -234,7 +234,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 <details>
 <summary><b>会自动更新吗</b></summary>
 
-安装版每天检查一次新版本，在后台下载并核对签名，下次登录时安装，可以在 **设置 → 输入法 → 更新** 里关掉。便携版和预览构建不会自动更新。
+安装版每天检查一次新版本，在后台下载并核对签名，下次登录时安装，可以在 **设置 → 通用 → 更新** 里关掉。便携版和预览构建不会自动更新。
 
 </details>
 

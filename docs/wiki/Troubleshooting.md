@@ -17,7 +17,7 @@ After the input engine fails to start several times in a row, the launcher stops
 ## Games
 
 **Keys conflict with the input method in a game.**
-List the game's executable under **Settings → Input Methods → Apps without the input method**, one per line. After the game is restarted, its keys go straight to the game.
+List the game's executable under **Settings → General → Apps without the input method**, one per line. After the game is restarted, its keys go straight to the game.
 
 **The game's anti-cheat refuses the input method.**
 Some anti-cheat systems reject modules without an Authenticode signature. The game then gets plain keyboard input and is otherwise unaffected. This project does not hide from or work around anti-cheat. See [Games and anti-cheat](https://github.com/0x696c757a696f/fcitx5-windows-next/blob/main/docs/anti-cheat-compatibility.md).
@@ -47,7 +47,7 @@ Run `fcitx5-control --themes-check <file>`; it names what is wrong. The usual ca
 ## Updates
 
 **How do I turn automatic updates off?**
-**Settings → Input Methods → Updates**, turn off **Update automatically**.
+**Settings → General → Updates**, turn off **Update automatically**.
 
 **How do I update the portable build?**
 Download the new zip, extract it and copy the `data` folder over from the old one.
