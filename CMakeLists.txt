@@ -240,6 +240,11 @@ add_custom_command(
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/abi_types.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/capi.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/file_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/process_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/system_appearance.rs"
     # Rebuild when the configured version or channel changes.
     "${CMAKE_CURRENT_BINARY_DIR}/generated/fcitx5_windows/version.h"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/fcitx5_windows/release_identity.h"
@@ -440,6 +445,11 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/mock-engine-core/src/main.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/protocol-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/abi_types.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/capi.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/file_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/process_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/system_appearance.rs"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust fcitx5-mock-engine.exe fixture")
 
@@ -470,6 +480,11 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/ipc-client/src/bin/engine_e2e.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/protocol-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/abi_types.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/capi.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/file_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/process_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/system_appearance.rs"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust fcitx5-engine-e2e harness")
 
@@ -518,6 +533,11 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/process-execution-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/protocol-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/abi_types.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/capi.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/file_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/process_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/system_appearance.rs"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust fcitx5-control.exe")
 
@@ -649,6 +669,11 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/protocol-core/src/lib.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/lib.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/abi_types.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/capi.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/file_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/process_identity.rs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/windows-common-core/src/system_appearance.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/copy-with-retry.cmake"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Building Rust shipping fcitx5-tsf.dll")

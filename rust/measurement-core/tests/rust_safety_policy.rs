@@ -45,7 +45,11 @@ const UNSAFE_EXCEPTIONS: &[&str] = &[
     "rust/tsf/src/mode_hint.rs",
     "rust/tsf/src/registration.rs",
     "rust/tsf/src/tests.rs",
+    "rust/windows-common-core/src/capi.rs",
+    "rust/windows-common-core/src/file_identity.rs",
     "rust/windows-common-core/src/lib.rs",
+    "rust/windows-common-core/src/process_identity.rs",
+    "rust/windows-common-core/src/system_appearance.rs",
     "rust/windows-common-core/src/tests.rs",
 ];
 const UNSAFE_ALLOW_ATTRIBUTE: &str = concat!("allow", "(unsafe_code)");
