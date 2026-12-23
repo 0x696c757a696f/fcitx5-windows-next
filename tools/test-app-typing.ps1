@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param()
+param(
+  # Another Chromium browser to test in place of Edge.
+  [string] $Browser = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+)
 
 # Types into real programs through the installed input method, the way a
 # keyboard does, and checks every key that ends a composition. Programs bring
@@ -102,9 +105,9 @@ $window.ShowDialog()
 '@
 
 $apps = [ordered]@{
-  'Edge (Chromium)' = {
-    Start-Process "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -ArgumentList @(
-      "--app=file:///$($page.Replace('\', '/'))", "--user-data-dir=$work\edge", '--no-first-run')
+  "Chromium ($([IO.Path]::GetFileNameWithoutExtension($Browser)))" = {
+    Start-Process $Browser -ArgumentList @(
+      "--app=file:///$($page.Replace('\', '/'))", "--user-data-dir=$work\browser", '--no-first-run')
   }
   'WPF text box' = {
     Start-Process powershell -WindowStyle Hidden -ArgumentList @(

@@ -45,5 +45,19 @@ jobs:
           }
           Start-Sleep 10
           & C:\Fcitx5\bin\fcitx5-control.exe --status
-      - name: Probe
+      - name: Brave
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh api repos/brave/brave-browser/releases/latest --jq .tag_name
+          gh release download $tag -R brave/brave-browser -p "brave-$tag-win32-x64.zip" -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP/brave-$tag-win32-x64.zip" "$env:RUNNER_TEMP/brave"
+          Get-ChildItem "$env:RUNNER_TEMP/brave" -Recurse -Filter brave.exe | Select-Object FullName
+      - name: Probe Edge
+        if: always()
         run: ./tools/test-app-typing.ps1
+      - name: Probe Brave
+        if: always()
+        run: |
+          $brave = Get-ChildItem "$env:RUNNER_TEMP/brave" -Recurse -Filter brave.exe | Select-Object -First 1
+          ./tools/test-app-typing.ps1 -Browser $brave.FullName
