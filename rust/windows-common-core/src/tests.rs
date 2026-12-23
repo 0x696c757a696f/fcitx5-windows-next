@@ -926,6 +926,36 @@ fn pipe_transact_rejects_invalid_pipe_like_cpp_contract() {
     );
 }
 
+/// Every response the engine sends must pass the client's header check, or
+/// the feature behind it never reaches the user.
+#[test]
+fn every_engine_response_type_passes_the_header_check() {
+    let header = |message_type: u16| {
+        let mut header = [0_u8; IPC_HEADER_SIZE];
+        header[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
+        header[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
+        header[6..8].copy_from_slice(&message_type.to_le_bytes());
+        header[8..12].copy_from_slice(&4_u32.to_le_bytes());
+        header[12..20].copy_from_slice(&7_u64.to_le_bytes());
+        header[20..28].copy_from_slice(&6_u64.to_le_bytes());
+        header
+    };
+    for response in [2_u16, 4, 6, 8, 11, 14, 16] {
+        assert_eq!(
+            ipc_response_header_body_size(&header(response)),
+            Some(4),
+            "response type {response}"
+        );
+    }
+    for request in [1_u16, 3, 5, 12, 13, 15] {
+        assert_eq!(
+            ipc_response_header_body_size(&header(request)),
+            None,
+            "request type {request}"
+        );
+    }
+}
+
 #[test]
 fn pipe_transact_with_error_preserves_launcher_failure_contract() {
     let mut response = [0_u8; IPC_HEADER_SIZE];
