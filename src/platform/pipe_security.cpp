@@ -5,11 +5,10 @@
 namespace fcitx::windows::platform {
 namespace {
 
-extern "C" void* fcitx5_windows_common_pipe_security_create_utf16(
-    std::uint8_t service_account,
-    std::uint32_t session_id,
-    const std::uint16_t* user_sid,
-    std::size_t user_sid_len);
+extern "C" void* fcitx5_windows_common_pipe_security_create_utf16(std::uint8_t service_account,
+                                                                  std::uint32_t session_id,
+                                                                  const std::uint16_t* user_sid,
+                                                                  std::size_t user_sid_len);
 extern "C" void* fcitx5_windows_common_pipe_security_attributes(void* state);
 extern "C" void fcitx5_windows_common_pipe_security_destroy(void* state);
 
@@ -28,8 +27,7 @@ void* pipeSecurityState(const RuntimeIdentity& identity) noexcept {
 
 PipeSecurity::~PipeSecurity() { reset(); }
 
-PipeSecurity::PipeSecurity(PipeSecurity&& other) noexcept
-    : state_(other.state_) {
+PipeSecurity::PipeSecurity(PipeSecurity&& other) noexcept : state_(other.state_) {
     other.state_ = nullptr;
 }
 

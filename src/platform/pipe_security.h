@@ -7,7 +7,7 @@
 namespace fcitx::windows::platform {
 
 class PipeSecurity final {
-public:
+  public:
     PipeSecurity() noexcept = default;
     ~PipeSecurity();
     PipeSecurity(const PipeSecurity&) = delete;
@@ -20,7 +20,7 @@ public:
     [[nodiscard]] SECURITY_ATTRIBUTES* attributes() noexcept;
     [[nodiscard]] bool valid() const noexcept { return state_ != nullptr; }
 
-private:
+  private:
     void reset() noexcept;
 
     void* state_{};

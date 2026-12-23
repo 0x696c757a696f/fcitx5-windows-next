@@ -46,10 +46,11 @@ int main() {
         return 1;
     }
 
-    const auto altGr = engine::keyFromRequest(
-        request('Q', FCITX5_PROTOCOL_KEY_FLAG_CONTROL | FCITX5_PROTOCOL_KEY_FLAG_ALT |
-                         FCITX5_PROTOCOL_KEY_FLAG_ALTGR,
-                0x10, "@"));
+    const auto altGr = engine::keyFromRequest(request('Q',
+                                                      FCITX5_PROTOCOL_KEY_FLAG_CONTROL |
+                                                          FCITX5_PROTOCOL_KEY_FLAG_ALT |
+                                                          FCITX5_PROTOCOL_KEY_FLAG_ALTGR,
+                                                      0x10, "@"));
     if (!expect(altGr.sym() == FcitxKey_at && !(altGr.states() & KeyState::Ctrl) &&
                     !(altGr.states() & KeyState::Alt),
                 "AltGr printable key degraded into Ctrl+Alt shortcut state")) {
@@ -70,9 +71,8 @@ int main() {
         return 1;
     }
 
-    const auto release = engine::keyFromRequest(
-        request(VK_SHIFT, FCITX5_PROTOCOL_KEY_FLAG_RELEASE | FCITX5_PROTOCOL_KEY_FLAG_CONTROL,
-                0x2a));
+    const auto release = engine::keyFromRequest(request(
+        VK_SHIFT, FCITX5_PROTOCOL_KEY_FLAG_RELEASE | FCITX5_PROTOCOL_KEY_FLAG_CONTROL, 0x2a));
     if (!expect(release.sym() == FcitxKey_Shift_L && (release.states() & KeyState::Ctrl) &&
                     !(release.states() & KeyState::Alt),
                 "key-up modifier event lost its normalized key identity")) {
@@ -86,8 +86,8 @@ int main() {
         return 1;
     }
 
-    const auto chttransHotkey = engine::keyFromRequest(request(
-        'F', FCITX5_PROTOCOL_KEY_FLAG_CONTROL | FCITX5_PROTOCOL_KEY_FLAG_SHIFT, 0x21));
+    const auto chttransHotkey = engine::keyFromRequest(
+        request('F', FCITX5_PROTOCOL_KEY_FLAG_CONTROL | FCITX5_PROTOCOL_KEY_FLAG_SHIFT, 0x21));
     const fcitx::KeyList chttransHotkeys{fcitx::Key("Control+Shift+F")};
     if (!expect(chttransHotkey.checkKeyList(chttransHotkeys),
                 "Ctrl+Shift+F did not match the Fcitx chttrans action hotkey")) {

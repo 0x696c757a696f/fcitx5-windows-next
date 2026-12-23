@@ -26,11 +26,9 @@ struct PeerPolicy {
     }
 };
 
-[[nodiscard]] bool verifyPipeServer(HANDLE pipe,
-                                    const platform::RuntimeIdentity& clientIdentity,
+[[nodiscard]] bool verifyPipeServer(HANDLE pipe, const platform::RuntimeIdentity& clientIdentity,
                                     const PeerPolicy& policy) noexcept;
-[[nodiscard]] bool verifyPipeClient(HANDLE pipe,
-                                    const platform::RuntimeIdentity& serverIdentity,
+[[nodiscard]] bool verifyPipeClient(HANDLE pipe, const platform::RuntimeIdentity& serverIdentity,
                                     platform::ProcessIdentity* verifiedClient = nullptr) noexcept;
 
 } // namespace fcitx::windows::ipc

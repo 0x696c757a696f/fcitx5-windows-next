@@ -26,8 +26,7 @@ std::string read_text(const std::filesystem::path& path) {
 }
 
 std::uint32_t little_endian(const unsigned char* bytes) {
-    return static_cast<std::uint32_t>(bytes[0]) |
-           (static_cast<std::uint32_t>(bytes[1]) << 8) |
+    return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
            (static_cast<std::uint32_t>(bytes[2]) << 16) |
            (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
@@ -35,8 +34,7 @@ std::uint32_t little_endian(const unsigned char* bytes) {
 std::uint32_t big_endian(const unsigned char* bytes) {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
            (static_cast<std::uint32_t>(bytes[1]) << 16) |
-           (static_cast<std::uint32_t>(bytes[2]) << 8) |
-           static_cast<std::uint32_t>(bytes[3]);
+           (static_cast<std::uint32_t>(bytes[2]) << 8) | static_cast<std::uint32_t>(bytes[3]);
 }
 
 std::vector<int> ico_sizes(const std::filesystem::path& path) {
@@ -110,8 +108,8 @@ std::vector<std::vector<unsigned char>> ico_frames(const std::filesystem::path& 
         bytes[3] != 0) {
         throw std::runtime_error("ICO header is invalid");
     }
-    const std::uint16_t count = static_cast<std::uint16_t>(bytes[4]) |
-                                (static_cast<std::uint16_t>(bytes[5]) << 8);
+    const std::uint16_t count =
+        static_cast<std::uint16_t>(bytes[4]) | (static_cast<std::uint16_t>(bytes[5]) << 8);
     const std::size_t directory_end = 6u + 16u * count;
     if (count == 0 || bytes.size() < directory_end)
         throw std::runtime_error("ICO directory is invalid");
@@ -163,8 +161,7 @@ ArtifactPaths parse_artifact_paths(int argc, char** argv) {
 }
 
 #if defined(_WIN32)
-void require_group_icon(const std::filesystem::path& path,
-                        const char* label,
+void require_group_icon(const std::filesystem::path& path, const char* label,
                         std::initializer_list<int> ids,
                         const std::vector<std::vector<unsigned char>>* expected_frames = nullptr) {
     if (!std::filesystem::is_regular_file(path))
@@ -190,21 +187,20 @@ void require_group_icon(const std::filesystem::path& path,
             FreeLibrary(module);
             throw std::runtime_error(std::string(label) + " has an invalid RT_GROUP_ICON");
         }
-        const std::uint16_t count = static_cast<std::uint16_t>(bytes[4]) |
-                                    (static_cast<std::uint16_t>(bytes[5]) << 8);
+        const std::uint16_t count =
+            static_cast<std::uint16_t>(bytes[4]) | (static_cast<std::uint16_t>(bytes[5]) << 8);
         if (count != expected_frames->size() || size < 6u + 14u * count) {
             FreeLibrary(module);
             throw std::runtime_error(std::string(label) + " has an unexpected icon frame count");
         }
         for (std::uint16_t index = 0; index < count; ++index) {
             const unsigned char* entry = bytes + 6u + 14u * index;
-            const WORD icon_id = static_cast<WORD>(entry[12]) |
-                                 (static_cast<WORD>(entry[13]) << 8);
+            const WORD icon_id = static_cast<WORD>(entry[12]) | (static_cast<WORD>(entry[13]) << 8);
             const HRSRC icon = FindResourceW(module, MAKEINTRESOURCEW(icon_id), RT_ICON);
             const HGLOBAL icon_loaded = icon ? LoadResource(module, icon) : nullptr;
-            const auto* icon_bytes = icon_loaded
-                                         ? static_cast<const unsigned char*>(LockResource(icon_loaded))
-                                         : nullptr;
+            const auto* icon_bytes =
+                icon_loaded ? static_cast<const unsigned char*>(LockResource(icon_loaded))
+                            : nullptr;
             const DWORD icon_size = icon ? SizeofResource(module, icon) : 0;
             const auto& expected = (*expected_frames)[index];
             if (!icon_bytes || icon_size != expected.size() ||
@@ -257,11 +253,12 @@ int main(int argc, char** argv) {
         const auto script = read_text(root / "resources/icons/generate_icons.py");
         const auto docs = read_text(root / "docs/brand-assets.md");
         if (!contains_all(appRc, {"IDI_FCITX5_APP ICON \"../icons/fcitx5.ico\""}) ||
-            !contains_all(launcherRc, {
-                "IDI_FCITX5_APP ICON \"../icons/fcitx5.ico\"",
-                "IDI_FCITX5_PAUSED ICON \"../icons/fcitx5-paused.ico\"",
-                "IDI_FCITX5_ERROR ICON \"../icons/fcitx5-error.ico\"",
-            }) ||
+            !contains_all(launcherRc,
+                          {
+                              "IDI_FCITX5_APP ICON \"../icons/fcitx5.ico\"",
+                              "IDI_FCITX5_PAUSED ICON \"../icons/fcitx5-paused.ico\"",
+                              "IDI_FCITX5_ERROR ICON \"../icons/fcitx5-error.ico\"",
+                          }) ||
             !contains_all(tsfRc, {"IDI_FCITX5_TSF ICON \"../icons/fcitx5-tsf.ico\""})) {
             std::cerr << "approved penguin ICO resources are not wired through RC files\n";
             return 1;
@@ -270,23 +267,35 @@ int main(int argc, char** argv) {
             std::cerr << "installer is missing the approved penguin setup icon\n";
             return 1;
         }
-        if (!contains_all(script, {
-                "MASTER_SOURCE", "load_master", "square_frame", "render_master_icon",
-                "add_status_badge", "write_ico", "ImageFilter.UnsharpMask",
-                "ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)",
-                "BADGE_GLYPH = (255, 255, 255, 255)", "draw.line",
-                "does not redraw or reinterpret the penguin",
-            }) ||
+        if (!contains_all(script,
+                          {
+                              "MASTER_SOURCE",
+                              "load_master",
+                              "square_frame",
+                              "render_master_icon",
+                              "add_status_badge",
+                              "write_ico",
+                              "ImageFilter.UnsharpMask",
+                              "ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)",
+                              "BADGE_GLYPH = (255, 255, 255, 255)",
+                              "draw.line",
+                              "does not redraw or reinterpret the penguin",
+                          }) ||
             !contains_all(docs, {
-                "user-approved scarf penguin artwork", "fcitx5-master-approved.png",
-                "only visual authority", "original project branding artwork",
-                "lower-right amber or red badge", "tighter face/scarf crop",
-                "white pause bars", "white diagonal X",
-                "deterministic alpha trimming", "does not redraw the penguin",
-                "exactly these nine authored frames",
-                "16, 20, 24, 32, 40, 48, 64, 128, 256",
-                "not Explorer, taskbar, accessibility, or host evidence",
-            })) {
+                                    "user-approved scarf penguin artwork",
+                                    "fcitx5-master-approved.png",
+                                    "only visual authority",
+                                    "original project branding artwork",
+                                    "lower-right amber or red badge",
+                                    "tighter face/scarf crop",
+                                    "white pause bars",
+                                    "white diagonal X",
+                                    "deterministic alpha trimming",
+                                    "does not redraw the penguin",
+                                    "exactly these nine authored frames",
+                                    "16, 20, 24, 32, 40, 48, 64, 128, 256",
+                                    "not Explorer, taskbar, accessibility, or host evidence",
+                                })) {
             std::cerr << "approved penguin script or documentation constraints are incomplete\n";
             return 1;
         }

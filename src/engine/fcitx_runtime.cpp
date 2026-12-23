@@ -166,8 +166,7 @@ std::string copyConfigUtf8(Fcitx5ConfigUtf8 value) {
 // Config Core owns parsing, validation, Current/LKG/default recovery, and the
 // resolved product schema. This direct Fcitx adapter only copies the few
 // values needed to configure upstream Fcitx objects.
-// The watchdog polls this every second on the Fcitx thread, and the data
-// directory cannot change while the engine runs, so it is resolved once.
+// The data directory cannot change while the engine runs, so it is resolved once.
 const std::filesystem::path& engineConfigPath() {
     static const std::filesystem::path path = [] {
         const auto data = localDataDirectory();
@@ -253,9 +252,8 @@ std::string startupAddonList(const EngineConfig& config,
     // and quick phrases. unicode: Ctrl+Alt+Shift+U character search. spell:
     // English word candidates in pinyin.
     std::set<std::string> addons{
-        "windowskeyboard", "pinyin",      "punctuation", "pinyinhelper", "chttrans",
-        "luaaddonloader",  "imeapi",      "fullwidth",   "quickphrase",  "unicode",
-        "spell",
+        "windowskeyboard", "pinyin",    "punctuation", "pinyinhelper", "chttrans", "luaaddonloader",
+        "imeapi",          "fullwidth", "quickphrase", "unicode",      "spell",
     };
     addons.insert(packageAddons.begin(), packageAddons.end());
     for (const auto& id : config.enabled) {
@@ -1017,8 +1015,7 @@ class FcitxRuntime::Impl final {
         // briefly retain its old candidate list while processing Backspace,
         // but that stale list must not keep the Rust/TSF composition alive.
         (void)fcitx5_engine_core_ledger_end_result(
-            ledger.get(), &ledgerKey, !output.preeditUtf8.empty() ? 1 : 0, &composition,
-            &revision);
+            ledger.get(), &ledgerKey, !output.preeditUtf8.empty() ? 1 : 0, &composition, &revision);
         if (hasCandidates) {
             const int fcitxPageSize = std::clamp(candidateList->size(), 0, kMaximumCandidateViews);
             // Rime exposes a BulkCandidateList whose totalSize() and
@@ -1143,12 +1140,9 @@ class FcitxRuntime::Impl final {
 namespace {
 
 Fcitx5EngineSnapshotRecordC toRecordC(const CandidateView& candidate) noexcept {
-    const auto label =
-        reinterpret_cast<const std::uint8_t*>(candidate.labelUtf8.data());
-    const auto text =
-        reinterpret_cast<const std::uint8_t*>(candidate.textUtf8.data());
-    const auto comment =
-        reinterpret_cast<const std::uint8_t*>(candidate.commentUtf8.data());
+    const auto label = reinterpret_cast<const std::uint8_t*>(candidate.labelUtf8.data());
+    const auto text = reinterpret_cast<const std::uint8_t*>(candidate.textUtf8.data());
+    const auto comment = reinterpret_cast<const std::uint8_t*>(candidate.commentUtf8.data());
     return Fcitx5EngineSnapshotRecordC{
         candidate.id,
         label,
@@ -1497,8 +1491,8 @@ RuntimeResult FcitxRuntime::selectCandidate(std::uint32_t targetProcessId,
 RuntimeResult FcitxRuntime::takePendingState(const ClientContextKey& key,
                                              const FcitxStateRequestC& request) {
     const FcitxEngineContextKeyC ledgerKey = toLedgerKey(key);
-    const auto* flat = fcitx5_engine_core_snapshot_store_take_flat(
-        impl_->ledger.get(), &ledgerKey, request.metadata.revision);
+    const auto* flat = fcitx5_engine_core_snapshot_store_take_flat(impl_->ledger.get(), &ledgerKey,
+                                                                   request.metadata.revision);
     if (flat == nullptr)
         throw std::invalid_argument("pending state is unavailable");
     RuntimeResult output;
@@ -1523,8 +1517,8 @@ RuntimeResult FcitxRuntime::takePendingState(const ClientContextKey& key,
     output.forwardKeyStates = flat->forwardKeyStates;
     output.forwardKeyCode = flat->forwardKeyCode;
     output.forwardKeyRelease = flat->forwardKeyRelease != 0;
-    output.caret = FcitxCaretRectC{flat->caretValid != 0, flat->caretLeft, flat->caretTop,
-                                   flat->caretRight, flat->caretBottom, flat->caretDpi};
+    output.caret = FcitxCaretRectC{flat->caretValid != 0, flat->caretLeft,   flat->caretTop,
+                                   flat->caretRight,      flat->caretBottom, flat->caretDpi};
     output.popupAllowed = flat->popupAllowed != 0;
     output.contentLocaleUtf8.assign(reinterpret_cast<const char*>(flat->contentLocale),
                                     flat->contentLocaleLen);
@@ -1565,8 +1559,8 @@ namespace {
 InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context) {
     InputMethodStatus output;
     auto& manager = instance.inputMethodManager();
-    const std::string id = context ? instance.inputMethod(context)
-                                   : manager.currentGroup().defaultInputMethod();
+    const std::string id =
+        context ? instance.inputMethod(context) : manager.currentGroup().defaultInputMethod();
     if (id.empty())
         return output;
     output.id = id;
@@ -1748,6 +1742,8 @@ std::string FcitxRuntime::statusArea(const ClientContextKey& key, std::uint32_t 
     return statusAreaPayload(*impl_->instance, context);
 }
 
+std::filesystem::path FcitxRuntime::configDirectory() { return engineConfigPath().parent_path(); }
+
 void FcitxRuntime::reloadConfigIfChanged() {
     if (!impl_->instance)
         return;
@@ -1766,7 +1762,7 @@ void FcitxRuntime::reloadConfigIfChanged() {
         if (pageSizeChanged)
             impl_->applyFcitxPageSize();
     } catch (...) {
-        // Retry on the next poll instead of keeping a half-applied file.
+        // Retry at the next heartbeat instead of keeping a half-applied file.
         impl_->config = std::move(previous);
         throw;
     }

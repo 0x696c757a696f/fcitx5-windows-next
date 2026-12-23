@@ -8,24 +8,14 @@ namespace fcitx::windows::platform {
 namespace {
 
 extern "C" std::size_t fcitx5_windows_common_local_name_utf16(
-    std::uint32_t kind,
-    const std::uint16_t* user_sid,
-    std::size_t user_sid_len,
-    std::uint32_t session_id,
-    const std::uint16_t* generation,
-    std::size_t generation_len,
-    const std::uint16_t* channel,
-    std::size_t channel_len,
-    const std::uint16_t* test_namespace,
-    std::size_t test_namespace_len,
-    std::uint16_t* output,
-    std::size_t capacity);
-extern "C" std::size_t fcitx5_windows_common_local_test_namespace_utf16(
-    std::uint16_t* output,
-    std::size_t capacity);
-extern "C" std::size_t fcitx5_windows_common_current_generation_utf16(
-    std::uint16_t* output,
-    std::size_t capacity);
+    std::uint32_t kind, const std::uint16_t* user_sid, std::size_t user_sid_len,
+    std::uint32_t session_id, const std::uint16_t* generation, std::size_t generation_len,
+    const std::uint16_t* channel, std::size_t channel_len, const std::uint16_t* test_namespace,
+    std::size_t test_namespace_len, std::uint16_t* output, std::size_t capacity);
+extern "C" std::size_t fcitx5_windows_common_local_test_namespace_utf16(std::uint16_t* output,
+                                                                        std::size_t capacity);
+extern "C" std::size_t fcitx5_windows_common_current_generation_utf16(std::uint16_t* output,
+                                                                      std::size_t capacity);
 struct Fcitx5WindowsCommonProcessExecutableIdentity {
     std::uint8_t status;
     std::uint8_t serviceAccount;
@@ -58,78 +48,46 @@ struct Fcitx5WindowsCommonCurrentExecutableIdentity {
 };
 extern "C" Fcitx5WindowsCommonProcessExecutableIdentity
 fcitx5_windows_common_process_identity_with_executable_file_utf16(
-    std::uint32_t process_id,
-    std::uint16_t* user_sid_output,
-    std::size_t user_sid_capacity,
-    std::uint16_t* executable_path_output,
-    std::size_t executable_path_capacity,
-    std::uint16_t* executable_final_path_output,
-    std::size_t executable_final_path_capacity);
+    std::uint32_t process_id, std::uint16_t* user_sid_output, std::size_t user_sid_capacity,
+    std::uint16_t* executable_path_output, std::size_t executable_path_capacity,
+    std::uint16_t* executable_final_path_output, std::size_t executable_final_path_capacity);
 extern "C" Fcitx5WindowsCommonCurrentExecutableIdentity
 fcitx5_windows_common_current_identity_with_executable_file_utf16(
-    std::uint16_t* user_sid_output,
-    std::size_t user_sid_capacity,
-    std::uint16_t* executable_path_output,
-    std::size_t executable_path_capacity,
-    std::uint16_t* executable_final_path_output,
-    std::size_t executable_final_path_capacity);
+    std::uint16_t* user_sid_output, std::size_t user_sid_capacity,
+    std::uint16_t* executable_path_output, std::size_t executable_path_capacity,
+    std::uint16_t* executable_final_path_output, std::size_t executable_final_path_capacity);
 extern "C" std::size_t fcitx5_windows_common_current_generation_for_module_utf16(
-    const std::uint16_t* module_path,
-    std::size_t module_path_len,
-    std::uint16_t* output,
+    const std::uint16_t* module_path, std::size_t module_path_len, std::uint16_t* output,
     std::size_t capacity);
 extern "C" std::size_t fcitx5_windows_common_current_generation_from_install_root_utf16(
-    const std::uint16_t* install_root,
-    std::size_t install_root_len,
-    std::uint16_t* output,
+    const std::uint16_t* install_root, std::size_t install_root_len, std::uint16_t* output,
     std::size_t capacity);
 extern "C" std::size_t fcitx5_windows_common_installation_root_for_module_utf16(
-    const std::uint16_t* module_path,
-    std::size_t module_path_len,
-    std::uint16_t* output,
+    const std::uint16_t* module_path, std::size_t module_path_len, std::uint16_t* output,
     std::size_t capacity);
 extern "C" std::size_t fcitx5_windows_common_portable_data_root_for_module_utf16(
-    const std::uint16_t* module_path,
-    std::size_t module_path_len,
-    std::uint16_t* output,
+    const std::uint16_t* module_path, std::size_t module_path_len, std::uint16_t* output,
     std::size_t capacity);
 extern "C" std::size_t fcitx5_windows_common_default_data_root_for_module_utf16(
-    const std::uint16_t* module_path,
-    std::size_t module_path_len,
-    const std::uint16_t* data_directory,
-    std::size_t data_directory_len,
-    std::uint16_t* output,
+    const std::uint16_t* module_path, std::size_t module_path_len,
+    const std::uint16_t* data_directory, std::size_t data_directory_len, std::uint16_t* output,
     std::size_t capacity);
 extern "C" std::uint8_t fcitx5_windows_common_may_launch_user_engine_utf16(
-    std::uint8_t service_account,
-    std::uint32_t session_id,
-    std::uint8_t secure_desktop,
-    const std::uint16_t* user_sid,
-    std::size_t user_sid_len);
+    std::uint8_t service_account, std::uint32_t session_id, std::uint8_t secure_desktop,
+    const std::uint16_t* user_sid, std::size_t user_sid_len);
 extern "C" std::uint8_t fcitx5_windows_common_executable_files_match_utf16(
-    std::uint32_t left_volume_serial_number,
-    std::uint32_t left_file_index_high,
-    std::uint32_t left_file_index_low,
-    std::uint32_t left_number_of_links,
-    std::uint8_t left_contains_reparse_point,
-    const std::uint16_t* left_final_path,
-    std::size_t left_final_path_len,
-    std::uint32_t right_volume_serial_number,
-    std::uint32_t right_file_index_high,
-    std::uint32_t right_file_index_low,
-    std::uint32_t right_number_of_links,
-    std::uint8_t right_contains_reparse_point,
-    const std::uint16_t* right_final_path,
-    std::size_t right_final_path_len);
+    std::uint32_t left_volume_serial_number, std::uint32_t left_file_index_high,
+    std::uint32_t left_file_index_low, std::uint32_t left_number_of_links,
+    std::uint8_t left_contains_reparse_point, const std::uint16_t* left_final_path,
+    std::size_t left_final_path_len, std::uint32_t right_volume_serial_number,
+    std::uint32_t right_file_index_high, std::uint32_t right_file_index_low,
+    std::uint32_t right_number_of_links, std::uint8_t right_contains_reparse_point,
+    const std::uint16_t* right_final_path, std::size_t right_final_path_len);
 extern "C" std::uint8_t fcitx5_windows_common_paths_refer_to_same_file_utf16(
-    const std::uint16_t* left_path,
-    std::size_t left_path_len,
-    const std::uint16_t* right_path,
+    const std::uint16_t* left_path, std::size_t left_path_len, const std::uint16_t* right_path,
     std::size_t right_path_len);
 extern "C" std::uint8_t fcitx5_windows_common_executable_paths_match_utf16(
-    const std::uint16_t* left_path,
-    std::size_t left_path_len,
-    const std::uint16_t* right_path,
+    const std::uint16_t* left_path, std::size_t left_path_len, const std::uint16_t* right_path,
     std::size_t right_path_len);
 struct Fcitx5WindowsCommonExecutableFileIdentity {
     std::uint8_t status;
@@ -146,8 +104,7 @@ fcitx5_windows_common_executable_file_identity_utf16(const std::uint16_t* path,
                                                      std::uint16_t* final_path_output,
                                                      std::size_t final_path_capacity);
 
-template <typename Producer>
-std::wstring rustWide(Producer producer);
+template <typename Producer> std::wstring rustWide(Producer producer);
 
 const std::uint16_t* wideData(std::wstring_view value) noexcept {
     static_assert(sizeof(wchar_t) == sizeof(std::uint16_t));
@@ -155,8 +112,7 @@ const std::uint16_t* wideData(std::wstring_view value) noexcept {
 }
 
 template <typename Identity>
-bool copyExecutableFileIdentity(const Identity& identity,
-                                std::wstring& finalPath,
+bool copyExecutableFileIdentity(const Identity& identity, std::wstring& finalPath,
                                 ExecutableFileIdentity& output) {
     output = {};
     if (identity.executableFileStatus == 0) {
@@ -176,8 +132,7 @@ bool copyExecutableFileIdentity(const Identity& identity,
     return true;
 }
 
-template <typename Producer>
-std::wstring rustWide(Producer producer) {
+template <typename Producer> std::wstring rustWide(Producer producer) {
     const std::size_t required = producer(nullptr, 0);
     if (required == 0)
         return {};
@@ -235,8 +190,8 @@ std::filesystem::path rustDefaultDataRootForModule(std::wstring_view modulePath,
                                                    std::wstring_view dataDirectory) {
     const std::wstring path = rustWide([&](std::uint16_t* output, std::size_t capacity) {
         return fcitx5_windows_common_default_data_root_for_module_utf16(
-            wideData(modulePath), modulePath.size(), wideData(dataDirectory),
-            dataDirectory.size(), output, capacity);
+            wideData(modulePath), modulePath.size(), wideData(dataDirectory), dataDirectory.size(),
+            output, capacity);
     });
     return path.empty() ? std::filesystem::path{} : std::filesystem::path(path);
 }
@@ -245,9 +200,8 @@ std::filesystem::path rustDefaultDataRootForModule(std::wstring_view modulePath,
 
 bool mayLaunchUserEngine(const RuntimeIdentity& identity) noexcept {
     return fcitx5_windows_common_may_launch_user_engine_utf16(
-               identity.serviceAccount ? 1 : 0, identity.sessionId,
-               identity.secureDesktop ? 1 : 0, wideData(identity.userSid),
-               identity.userSid.size()) != 0;
+               identity.serviceAccount ? 1 : 0, identity.sessionId, identity.secureDesktop ? 1 : 0,
+               wideData(identity.userSid), identity.userSid.size()) != 0;
 }
 
 bool RuntimeIdentity::mayUseUserEngine() const noexcept { return mayLaunchUserEngine(*this); }
@@ -377,8 +331,7 @@ std::wstring makeLocalEndpointName(const RuntimeIdentity& identity, std::wstring
     return makeLocalEndpointName(identity, currentRuntimeGeneration(), channel);
 }
 
-std::wstring makeLocalEndpointName(const RuntimeIdentity& identity,
-                                   std::wstring_view generation,
+std::wstring makeLocalEndpointName(const RuntimeIdentity& identity, std::wstring_view generation,
                                    std::wstring_view channel) {
     return rustLocalName(0, identity, generation, channel);
 }
@@ -387,8 +340,7 @@ std::wstring makeLocalObjectName(const RuntimeIdentity& identity, std::wstring_v
     return makeLocalObjectName(identity, currentRuntimeGeneration(), channel);
 }
 
-std::wstring makeLocalObjectName(const RuntimeIdentity& identity,
-                                 std::wstring_view generation,
+std::wstring makeLocalObjectName(const RuntimeIdentity& identity, std::wstring_view generation,
                                  std::wstring_view channel) {
     return rustLocalName(1, identity, generation, channel);
 }
@@ -402,8 +354,7 @@ bool pathsReferToSameFile(std::wstring_view left, std::wstring_view right) noexc
     }
 }
 
-bool queryExecutableFileIdentity(std::wstring_view path,
-                                 ExecutableFileIdentity& output) noexcept {
+bool queryExecutableFileIdentity(std::wstring_view path, ExecutableFileIdentity& output) noexcept {
     output = {};
     try {
         std::wstring finalPath(32768, L'\0');
@@ -434,10 +385,10 @@ bool executableFilesMatch(const ExecutableFileIdentity& left,
                           const ExecutableFileIdentity& right) noexcept {
     return fcitx5_windows_common_executable_files_match_utf16(
                left.volumeSerialNumber, left.fileIndexHigh, left.fileIndexLow, left.numberOfLinks,
-               left.containsReparsePoint ? 1 : 0, wideData(left.finalPath),
-               left.finalPath.size(), right.volumeSerialNumber, right.fileIndexHigh,
-               right.fileIndexLow, right.numberOfLinks, right.containsReparsePoint ? 1 : 0,
-               wideData(right.finalPath), right.finalPath.size()) != 0;
+               left.containsReparsePoint ? 1 : 0, wideData(left.finalPath), left.finalPath.size(),
+               right.volumeSerialNumber, right.fileIndexHigh, right.fileIndexLow,
+               right.numberOfLinks, right.containsReparsePoint ? 1 : 0, wideData(right.finalPath),
+               right.finalPath.size()) != 0;
 }
 
 bool executablePathsMatch(std::wstring_view left, std::wstring_view right) noexcept {

@@ -8,14 +8,10 @@
 
 namespace {
 
-constexpr GUID kTextServiceClsid{0x3a21b9e2,
-                                 0x4f47,
-                                 0x4c36,
-                                 {0x8b, 0xfa, 0x91, 0xd7, 0xd3, 0xb3, 0xe9, 0x01}};
-constexpr GUID kUnsupportedClsid{0xaaaaaaaa,
-                                 0xbbbb,
-                                 0xcccc,
-                                 {0xdd, 0xdd, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee}};
+constexpr GUID kTextServiceClsid{
+    0x3a21b9e2, 0x4f47, 0x4c36, {0x8b, 0xfa, 0x91, 0xd7, 0xd3, 0xb3, 0xe9, 0x01}};
+constexpr GUID kUnsupportedClsid{
+    0xaaaaaaaa, 0xbbbb, 0xcccc, {0xdd, 0xdd, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee}};
 
 template <typename Function>
 Function resolveProcAddress(HMODULE module, const char* name) noexcept {
@@ -37,8 +33,8 @@ int wmain(int argc, wchar_t** argv) {
         std::cerr << "Rust TSF DLL argument required\n";
         return 1;
     }
-    HMODULE module = LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                          LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE module = LoadLibraryExW(
+        argv[1], nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
         std::cerr << "LoadLibraryExW failed: " << GetLastError() << '\n';
         return 1;
@@ -56,16 +52,16 @@ int wmain(int argc, wchar_t** argv) {
     const auto canUnloadNow = resolveProcAddress<CanUnloadNow>(module, "DllCanUnloadNow");
     const auto behaviorReport =
         resolveProcAddress<BehaviorReport>(module, "Fcitx5TsfBehaviorReport");
-    const auto profileIdentityReport = resolveProcAddress<ProfileIdentityReport>(
-        module, "Fcitx5TsfProfileIdentityReport");
+    const auto profileIdentityReport =
+        resolveProcAddress<ProfileIdentityReport>(module, "Fcitx5TsfProfileIdentityReport");
     const auto ipcBoundaryReport =
         resolveProcAddress<IpcBoundaryReport>(module, "Fcitx5TsfIpcBoundaryReport");
     const auto compositionTranscriptReport = resolveProcAddress<CompositionTranscriptReport>(
         module, "Fcitx5TsfCompositionTranscriptReport");
-    const auto differentialSummaryReport = resolveProcAddress<DifferentialSummaryReport>(
-        module, "Fcitx5TsfDifferentialSummaryReport");
-    const auto currentUserProfileStatus = resolveProcAddress<CurrentUserProfileStatus>(
-        module, "Fcitx5TsfCurrentUserProfileStatus");
+    const auto differentialSummaryReport =
+        resolveProcAddress<DifferentialSummaryReport>(module, "Fcitx5TsfDifferentialSummaryReport");
+    const auto currentUserProfileStatus =
+        resolveProcAddress<CurrentUserProfileStatus>(module, "Fcitx5TsfCurrentUserProfileStatus");
     const auto forcedFailure =
         resolveProcAddress<ForcedFailure>(module, "Fcitx5TsfForcedFailureForTest");
     if (!getClassObject || !canUnloadNow || !behaviorReport || !profileIdentityReport ||
@@ -87,10 +83,8 @@ int wmain(int argc, wchar_t** argv) {
     if (report.find("\"corpus\":\"tsf_behavior_corpus.json\"") == std::string::npos ||
         report.find("\"case_count\":10") == std::string::npos ||
         report.find("\"rust_case_passes\":10") == std::string::npos ||
-        report.find("\"uiless_candidate_show_false_preserves_metadata\"") ==
-            std::string::npos ||
-        report.find("\"key_busy_focus_change_does_not_clear_composition\"") ==
-            std::string::npos ||
+        report.find("\"uiless_candidate_show_false_preserves_metadata\"") == std::string::npos ||
+        report.find("\"key_busy_focus_change_does_not_clear_composition\"") == std::string::npos ||
         report.find("\"single_edit_session_commit_preedit_update\"") == std::string::npos ||
         report.find("\"cpp_baseline_ctest\":\"tsf-key-commit-e2e\"") == std::string::npos ||
         report.find("\"cpp_baseline_consumes_same_corpus\":true") == std::string::npos ||
@@ -108,11 +102,9 @@ int wmain(int argc, wchar_t** argv) {
     if (profileReport.find("\"product_display_name\":\"Fcitx5 for Windows Next\"") ==
             std::string::npos ||
         profileReport.find("\"profile_display_name\":\"Fcitx5\"") == std::string::npos ||
-        profileReport.find(
-            "\"text_service_clsid\":\"3a21b9e2-4f47-4c36-8bfa-91d7d3b3e901\"") ==
+        profileReport.find("\"text_service_clsid\":\"3a21b9e2-4f47-4c36-8bfa-91d7d3b3e901\"") ==
             std::string::npos ||
-        profileReport.find(
-            "\"language_profile_guid\":\"6c2ac726-7703-4b65-89af-a77e9e0da102\"") ==
+        profileReport.find("\"language_profile_guid\":\"6c2ac726-7703-4b65-89af-a77e9e0da102\"") ==
             std::string::npos ||
         profileReport.find("\"windows_profile_count\":1") == std::string::npos ||
         profileReport.find("\"dynamic_profile_registration\":false") == std::string::npos ||
@@ -127,9 +119,9 @@ int wmain(int argc, wchar_t** argv) {
     }
     size_t ipcReportLength = 0;
     const char* ipcReportBytes = ipcBoundaryReport(&ipcReportLength);
-    const std::string ipcReport =
-        ipcReportBytes && ipcReportLength > 0 ? std::string(ipcReportBytes, ipcReportLength)
-                                              : std::string();
+    const std::string ipcReport = ipcReportBytes && ipcReportLength > 0
+                                      ? std::string(ipcReportBytes, ipcReportLength)
+                                      : std::string();
     if (ipcReport.find("\"bounded_ipc_client_model\":true") == std::string::npos ||
         ipcReport.find("\"timeout_fails_open\":true") == std::string::npos ||
         ipcReport.find("\"malformed_fails_open\":true") == std::string::npos ||
@@ -139,7 +131,8 @@ int wmain(int argc, wchar_t** argv) {
         ipcReport.find("\"host_blocking_call\":false") == std::string::npos ||
         ipcReport.find("\"shipping_cxx_authoritative\":false") == std::string::npos ||
         ipcReport.find("\"rust_shipping_authoritative\":true") == std::string::npos) {
-        std::cerr << "Rust TSF IPC boundary report should fail open for slow or invalid engine replies\n";
+        std::cerr
+            << "Rust TSF IPC boundary report should fail open for slow or invalid engine replies\n";
         FreeLibrary(module);
         return 1;
     }
@@ -150,8 +143,8 @@ int wmain(int argc, wchar_t** argv) {
             ? std::string(compositionReportBytes, compositionReportLength)
             : std::string();
     if (compositionReport.find("\"single_edit_session\":true") == std::string::npos ||
-        compositionReport.find(
-            "\"operation_order\":[\"begin_edit_session\",\"commit_text\",\"update_preedit_start_composition\",\"end_edit_session\"]") ==
+        compositionReport.find("\"operation_order\":[\"begin_edit_session\",\"commit_text\","
+                               "\"update_preedit_start_composition\",\"end_edit_session\"]") ==
             std::string::npos ||
         compositionReport.find("\"commit_text\":\"你\"") == std::string::npos ||
         compositionReport.find("\"preedit_text\":\"hao\"") == std::string::npos ||
@@ -159,16 +152,16 @@ int wmain(int argc, wchar_t** argv) {
         compositionReport.find("\"host_differential_pending\":true") == std::string::npos ||
         compositionReport.find("\"shipping_cxx_authoritative\":false") == std::string::npos ||
         compositionReport.find("\"rust_shipping_authoritative\":true") == std::string::npos) {
-        std::cerr << "Rust TSF composition transcript should preserve single edit-session operation order\n";
+        std::cerr << "Rust TSF composition transcript should preserve single edit-session "
+                     "operation order\n";
         FreeLibrary(module);
         return 1;
     }
     size_t summaryReportLength = 0;
     const char* summaryReportBytes = differentialSummaryReport(&summaryReportLength);
-    const std::string summaryReport =
-        summaryReportBytes && summaryReportLength > 0
-            ? std::string(summaryReportBytes, summaryReportLength)
-            : std::string();
+    const std::string summaryReport = summaryReportBytes && summaryReportLength > 0
+                                          ? std::string(summaryReportBytes, summaryReportLength)
+                                          : std::string();
     if (summaryReport.find("\"component\":\"fcitx5-tsf\"") == std::string::npos ||
         summaryReport.find("\"same_corpus_case_count\":10") == std::string::npos ||
         summaryReport.find("\"same_corpus_rust_passes\":10") == std::string::npos ||
@@ -179,8 +172,7 @@ int wmain(int argc, wchar_t** argv) {
             std::string::npos ||
         summaryReport.find("\"arm64_ci_artifact_green\":true") == std::string::npos ||
         summaryReport.find("\"real_host_matrix_pending\":true") == std::string::npos ||
-        summaryReport.find("\"product_decision\":\"shipping_rust_cutover\"") ==
-            std::string::npos) {
+        summaryReport.find("\"product_decision\":\"shipping_rust_cutover\"") == std::string::npos) {
         std::cerr << "Rust TSF differential summary should list green and pending evidence\n";
         FreeLibrary(module);
         return 1;
@@ -198,8 +190,8 @@ int wmain(int argc, wchar_t** argv) {
         return 1;
     }
     IClassFactory* factory = nullptr;
-    result = getClassObject(kTextServiceClsid, IID_IClassFactory,
-                            reinterpret_cast<void**>(&factory));
+    result =
+        getClassObject(kTextServiceClsid, IID_IClassFactory, reinterpret_cast<void**>(&factory));
     if (FAILED(result) || !factory) {
         std::cerr << "Rust TSF should expose an IClassFactory\n";
         FreeLibrary(module);
@@ -237,16 +229,19 @@ int wmain(int argc, wchar_t** argv) {
     ITfKeyEventSink* keySink = nullptr;
     ITfThreadMgrEventSink* threadSink = nullptr;
     ITfThreadFocusSink* focusSink = nullptr;
-    if (FAILED(textService->QueryInterface(IID_ITfKeyEventSink,
-                                           reinterpret_cast<void**>(&keySink))) ||
+    if (FAILED(
+            textService->QueryInterface(IID_ITfKeyEventSink, reinterpret_cast<void**>(&keySink))) ||
         FAILED(textService->QueryInterface(IID_ITfThreadMgrEventSink,
                                            reinterpret_cast<void**>(&threadSink))) ||
         FAILED(textService->QueryInterface(IID_ITfThreadFocusSink,
                                            reinterpret_cast<void**>(&focusSink)))) {
         std::cerr << "Rust TSF service should expose key/thread/focus sinks\n";
-        if (keySink) keySink->Release();
-        if (threadSink) threadSink->Release();
-        if (focusSink) focusSink->Release();
+        if (keySink)
+            keySink->Release();
+        if (threadSink)
+            threadSink->Release();
+        if (focusSink)
+            focusSink->Release();
         textService->Release();
         factory->Release();
         FreeLibrary(module);
@@ -270,8 +265,8 @@ int wmain(int argc, wchar_t** argv) {
     if (FAILED(keySink->OnTestKeyDown(nullptr, 'A', 0, &testDownEaten)) ||
         FAILED(keySink->OnKeyDown(nullptr, 'A', 0, &keyDownEaten)) ||
         FAILED(keySink->OnTestKeyUp(nullptr, 'A', 0, &testUpEaten)) ||
-        FAILED(keySink->OnKeyUp(nullptr, 'A', 0, &keyUpEaten)) || testDownEaten ||
-        keyDownEaten || testUpEaten || keyUpEaten) {
+        FAILED(keySink->OnKeyUp(nullptr, 'A', 0, &keyUpEaten)) || testDownEaten || keyDownEaten ||
+        testUpEaten || keyUpEaten) {
         std::cerr << "Rust TSF key callbacks should fail open on unexpected COM state\n";
         keySink->Release();
         threadSink->Release();
@@ -281,9 +276,12 @@ int wmain(int argc, wchar_t** argv) {
         FreeLibrary(module);
         return 1;
     }
-    if (keySink) keySink->Release();
-    if (threadSink) threadSink->Release();
-    if (focusSink) focusSink->Release();
+    if (keySink)
+        keySink->Release();
+    if (threadSink)
+        threadSink->Release();
+    if (focusSink)
+        focusSink->Release();
     textService->Release();
     factory->Release();
     if (canUnloadNow() != S_OK) {

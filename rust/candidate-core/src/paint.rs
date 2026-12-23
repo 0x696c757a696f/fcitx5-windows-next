@@ -54,6 +54,8 @@ fn render_theme(theme: &Fcitx5CandidateRenderThemeInput) -> renderer::RenderThem
             theme.preedit_text_b,
             255,
         ),
+        hover_background: (theme.hover_a != 0)
+            .then(|| RenderColor::rgba(theme.hover_r, theme.hover_g, theme.hover_b, theme.hover_a)),
         selection_inflate_x: theme.selection_inflate_x,
         selection_inflate_y: theme.selection_inflate_y,
         corner_radius: theme.corner_radius,
@@ -102,6 +104,11 @@ pub struct Fcitx5CandidateRenderThemeInput {
     pub preedit_text_r: u8,
     pub preedit_text_g: u8,
     pub preedit_text_b: u8,
+    /// Pointer hover fill; an alpha of zero derives it from the selection color.
+    pub hover_r: u8,
+    pub hover_g: u8,
+    pub hover_b: u8,
+    pub hover_a: u8,
     pub selection_inflate_x: f32,
     pub selection_inflate_y: f32,
     pub corner_radius: f32,

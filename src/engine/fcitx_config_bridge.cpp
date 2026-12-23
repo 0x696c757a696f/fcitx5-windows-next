@@ -220,14 +220,15 @@ std::optional<RawConfig> parseValueLines(std::string_view text) {
 
 // Shown as one list option, one phrase per line, so Settings edits it with
 // its ordinary option page.
-FCITX_CONFIGURATION(CustomPhraseText,
-                    Option<std::vector<std::string>> phrases{
-                        this, "Phrases",
-                        "每行一条：缩写,位置=短语（例如 dz,1=北京市海淀区）", {}};);
+FCITX_CONFIGURATION(CustomPhraseText, Option<std::vector<std::string>> phrases{
+                                          this,
+                                          "Phrases",
+                                          "每行一条：缩写,位置=短语（例如 dz,1=北京市海淀区）",
+                                          {}};);
 
 std::optional<std::string> readCustomPhrase() {
-    auto file = StandardPaths::global().open(StandardPathsType::PkgData,
-                                             std::string(kCustomPhraseFile));
+    auto file =
+        StandardPaths::global().open(StandardPathsType::PkgData, std::string(kCustomPhraseFile));
     CustomPhraseText config;
     if (file.isValid()) {
         IFDStreamBuf buffer(file.fd());

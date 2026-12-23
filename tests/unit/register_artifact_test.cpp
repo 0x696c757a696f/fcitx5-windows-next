@@ -21,8 +21,8 @@ void write_file(const fs::path& path, std::string_view text) {
 }
 
 DWORD run_register(const fs::path& executable, const fs::path& dll) {
-    std::wstring command = quote(executable.wstring()) + L" --validate-artifact --dll " +
-                           quote(dll.wstring());
+    std::wstring command =
+        quote(executable.wstring()) + L" --validate-artifact --dll " + quote(dll.wstring());
     std::vector<wchar_t> mutableCommand(command.begin(), command.end());
     mutableCommand.push_back(L'\0');
     STARTUPINFOW startup{};
@@ -67,8 +67,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     const fs::path source = argv[1];
     const fs::path root = fs::temp_directory_path() /
-                          (L"fcitx5-register-artifact-" +
-                           std::to_wstring(GetCurrentProcessId()));
+                          (L"fcitx5-register-artifact-" + std::to_wstring(GetCurrentProcessId()));
     std::error_code ignored;
     fs::remove_all(root, ignored);
     try {
@@ -76,10 +75,8 @@ int wmain(int argc, wchar_t** argv) {
         fs::create_directories(bin);
         const fs::path helper = bin / source.filename();
         fs::copy_file(source, helper, fs::copy_options::overwrite_existing);
-        const fs::path currentDll =
-            root / L"tsf" / current_architecture() / L"fcitx5-tsf.dll";
-        const fs::path pairedDll =
-            root / L"tsf" / paired_architecture() / L"fcitx5-tsf.dll";
+        const fs::path currentDll = root / L"tsf" / current_architecture() / L"fcitx5-tsf.dll";
+        const fs::path pairedDll = root / L"tsf" / paired_architecture() / L"fcitx5-tsf.dll";
         write_file(currentDll, "current architecture fixture\n");
         write_file(pairedDll, "paired architecture fixture\n");
         if (run_register(helper, currentDll) != 0) {

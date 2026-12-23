@@ -37,13 +37,14 @@ Function resolveProcAddress(HMODULE module, const char* name) noexcept {
 }
 
 class TestRange final : public ITfRange {
-public:
+  public:
     TestRange() : document_(std::make_shared<std::wstring>()) {}
     TestRange(std::shared_ptr<std::wstring> document, std::size_t start, std::size_t end)
         : document_(std::move(document)), start_(start), end_(end) {}
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfRange)) {
             *object = static_cast<ITfRange*>(this);
@@ -60,7 +61,8 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetText(TfEditCookie, DWORD, WCHAR* text, ULONG count,
                                       ULONG* fetched) noexcept override {
-        if (!fetched || (!text && count != 0)) return E_POINTER;
+        if (!fetched || (!text && count != 0))
+            return E_POINTER;
         const auto begin = (std::min)(start_, document_->size());
         const auto finish = (std::min)((std::max)(begin, end_), document_->size());
         const auto available = finish - begin;
@@ -73,10 +75,10 @@ public:
     }
     HRESULT STDMETHODCALLTYPE SetText(TfEditCookie, DWORD, const WCHAR* text,
                                       LONG length) noexcept override {
-        if (length < 0 || (!text && length != 0)) return E_INVALIDARG;
+        if (length < 0 || (!text && length != 0))
+            return E_INVALIDARG;
         try {
-            const std::wstring replacement(text ? text : L"",
-                                           static_cast<std::size_t>(length));
+            const std::wstring replacement(text ? text : L"", static_cast<std::size_t>(length));
             const auto begin = (std::min)(start_, document_->size());
             const auto finish = (std::min)((std::max)(begin, end_), document_->size());
             document_->replace(begin, finish - begin, replacement);
@@ -91,12 +93,16 @@ public:
         return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE GetEmbedded(TfEditCookie, REFGUID, REFIID,
-                                          IUnknown**) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE InsertEmbedded(TfEditCookie, DWORD,
-                                             IDataObject*) noexcept override { return E_NOTIMPL; }
+                                          IUnknown**) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE InsertEmbedded(TfEditCookie, DWORD, IDataObject*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE ShiftStart(TfEditCookie, LONG count, LONG* shifted,
                                          const TF_HALTCOND*) noexcept override {
-        if (!shifted) return E_POINTER;
+        if (!shifted)
+            return E_POINTER;
         const auto original = start_;
         if (count < 0) {
             const auto requested = static_cast<std::size_t>(-count);
@@ -110,7 +116,8 @@ public:
     }
     HRESULT STDMETHODCALLTYPE ShiftEnd(TfEditCookie, LONG count, LONG* shifted,
                                        const TF_HALTCOND*) noexcept override {
-        if (!shifted) return E_POINTER;
+        if (!shifted)
+            return E_POINTER;
         const auto original = end_;
         if (count < 0) {
             const auto requested = static_cast<std::size_t>(-count);
@@ -123,32 +130,48 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE ShiftStartToRange(TfEditCookie, ITfRange*,
-                                                TfAnchor) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE ShiftEndToRange(TfEditCookie, ITfRange*,
-                                              TfAnchor) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE ShiftStartRegion(TfEditCookie, TfShiftDir,
-                                               BOOL*) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE ShiftEndRegion(TfEditCookie, TfShiftDir,
-                                             BOOL*) noexcept override { return E_NOTIMPL; }
+                                                TfAnchor) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE ShiftEndToRange(TfEditCookie, ITfRange*, TfAnchor) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE ShiftStartRegion(TfEditCookie, TfShiftDir, BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE ShiftEndRegion(TfEditCookie, TfShiftDir, BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE IsEmpty(TfEditCookie, BOOL*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE Collapse(TfEditCookie, TfAnchor) noexcept override { return S_OK; }
     HRESULT STDMETHODCALLTYPE IsEqualStart(TfEditCookie, ITfRange*, TfAnchor,
-                                           BOOL*) noexcept override { return E_NOTIMPL; }
+                                           BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE IsEqualEnd(TfEditCookie, ITfRange*, TfAnchor,
-                                         BOOL*) noexcept override { return E_NOTIMPL; }
+                                         BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE CompareStart(TfEditCookie, ITfRange*, TfAnchor,
-                                           LONG*) noexcept override { return E_NOTIMPL; }
+                                           LONG*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE CompareEnd(TfEditCookie, ITfRange*, TfAnchor,
-                                         LONG*) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE AdjustForInsert(TfEditCookie, ULONG,
-                                              BOOL*) noexcept override { return E_NOTIMPL; }
+                                         LONG*) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE AdjustForInsert(TfEditCookie, ULONG, BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE GetGravity(TfGravity*, TfGravity*) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE SetGravity(TfEditCookie, TfGravity,
-                                         TfGravity) noexcept override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE SetGravity(TfEditCookie, TfGravity, TfGravity) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE Clone(ITfRange** range) noexcept override {
-        if (!range) return E_POINTER;
+        if (!range)
+            return E_POINTER;
         *range = new (std::nothrow) TestRange(document_, start_, end_);
         return *range ? S_OK : E_OUTOFMEMORY;
     }
@@ -161,7 +184,7 @@ public:
         end_ = start_;
     }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     std::shared_ptr<std::wstring> document_;
     std::size_t start_{};
@@ -169,11 +192,12 @@ private:
 };
 
 class TestComposition final : public ITfComposition {
-public:
+  public:
     TestComposition(TestRange* range, bool* active, bool* ended, ITfCompositionSink* sink)
         : range_(range), active_(active), ended_(ended), sink_(sink) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfComposition)) {
             *object = static_cast<ITfComposition*>(this);
@@ -187,29 +211,28 @@ public:
     }
     ULONG STDMETHODCALLTYPE Release() noexcept override {
         const ULONG remaining = references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
-        if (remaining == 0) delete this;
+        if (remaining == 0)
+            delete this;
         return remaining;
     }
     HRESULT STDMETHODCALLTYPE GetRange(ITfRange** range) noexcept override {
-        if (!range) return E_POINTER;
+        if (!range)
+            return E_POINTER;
         range_->AddRef();
         *range = range_;
         return S_OK;
     }
-    HRESULT STDMETHODCALLTYPE ShiftStart(TfEditCookie, ITfRange*) noexcept override {
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE ShiftEnd(TfEditCookie, ITfRange*) noexcept override {
-        return S_OK;
-    }
+    HRESULT STDMETHODCALLTYPE ShiftStart(TfEditCookie, ITfRange*) noexcept override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE ShiftEnd(TfEditCookie, ITfRange*) noexcept override { return S_OK; }
     HRESULT STDMETHODCALLTYPE EndComposition(TfEditCookie editCookie) noexcept override {
         *active_ = false;
         *ended_ = true;
-        if (sink_) return sink_->OnCompositionTerminated(editCookie, this);
+        if (sink_)
+            return sink_->OnCompositionTerminated(editCookie, this);
         return S_OK;
     }
 
-private:
+  private:
     ~TestComposition() = default;
     std::atomic<ULONG> references_{1};
     TestRange* range_{};
@@ -219,10 +242,11 @@ private:
 };
 
 class TestInputScope final : public ITfInputScope {
-public:
+  public:
     explicit TestInputScope(InputScope scope) : scope_(scope) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfInputScope)) {
             *object = static_cast<ITfInputScope*>(this);
@@ -238,9 +262,11 @@ public:
         return references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
     }
     HRESULT STDMETHODCALLTYPE GetInputScopes(InputScope** scopes, UINT* count) noexcept override {
-        if (!scopes || !count) return E_POINTER;
+        if (!scopes || !count)
+            return E_POINTER;
         *scopes = static_cast<InputScope*>(CoTaskMemAlloc(sizeof(scope_)));
-        if (!*scopes) return E_OUTOFMEMORY;
+        if (!*scopes)
+            return E_OUTOFMEMORY;
         **scopes = scope_;
         *count = 1;
         return S_OK;
@@ -250,16 +276,17 @@ public:
     HRESULT STDMETHODCALLTYPE GetSRGS(BSTR*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE GetXML(BSTR*) noexcept override { return E_NOTIMPL; }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     InputScope scope_{};
 };
 
 class TestInputScopeProperty final : public ITfReadOnlyProperty {
-public:
+  public:
     explicit TestInputScopeProperty(TestInputScope* scope) : scope_(scope) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfReadOnlyProperty)) {
             *object = static_cast<ITfReadOnlyProperty*>(this);
@@ -275,14 +302,18 @@ public:
         return references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
     }
     HRESULT STDMETHODCALLTYPE GetType(GUID* type) noexcept override {
-        if (!type) return E_POINTER;
+        if (!type)
+            return E_POINTER;
         *type = GUID_PROP_INPUTSCOPE;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumRanges(TfEditCookie, IEnumTfRanges**,
-                                         ITfRange*) noexcept override { return E_NOTIMPL; }
+                                         ITfRange*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE GetValue(TfEditCookie, ITfRange*, VARIANT* value) noexcept override {
-        if (!value) return E_POINTER;
+        if (!value)
+            return E_POINTER;
         VariantInit(value);
         value->vt = VT_UNKNOWN;
         value->punkVal = scope_;
@@ -291,24 +322,26 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetContext(ITfContext**) noexcept override { return E_NOTIMPL; }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     TestInputScope* scope_{};
 };
 
 class TestContext final : public ITfContext, public ITfContextComposition {
-public:
+  public:
     explicit TestContext(InputScope scope = IS_DEFAULT)
         : inputScope_(scope), inputScopeProperty_(&inputScope_) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfContext)) {
             *object = static_cast<ITfContext*>(this);
         } else if (IsEqualIID(iid, IID_ITfContextComposition)) {
             *object = static_cast<ITfContextComposition*>(this);
         }
-        if (!*object) return E_NOINTERFACE;
+        if (!*object)
+            return E_NOINTERFACE;
         AddRef();
         return S_OK;
     }
@@ -318,12 +351,11 @@ public:
     ULONG STDMETHODCALLTYPE Release() noexcept override {
         return references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
     }
-    HRESULT STDMETHODCALLTYPE RequestEditSession(TfClientId, ITfEditSession* session,
-                                                 DWORD flags,
+    HRESULT STDMETHODCALLTYPE RequestEditSession(TfClientId, ITfEditSession* session, DWORD flags,
                                                  HRESULT* sessionResult) noexcept override {
-        if (!session || !sessionResult) return E_POINTER;
-        if ((flags & TF_ES_SYNC) == 0 ||
-            (flags & (TF_ES_READ | TF_ES_READWRITE)) == 0) {
+        if (!session || !sessionResult)
+            return E_POINTER;
+        if ((flags & TF_ES_SYNC) == 0 || (flags & (TF_ES_READ | TF_ES_READWRITE)) == 0) {
             *sessionResult = E_INVALIDARG;
             return E_INVALIDARG;
         }
@@ -336,8 +368,10 @@ public:
     HRESULT STDMETHODCALLTYPE GetSelection(TfEditCookie, ULONG, ULONG count,
                                            TF_SELECTION* selection,
                                            ULONG* fetched) noexcept override {
-        if (!selection || !fetched) return E_POINTER;
-        if (count != 1) return E_INVALIDARG;
+        if (!selection || !fetched)
+            return E_POINTER;
+        if (count != 1)
+            return E_INVALIDARG;
         range_.AddRef();
         selection->range = &range_;
         selection->style.ase = TF_AE_END;
@@ -355,17 +389,23 @@ public:
     HRESULT STDMETHODCALLTYPE GetEnd(TfEditCookie, ITfRange**) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE GetActiveView(ITfContextView**) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE EnumViews(IEnumTfContextViews**) noexcept override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE GetActiveView(ITfContextView**) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE EnumViews(IEnumTfContextViews**) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE GetStatus(TF_STATUS*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE GetProperty(REFGUID, ITfProperty**) noexcept override {
         return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE GetAppProperty(REFGUID guid,
                                              ITfReadOnlyProperty** property) noexcept override {
-        if (!property) return E_POINTER;
+        if (!property)
+            return E_POINTER;
         *property = nullptr;
-        if (!IsEqualGUID(guid, GUID_PROP_INPUTSCOPE)) return E_NOTIMPL;
+        if (!IsEqualGUID(guid, GUID_PROP_INPUTSCOPE))
+            return E_NOTIMPL;
         inputScopeProperty_.AddRef();
         *property = &inputScopeProperty_;
         return S_OK;
@@ -377,7 +417,9 @@ public:
     HRESULT STDMETHODCALLTYPE EnumProperties(IEnumTfProperties**) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE GetDocumentMgr(ITfDocumentMgr**) noexcept override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE GetDocumentMgr(ITfDocumentMgr**) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE CreateRangeBackup(TfEditCookie, ITfRange*,
                                                 ITfRangeBackup**) noexcept override {
         return E_NOTIMPL;
@@ -386,7 +428,8 @@ public:
     HRESULT STDMETHODCALLTYPE StartComposition(TfEditCookie, ITfRange* range,
                                                ITfCompositionSink* sink,
                                                ITfComposition** composition) noexcept override {
-        if (!range || !composition || active_) return E_INVALIDARG;
+        if (!range || !composition || active_)
+            return E_INVALIDARG;
         active_ = true;
         started_ = true;
         ended_ = false;
@@ -400,8 +443,7 @@ public:
                                               IEnumITfCompositionView**) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE TakeOwnership(TfEditCookie, ITfCompositionView*,
-                                            ITfCompositionSink*,
+    HRESULT STDMETHODCALLTYPE TakeOwnership(TfEditCookie, ITfCompositionView*, ITfCompositionSink*,
                                             ITfComposition**) noexcept override {
         return E_NOTIMPL;
     }
@@ -413,7 +455,7 @@ public:
         range_.setDocumentText(std::move(text), cursor);
     }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     TestRange range_;
     TestInputScope inputScope_;
@@ -424,11 +466,12 @@ private:
 };
 
 class TestDocumentManager final : public ITfDocumentMgr {
-public:
+  public:
     explicit TestDocumentManager(ITfContext* context) : context_(context) {}
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfDocumentMgr)) {
             *object = static_cast<ITfDocumentMgr*>(this);
@@ -450,9 +493,11 @@ public:
     HRESULT STDMETHODCALLTYPE Push(ITfContext*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE Pop(DWORD) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE GetTop(ITfContext** context) noexcept override {
-        if (!context) return E_POINTER;
+        if (!context)
+            return E_POINTER;
         *context = context_.Get();
-        if (*context) (*context)->AddRef();
+        if (*context)
+            (*context)->AddRef();
         return *context ? S_OK : S_FALSE;
     }
     HRESULT STDMETHODCALLTYPE GetBase(ITfContext** context) noexcept override {
@@ -462,7 +507,7 @@ public:
         return E_NOTIMPL;
     }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     ComPtr<ITfContext> context_;
 };
@@ -471,9 +516,10 @@ class TestThreadManager final : public ITfThreadMgr,
                                 public ITfKeystrokeMgr,
                                 public ITfSource,
                                 public ITfUIElementMgr {
-public:
+  public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) noexcept override {
-        if (!object) return E_POINTER;
+        if (!object)
+            return E_POINTER;
         *object = nullptr;
         if (IsEqualIID(iid, IID_IUnknown) || IsEqualIID(iid, IID_ITfThreadMgr)) {
             *object = static_cast<ITfThreadMgr*>(this);
@@ -484,7 +530,8 @@ public:
         } else if (IsEqualIID(iid, IID_ITfUIElementMgr)) {
             *object = static_cast<ITfUIElementMgr*>(this);
         }
-        if (!*object) return E_NOINTERFACE;
+        if (!*object)
+            return E_NOINTERFACE;
         AddRef();
         return S_OK;
     }
@@ -495,7 +542,8 @@ public:
         return references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
     }
     HRESULT STDMETHODCALLTYPE Activate(TfClientId* clientId) noexcept override {
-        if (!clientId) return E_POINTER;
+        if (!clientId)
+            return E_POINTER;
         *clientId = 1;
         return S_OK;
     }
@@ -517,19 +565,22 @@ public:
                                                   ITfFunctionProvider**) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE EnumFunctionProviders(
-        IEnumTfFunctionProviders**) noexcept override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE EnumFunctionProviders(IEnumTfFunctionProviders**) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE GetGlobalCompartment(ITfCompartmentMgr**) noexcept override {
         return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE AdviseKeyEventSink(TfClientId clientId, ITfKeyEventSink* sink,
-                                                BOOL foreground) noexcept override {
-        if (clientId == TF_CLIENTID_NULL || !sink || !foreground || advised_) return E_INVALIDARG;
+                                                 BOOL foreground) noexcept override {
+        if (clientId == TF_CLIENTID_NULL || !sink || !foreground || advised_)
+            return E_INVALIDARG;
         advised_ = true;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE UnadviseKeyEventSink(TfClientId clientId) noexcept override {
-        if (clientId == TF_CLIENTID_NULL || !advised_) return E_INVALIDARG;
+        if (clientId == TF_CLIENTID_NULL || !advised_)
+            return E_INVALIDARG;
         advised_ = false;
         return S_OK;
     }
@@ -543,15 +594,18 @@ public:
     HRESULT STDMETHODCALLTYPE KeyDown(WPARAM, LPARAM, BOOL*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE KeyUp(WPARAM, LPARAM, BOOL*) noexcept override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE GetPreservedKey(ITfContext*, const TF_PRESERVEDKEY*,
-                                              GUID*) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE IsPreservedKey(REFGUID, const TF_PRESERVEDKEY*,
-                                             BOOL*) noexcept override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE PreserveKey(TfClientId, REFGUID, const TF_PRESERVEDKEY*,
-                                          const WCHAR*, ULONG) noexcept override {
+                                              GUID*) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE UnpreserveKey(REFGUID,
-                                            const TF_PRESERVEDKEY*) noexcept override {
+    HRESULT STDMETHODCALLTYPE IsPreservedKey(REFGUID, const TF_PRESERVEDKEY*,
+                                             BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE PreserveKey(TfClientId, REFGUID, const TF_PRESERVEDKEY*, const WCHAR*,
+                                          ULONG) noexcept override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE UnpreserveKey(REFGUID, const TF_PRESERVEDKEY*) noexcept override {
         return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE SetPreservedKeyDescription(REFGUID, const WCHAR*,
@@ -561,30 +615,34 @@ public:
     HRESULT STDMETHODCALLTYPE GetPreservedKeyDescription(REFGUID, BSTR*) noexcept override {
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE SimulatePreservedKey(ITfContext*, REFGUID,
-                                                   BOOL*) noexcept override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE SimulatePreservedKey(ITfContext*, REFGUID, BOOL*) noexcept override {
+        return E_NOTIMPL;
+    }
     HRESULT STDMETHODCALLTYPE AdviseSink(REFIID iid, IUnknown* unknown,
                                          DWORD* cookie) noexcept override {
-        if (!unknown || !cookie) return E_POINTER;
+        if (!unknown || !cookie)
+            return E_POINTER;
         if (IsEqualIID(iid, IID_ITfThreadMgrEventSink) && !threadManagerEventSink_) {
             const HRESULT result = unknown->QueryInterface(
                 IID_PPV_ARGS(threadManagerEventSink_.ReleaseAndGetAddressOf()));
-            if (FAILED(result)) return result;
+            if (FAILED(result))
+                return result;
             *cookie = 1;
             return S_OK;
         }
         if (IsEqualIID(iid, IID_ITfThreadFocusSink) && !threadFocusSink_) {
-            const HRESULT result = unknown->QueryInterface(
-                IID_PPV_ARGS(threadFocusSink_.ReleaseAndGetAddressOf()));
-            if (FAILED(result)) return result;
+            const HRESULT result =
+                unknown->QueryInterface(IID_PPV_ARGS(threadFocusSink_.ReleaseAndGetAddressOf()));
+            if (FAILED(result))
+                return result;
             *cookie = 2;
             return S_OK;
         }
-        if (IsEqualIID(iid, IID_ITfActiveLanguageProfileNotifySink) &&
-            !activeProfileSink_) {
-            const HRESULT result = unknown->QueryInterface(
-                IID_PPV_ARGS(activeProfileSink_.ReleaseAndGetAddressOf()));
-            if (FAILED(result)) return result;
+        if (IsEqualIID(iid, IID_ITfActiveLanguageProfileNotifySink) && !activeProfileSink_) {
+            const HRESULT result =
+                unknown->QueryInterface(IID_PPV_ARGS(activeProfileSink_.ReleaseAndGetAddressOf()));
+            if (FAILED(result))
+                return result;
             *cookie = 3;
             return S_OK;
         }
@@ -607,7 +665,8 @@ public:
     }
     HRESULT STDMETHODCALLTYPE BeginUIElement(ITfUIElement* element, BOOL* show,
                                              DWORD* id) noexcept override {
-        if (!element || !show || !id) return E_POINTER;
+        if (!element || !show || !id)
+            return E_POINTER;
         uiElement_ = element;
         *show = beginShow_;
         *id = 1;
@@ -615,20 +674,24 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE UpdateUIElement(DWORD id) noexcept override {
-        if (id != 1 || !uiElement_) return E_INVALIDARG;
+        if (id != 1 || !uiElement_)
+            return E_INVALIDARG;
         ++uiUpdateCount_;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EndUIElement(DWORD id) noexcept override {
-        if (id != 1 || !uiElement_) return E_INVALIDARG;
+        if (id != 1 || !uiElement_)
+            return E_INVALIDARG;
         ++uiEndCount_;
         uiElement_.Reset();
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetUIElement(DWORD id, ITfUIElement** element) noexcept override {
-        if (!element) return E_POINTER;
+        if (!element)
+            return E_POINTER;
         *element = nullptr;
-        if (id != 1 || !uiElement_) return E_INVALIDARG;
+        if (id != 1 || !uiElement_)
+            return E_INVALIDARG;
         return uiElement_.CopyTo(element);
     }
     HRESULT STDMETHODCALLTYPE EnumUIElements(IEnumTfUIElements**) noexcept override {
@@ -642,28 +705,30 @@ public:
         return !threadManagerEventSink_ && !threadFocusSink_ && !activeProfileSink_;
     }
     HRESULT simulateDocumentFocusLost(ITfContext* context) noexcept {
-        if (!threadManagerEventSink_) return E_UNEXPECTED;
+        if (!threadManagerEventSink_)
+            return E_UNEXPECTED;
         TestDocumentManager previous(context);
         return threadManagerEventSink_->OnSetFocus(nullptr, &previous);
     }
     void setBeginShow(BOOL show) noexcept { beginShow_ = show; }
     HRESULT simulateActiveProfile(REFGUID profileGuid) noexcept {
-        if (!activeProfileSink_) return E_UNEXPECTED;
-        return activeProfileSink_->OnActivated(
-            fcitx::windows::tsf::kTextServiceClsid, profileGuid, TRUE);
+        if (!activeProfileSink_)
+            return E_UNEXPECTED;
+        return activeProfileSink_->OnActivated(fcitx::windows::tsf::kTextServiceClsid, profileGuid,
+                                               TRUE);
     }
     [[nodiscard]] DWORD uiBeginCount() const noexcept { return uiBeginCount_; }
     [[nodiscard]] DWORD uiEndCount() const noexcept { return uiEndCount_; }
     [[nodiscard]] bool hiddenCandidateSemanticsAvailable() const noexcept {
         ComPtr<ITfCandidateListUIElement> candidates;
-        if (!uiElement_ || FAILED(uiElement_.As(&candidates))) return false;
+        if (!uiElement_ || FAILED(uiElement_.As(&candidates)))
+            return false;
         UINT count = 0;
         UINT selection = UINT_MAX;
         BOOL shown = TRUE;
         BSTR text = nullptr;
         const bool ok = SUCCEEDED(candidates->GetCount(&count)) && count != 0 &&
-                        SUCCEEDED(candidates->GetSelection(&selection)) &&
-                        selection < count &&
+                        SUCCEEDED(candidates->GetSelection(&selection)) && selection < count &&
                         SUCCEEDED(candidates->IsShown(&shown)) && !shown &&
                         SUCCEEDED(candidates->GetString(selection, &text)) && text &&
                         SysStringLen(text) != 0;
@@ -671,7 +736,7 @@ public:
         return ok;
     }
 
-private:
+  private:
     std::atomic<ULONG> references_{1};
     bool advised_{};
     BOOL beginShow_{TRUE};
@@ -715,7 +780,8 @@ EngineProcess startEngine(const wchar_t* executable) {
     }
     CloseHandle(process.hThread);
     const bool ready = WaitForSingleObject(readyEvent, 2000) == WAIT_OBJECT_0;
-    if (!ready) std::cerr << "mock engine readiness timed out\n";
+    if (!ready)
+        std::cerr << "mock engine readiness timed out\n";
     CloseHandle(readyEvent);
     return {process.hProcess, ready};
 }
@@ -758,9 +824,8 @@ struct EnvironmentOverride {
     explicit EnvironmentOverride(std::wstring variable, std::wstring value)
         : name(std::move(variable)) {
         previous.assign(32768, L'\0');
-        const DWORD length =
-            GetEnvironmentVariableW(name.c_str(), previous.data(),
-                                    static_cast<DWORD>(previous.size()));
+        const DWORD length = GetEnvironmentVariableW(name.c_str(), previous.data(),
+                                                     static_cast<DWORD>(previous.size()));
         if (length != 0 && length < previous.size()) {
             hadPrevious = true;
             previous.resize(length);
@@ -780,9 +845,10 @@ struct EnvironmentOverride {
 
 std::filesystem::path tempLocalAppDataRoot() {
     std::wstring temporaryPath(32768, L'\0');
-    const DWORD length = GetTempPathW(static_cast<DWORD>(temporaryPath.size()),
-                                     temporaryPath.data());
-    if (length == 0 || length >= temporaryPath.size()) return {};
+    const DWORD length =
+        GetTempPathW(static_cast<DWORD>(temporaryPath.size()), temporaryPath.data());
+    if (length == 0 || length >= temporaryPath.size())
+        return {};
     temporaryPath.resize(length);
     return std::filesystem::path(temporaryPath) /
            (L"fcitx5-tsf-key-guard-" + std::to_wstring(GetCurrentProcessId()));
@@ -804,8 +870,8 @@ int exerciseGuardFailOpen(const wchar_t* dllPath) {
     }
     EnvironmentOverride dataRootOverride(L"FCITX5_TEST_DATA_ROOT",
                                          (localAppData / L"Fcitx5").wstring());
-    HMODULE module = LoadLibraryExW(dllPath, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE module = LoadLibraryExW(
+        dllPath, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
         std::cerr << "guard TSF DLL load failed: " << GetLastError() << '\n';
         std::filesystem::remove_all(localAppData, ignored);
@@ -820,34 +886,32 @@ int exerciseGuardFailOpen(const wchar_t* dllPath) {
     BOOL testEaten = TRUE;
     BOOL keyEaten = TRUE;
     TestContext context;
-    HRESULT result = getClassObject
-                         ? getClassObject(fcitx::windows::tsf::kTextServiceClsid,
-                                          IID_PPV_ARGS(&factory))
-                         : HRESULT_FROM_WIN32(GetLastError());
+    HRESULT result = getClassObject ? getClassObject(fcitx::windows::tsf::kTextServiceClsid,
+                                                     IID_PPV_ARGS(&factory))
+                                    : HRESULT_FROM_WIN32(GetLastError());
     if (SUCCEEDED(result))
         result = factory->CreateInstance(nullptr, IID_PPV_ARGS(&service));
     if (SUCCEEDED(result))
         result = service.As(&keySink);
     if (SUCCEEDED(result))
         result = service->ActivateEx(&threadManager, 1, 0);
-    const HRESULT testResult = SUCCEEDED(result)
-                                   ? keySink->OnTestKeyDown(&context, 'N', 0, &testEaten)
-                                   : result;
-    const HRESULT keyResult = SUCCEEDED(result)
-                                  ? keySink->OnKeyDown(&context, 'N', 0, &keyEaten)
-                                  : result;
+    const HRESULT testResult =
+        SUCCEEDED(result) ? keySink->OnTestKeyDown(&context, 'N', 0, &testEaten) : result;
+    const HRESULT keyResult =
+        SUCCEEDED(result) ? keySink->OnKeyDown(&context, 'N', 0, &keyEaten) : result;
     const bool pass = SUCCEEDED(result) && SUCCEEDED(testResult) && SUCCEEDED(keyResult) &&
                       !threadManager.lifecycleSinksAdvised() && !testEaten && !keyEaten &&
                       context.text().empty();
-    if (service) (void)service->Deactivate();
+    if (service)
+        (void)service->Deactivate();
     keySink.Reset();
     service.Reset();
     factory.Reset();
     FreeLibrary(module);
     std::filesystem::remove_all(localAppData, ignored);
     if (!pass) {
-        std::cerr << "TSF activation guard did not fail open: activate=0x" << std::hex
-                  << result << ", test=0x" << testResult << ", key=0x" << keyResult
+        std::cerr << "TSF activation guard did not fail open: activate=0x" << std::hex << result
+                  << ", test=0x" << testResult << ", key=0x" << keyResult
                   << ", lifecycle=" << threadManager.lifecycleSinksAdvised()
                   << ", testEaten=" << testEaten << ", keyEaten=" << keyEaten << '\n';
         return 1;
@@ -856,8 +920,8 @@ int exerciseGuardFailOpen(const wchar_t* dllPath) {
 }
 
 int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
-    HMODULE module = LoadLibraryExW(dllPath, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE module = LoadLibraryExW(
+        dllPath, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
         std::cerr << "TSF DLL load failed: " << GetLastError() << '\n';
         return 1;
@@ -872,10 +936,9 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
     bool activated = false;
     bool lifecycleSinksAdvised = false;
     int result = 1;
-    HRESULT stepResult = getClassObject
-                             ? getClassObject(fcitx::windows::tsf::kTextServiceClsid,
-                                              IID_PPV_ARGS(&factory))
-                             : HRESULT_FROM_WIN32(GetLastError());
+    HRESULT stepResult = getClassObject ? getClassObject(fcitx::windows::tsf::kTextServiceClsid,
+                                                         IID_PPV_ARGS(&factory))
+                                        : HRESULT_FROM_WIN32(GetLastError());
     if (FAILED(stepResult)) {
         std::cerr << "DllGetClassObject failed: 0x" << std::hex << stepResult << '\n';
     } else if (FAILED(stepResult = factory->CreateInstance(nullptr, IID_PPV_ARGS(&service)))) {
@@ -894,15 +957,14 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
         BOOL passwordEaten = TRUE;
         const HRESULT passwordTest =
             keySink->OnTestKeyDown(&passwordContext, 'P', 0, &passwordTestEaten);
-        const HRESULT passwordResult =
-            keySink->OnKeyDown(&passwordContext, 'P', 0, &passwordEaten);
-        if (FAILED(passwordTest) || FAILED(passwordResult) || passwordTestEaten ||
-            passwordEaten || !passwordContext.text().empty()) {
+        const HRESULT passwordResult = keySink->OnKeyDown(&passwordContext, 'P', 0, &passwordEaten);
+        if (FAILED(passwordTest) || FAILED(passwordResult) || passwordTestEaten || passwordEaten ||
+            !passwordContext.text().empty()) {
             std::cerr << "password input scope was not passed through\n";
         } else {
             TestContext context;
-            const HRESULT activeProfile = threadManager.simulateActiveProfile(
-                fcitx::windows::tsf::kInputProfiles[0].guid);
+            const HRESULT activeProfile =
+                threadManager.simulateActiveProfile(fcitx::windows::tsf::kInputProfiles[0].guid);
             BOOL preeditTestEaten = FALSE;
             BOOL duplicatePreeditTestEaten = FALSE;
             BOOL preeditEaten = FALSE;
@@ -912,8 +974,7 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
             BOOL deleteEaten = FALSE;
             const HRESULT deleteTest =
                 keySink->OnTestKeyDown(&deleteContext, 'D', 0, &deleteTestEaten);
-            const HRESULT deleteResult =
-                keySink->OnKeyDown(&deleteContext, 'D', 0, &deleteEaten);
+            const HRESULT deleteResult = keySink->OnKeyDown(&deleteContext, 'D', 0, &deleteEaten);
             const bool deleteSurroundingApplied = deleteContext.text() == L"ac";
             TestContext forwardContext;
             BOOL forwardTestEaten = TRUE;
@@ -922,12 +983,10 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
                 keySink->OnTestKeyDown(&forwardContext, 'F', 0, &forwardTestEaten);
             const HRESULT forwardResult =
                 keySink->OnKeyDown(&forwardContext, 'F', 0, &forwardEaten);
-            const HRESULT preeditTest =
-                keySink->OnTestKeyDown(&context, 'N', 0, &preeditTestEaten);
+            const HRESULT preeditTest = keySink->OnTestKeyDown(&context, 'N', 0, &preeditTestEaten);
             const HRESULT duplicatePreeditTest =
                 keySink->OnTestKeyDown(&context, 'N', 0, &duplicatePreeditTestEaten);
-            const HRESULT preeditResult =
-                keySink->OnKeyDown(&context, 'N', 0, &preeditEaten);
+            const HRESULT preeditResult = keySink->OnKeyDown(&context, 'N', 0, &preeditEaten);
             const bool hiddenUiElementAfterPreedit =
                 threadManager.hiddenCandidateSemanticsAvailable();
             const HRESULT focusLost = threadManager.simulateDocumentFocusLost(&context);
@@ -946,8 +1005,7 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
                 keySink->OnTestKeyDown(&context, VK_SPACE, 0, &commitTestEaten);
             const HRESULT duplicateCommitTest =
                 keySink->OnTestKeyDown(&context, VK_SPACE, 0, &duplicateCommitTestEaten);
-            const HRESULT commitResult =
-                keySink->OnKeyDown(&context, VK_SPACE, 0, &commitEaten);
+            const HRESULT commitResult = keySink->OnKeyDown(&context, VK_SPACE, 0, &commitEaten);
             const bool committedChinese = context.text() == L"\x4f60";
             // Idle editor/navigation keys belong to the host application.
             // Printable punctuation may start IME/QuickPhrase handling; pure
@@ -962,118 +1020,93 @@ int exercise(const wchar_t* dllPath, HANDLE engineProcess) {
                 keySink->OnTestKeyDown(&context, VK_OEM_COMMA, 0, &punctuationTestEaten);
             const HRESULT enterTest =
                 keySink->OnTestKeyDown(&context, VK_RETURN, 0, &enterTestEaten);
-            const HRESULT leftTest =
-                keySink->OnTestKeyDown(&context, VK_LEFT, 0, &leftTestEaten);
+            const HRESULT leftTest = keySink->OnTestKeyDown(&context, VK_LEFT, 0, &leftTestEaten);
             const HRESULT backspaceTest =
                 keySink->OnTestKeyDown(&context, VK_BACK, 0, &backspaceTestEaten);
             const HRESULT modifierTest =
                 keySink->OnTestKeyDown(&context, VK_SHIFT, 0, &modifierTestEaten);
-            const HRESULT liveKeyUp =
-                keySink->OnKeyUp(&context, VK_SHIFT, 0, &liveKeyUpEaten);
+            const HRESULT liveKeyUp = keySink->OnKeyUp(&context, VK_SHIFT, 0, &liveKeyUpEaten);
             BOOL orphanTestEaten = FALSE;
             BOOL orphanKeyUpEaten = TRUE;
-            const HRESULT orphanTest =
-                keySink->OnTestKeyDown(&context, 'A', 0, &orphanTestEaten);
+            const HRESULT orphanTest = keySink->OnTestKeyDown(&context, 'A', 0, &orphanTestEaten);
             const bool engineAlreadyStopped =
                 WaitForSingleObject(engineProcess, 0) == WAIT_OBJECT_0;
-            if (!engineAlreadyStopped) (void)TerminateProcess(engineProcess, 0);
+            if (!engineAlreadyStopped)
+                (void)TerminateProcess(engineProcess, 0);
             const bool engineStopped =
                 engineAlreadyStopped || WaitForSingleObject(engineProcess, 2000) == WAIT_OBJECT_0;
             BOOL fallbackEaten = FALSE;
-            const HRESULT fallbackResult =
-                keySink->OnKeyDown(&context, 'A', 0, &fallbackEaten);
-            const HRESULT orphanKeyUp =
-                keySink->OnKeyUp(&context, 'A', 0, &orphanKeyUpEaten);
-            if (SUCCEEDED(activeProfile) &&
-                SUCCEEDED(preeditTest) && SUCCEEDED(preeditResult) &&
+            const HRESULT fallbackResult = keySink->OnKeyDown(&context, 'A', 0, &fallbackEaten);
+            const HRESULT orphanKeyUp = keySink->OnKeyUp(&context, 'A', 0, &orphanKeyUpEaten);
+            if (SUCCEEDED(activeProfile) && SUCCEEDED(preeditTest) && SUCCEEDED(preeditResult) &&
                 SUCCEEDED(duplicatePreeditTest) && SUCCEEDED(commitTest) &&
-                SUCCEEDED(punctuationTest) && SUCCEEDED(enterTest) &&
-                SUCCEEDED(leftTest) && SUCCEEDED(backspaceTest) &&
-                SUCCEEDED(modifierTest) && SUCCEEDED(liveKeyUp) &&
+                SUCCEEDED(punctuationTest) && SUCCEEDED(enterTest) && SUCCEEDED(leftTest) &&
+                SUCCEEDED(backspaceTest) && SUCCEEDED(modifierTest) && SUCCEEDED(liveKeyUp) &&
                 SUCCEEDED(resumedPreeditTest) && SUCCEEDED(resumedPreeditResult) &&
                 SUCCEEDED(duplicateCommitTest) && SUCCEEDED(commitResult) &&
-                SUCCEEDED(deleteTest) && SUCCEEDED(deleteResult) &&
-                SUCCEEDED(forwardTest) && SUCCEEDED(forwardResult) &&
-                SUCCEEDED(orphanTest) && SUCCEEDED(fallbackResult) &&
-                SUCCEEDED(orphanKeyUp) && engineStopped && committedChinese &&
-                preeditTestEaten && duplicatePreeditTestEaten && preeditEaten &&
-                resumedPreeditTestEaten && resumedPreeditEaten &&
-                commitTestEaten && duplicateCommitTestEaten && commitEaten &&
-                deleteTestEaten && deleteEaten && deleteSurroundingApplied &&
-                forwardTestEaten && !forwardEaten && forwardContext.text().empty() &&
-                punctuationTestEaten && !enterTestEaten && !leftTestEaten &&
-                !backspaceTestEaten && !modifierTestEaten && !liveKeyUpEaten &&
-                orphanTestEaten && fallbackEaten && !orphanKeyUpEaten &&
-                context.text() == L"a" && context.compositionEnded() &&
-                lifecycleSinksAdvised && focusLossClearedComposition &&
-                hiddenUiElementAfterPreedit && threadManager.uiBeginCount() >= 2 &&
-                threadManager.uiEndCount() >= 1) {
+                SUCCEEDED(deleteTest) && SUCCEEDED(deleteResult) && SUCCEEDED(forwardTest) &&
+                SUCCEEDED(forwardResult) && SUCCEEDED(orphanTest) && SUCCEEDED(fallbackResult) &&
+                SUCCEEDED(orphanKeyUp) && engineStopped && committedChinese && preeditTestEaten &&
+                duplicatePreeditTestEaten && preeditEaten && resumedPreeditTestEaten &&
+                resumedPreeditEaten && commitTestEaten && duplicateCommitTestEaten && commitEaten &&
+                deleteTestEaten && deleteEaten && deleteSurroundingApplied && forwardTestEaten &&
+                !forwardEaten && forwardContext.text().empty() && punctuationTestEaten &&
+                !enterTestEaten && !leftTestEaten && !backspaceTestEaten && !modifierTestEaten &&
+                !liveKeyUpEaten && orphanTestEaten && fallbackEaten && !orphanKeyUpEaten &&
+                context.text() == L"a" && context.compositionEnded() && lifecycleSinksAdvised &&
+                focusLossClearedComposition && hiddenUiElementAfterPreedit &&
+                threadManager.uiBeginCount() >= 2 && threadManager.uiEndCount() >= 1) {
                 result = 0;
             } else {
-                std::cerr << "composition path failed: preedit=0x" << std::hex
-                          << preeditResult << ", commit=0x" << commitResult
-                          << ", activeProfile=0x" << activeProfile
-                          << ", preeditTest=0x" << preeditTest
-                          << ", duplicatePreeditTest=0x" << duplicatePreeditTest
-                          << ", resumedPreeditTest=0x" << resumedPreeditTest
-                          << ", resumedPreedit=0x" << resumedPreeditResult
-                          << ", commitTest=0x" << commitTest
-                          << ", duplicateCommitTest=0x" << duplicateCommitTest
-                          << ", deleteTest=0x" << deleteTest
-                          << ", delete=0x" << deleteResult
-                          << ", forwardTest=0x" << forwardTest
-                          << ", forward=0x" << forwardResult
-                          << ", punctuationTest=0x" << punctuationTest
-                          << ", enterTest=0x" << enterTest
-                          << ", leftTest=0x" << leftTest
-                          << ", backspaceTest=0x" << backspaceTest
-                          << ", modifierTest=0x" << modifierTest
-                          << ", liveKeyUp=0x" << liveKeyUp
-                          << ", orphanTest=0x" << orphanTest
-                          << ", fallback=0x" << fallbackResult
-                          << ", orphanKeyUp=0x" << orphanKeyUp
-                          << ", preeditEaten=" << std::dec << preeditEaten
-                          << ", preeditTestEaten=" << preeditTestEaten
-                          << ", duplicatePreeditTestEaten=" << duplicatePreeditTestEaten
-                          << ", resumedPreeditTestEaten=" << resumedPreeditTestEaten
-                          << ", resumedPreeditEaten=" << resumedPreeditEaten
-                          << ", commitEaten=" << commitEaten
-                          << ", commitTestEaten=" << commitTestEaten
-                          << ", duplicateCommitTestEaten=" << duplicateCommitTestEaten
-                          << ", deleteTestEaten=" << deleteTestEaten
-                          << ", deleteEaten=" << deleteEaten
-                          << ", deleteApplied=" << deleteSurroundingApplied
-                          << ", forwardTestEaten=" << forwardTestEaten
-                          << ", forwardEaten=" << forwardEaten
-                          << ", punctuationTestEaten=" << punctuationTestEaten
-                          << ", enterTestEaten=" << enterTestEaten
-                          << ", leftTestEaten=" << leftTestEaten
-                          << ", backspaceTestEaten=" << backspaceTestEaten
-                          << ", modifierTestEaten=" << modifierTestEaten
-                          << ", liveKeyUpEaten=" << liveKeyUpEaten
-                          << ", orphanTestEaten=" << orphanTestEaten
-                          << ", orphanKeyUpEaten=" << orphanKeyUpEaten
-                          << ", fallbackEaten=" << fallbackEaten
-                          << ", engineStopped=" << engineStopped
-                          << ", committedChinese=" << committedChinese
-                          << ", focusLossCleared=" << focusLossClearedComposition
-                          << ", lifecycleSinksAdvised=" << lifecycleSinksAdvised
-                          << ", hiddenUiElement=" << hiddenUiElementAfterPreedit
-                          << ", uiBegin=" << threadManager.uiBeginCount()
-                          << ", uiEnd=" << threadManager.uiEndCount()
-                          << ", started=" << context.compositionStarted()
-                          << ", ended=" << context.compositionEnded()
-                          << ", text=0x" << std::hex
-                          << (context.text().empty()
-                                  ? 0U
-                                  : static_cast<unsigned>(context.text()[0]))
-                          << ", textLength=" << context.text().size() << '\n';
+                std::cerr
+                    << "composition path failed: preedit=0x" << std::hex << preeditResult
+                    << ", commit=0x" << commitResult << ", activeProfile=0x" << activeProfile
+                    << ", preeditTest=0x" << preeditTest << ", duplicatePreeditTest=0x"
+                    << duplicatePreeditTest << ", resumedPreeditTest=0x" << resumedPreeditTest
+                    << ", resumedPreedit=0x" << resumedPreeditResult << ", commitTest=0x"
+                    << commitTest << ", duplicateCommitTest=0x" << duplicateCommitTest
+                    << ", deleteTest=0x" << deleteTest << ", delete=0x" << deleteResult
+                    << ", forwardTest=0x" << forwardTest << ", forward=0x" << forwardResult
+                    << ", punctuationTest=0x" << punctuationTest << ", enterTest=0x" << enterTest
+                    << ", leftTest=0x" << leftTest << ", backspaceTest=0x" << backspaceTest
+                    << ", modifierTest=0x" << modifierTest << ", liveKeyUp=0x" << liveKeyUp
+                    << ", orphanTest=0x" << orphanTest << ", fallback=0x" << fallbackResult
+                    << ", orphanKeyUp=0x" << orphanKeyUp << ", preeditEaten=" << std::dec
+                    << preeditEaten << ", preeditTestEaten=" << preeditTestEaten
+                    << ", duplicatePreeditTestEaten=" << duplicatePreeditTestEaten
+                    << ", resumedPreeditTestEaten=" << resumedPreeditTestEaten
+                    << ", resumedPreeditEaten=" << resumedPreeditEaten
+                    << ", commitEaten=" << commitEaten << ", commitTestEaten=" << commitTestEaten
+                    << ", duplicateCommitTestEaten=" << duplicateCommitTestEaten
+                    << ", deleteTestEaten=" << deleteTestEaten << ", deleteEaten=" << deleteEaten
+                    << ", deleteApplied=" << deleteSurroundingApplied
+                    << ", forwardTestEaten=" << forwardTestEaten
+                    << ", forwardEaten=" << forwardEaten
+                    << ", punctuationTestEaten=" << punctuationTestEaten
+                    << ", enterTestEaten=" << enterTestEaten << ", leftTestEaten=" << leftTestEaten
+                    << ", backspaceTestEaten=" << backspaceTestEaten
+                    << ", modifierTestEaten=" << modifierTestEaten
+                    << ", liveKeyUpEaten=" << liveKeyUpEaten
+                    << ", orphanTestEaten=" << orphanTestEaten
+                    << ", orphanKeyUpEaten=" << orphanKeyUpEaten
+                    << ", fallbackEaten=" << fallbackEaten << ", engineStopped=" << engineStopped
+                    << ", committedChinese=" << committedChinese
+                    << ", focusLossCleared=" << focusLossClearedComposition
+                    << ", lifecycleSinksAdvised=" << lifecycleSinksAdvised
+                    << ", hiddenUiElement=" << hiddenUiElementAfterPreedit
+                    << ", uiBegin=" << threadManager.uiBeginCount()
+                    << ", uiEnd=" << threadManager.uiEndCount()
+                    << ", started=" << context.compositionStarted()
+                    << ", ended=" << context.compositionEnded() << ", text=0x" << std::hex
+                    << (context.text().empty() ? 0U : static_cast<unsigned>(context.text()[0]))
+                    << ", textLength=" << context.text().size() << '\n';
             }
         }
     }
     if (activated) {
         const HRESULT deactivated = service->Deactivate();
-        if (FAILED(deactivated) || !threadManager.lifecycleSinksReleased()) result = 1;
+        if (FAILED(deactivated) || !threadManager.lifecycleSinksReleased())
+            result = 1;
     }
     keySink.Reset();
     service.Reset();
@@ -1089,16 +1122,22 @@ int wmain(int argc, wchar_t** argv) {
         std::cerr << "TSF DLL, mock engine, and behavior corpus arguments required\n";
         return 1;
     }
-    if (!verifyBehaviorCorpus(argv[3])) return 1;
+    if (!verifyBehaviorCorpus(argv[3]))
+        return 1;
     const std::wstring testNamespace = L"tsf-" + std::to_wstring(GetCurrentProcessId());
-    if (!SetEnvironmentVariableW(L"FCITX5_TEST_NAMESPACE", testNamespace.c_str())) return 1;
-    if (!SetEnvironmentVariableW(L"FCITX5_TEST_ENGINE_PATH", argv[2])) return 1;
+    if (!SetEnvironmentVariableW(L"FCITX5_TEST_NAMESPACE", testNamespace.c_str()))
+        return 1;
+    if (!SetEnvironmentVariableW(L"FCITX5_TEST_ENGINE_PATH", argv[2]))
+        return 1;
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(initialized)) return 1;
+    if (FAILED(initialized))
+        return 1;
     int result = exerciseGuardFailOpen(argv[1]);
     EngineProcess engine = startEngine(argv[2]);
-    if (!engine.process) std::cerr << "mock engine process unavailable\n";
-    if (result == 0) result = engine.process && engine.ready ? exercise(argv[1], engine.process) : 1;
+    if (!engine.process)
+        std::cerr << "mock engine process unavailable\n";
+    if (result == 0)
+        result = engine.process && engine.ready ? exercise(argv[1], engine.process) : 1;
     if (engine.process) {
         if (WaitForSingleObject(engine.process, 2000) != WAIT_OBJECT_0) {
             TerminateProcess(engine.process, 2);
@@ -1108,9 +1147,11 @@ int wmain(int argc, wchar_t** argv) {
         DWORD exitCode = 1;
         GetExitCodeProcess(engine.process, &exitCode);
         CloseHandle(engine.process);
-        if (exitCode != 0) result = 1;
+        if (exitCode != 0)
+            result = 1;
     }
     CoUninitialize();
-    if (result != 0) std::cerr << "TSF key-to-edit-session commit E2E failed\n";
+    if (result != 0)
+        std::cerr << "TSF key-to-edit-session commit E2E failed\n";
     return result;
 }

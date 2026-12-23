@@ -7,15 +7,10 @@ namespace fcitx::windows::ipc {
 namespace {
 
 extern "C" std::uint8_t fcitx5_windows_common_verify_pipe_server_peer_utf16(
-    void* pipe,
-    std::uint8_t current_service_account,
-    std::uint32_t current_session_id,
-    std::uint8_t current_secure_desktop,
-    const std::uint16_t* current_user_sid,
-    std::size_t current_user_sid_len,
-    std::uint32_t policy_mode,
-    const std::uint16_t* expected_executable_path,
-    std::size_t expected_executable_path_len,
+    void* pipe, std::uint8_t current_service_account, std::uint32_t current_session_id,
+    std::uint8_t current_secure_desktop, const std::uint16_t* current_user_sid,
+    std::size_t current_user_sid_len, std::uint32_t policy_mode,
+    const std::uint16_t* expected_executable_path, std::size_t expected_executable_path_len,
     std::uint8_t development_exception_enabled);
 struct Fcitx5WindowsCommonVerifiedPipeClient {
     std::uint8_t status;
@@ -34,18 +29,11 @@ struct Fcitx5WindowsCommonVerifiedPipeClient {
 };
 extern "C" Fcitx5WindowsCommonVerifiedPipeClient
 fcitx5_windows_common_verify_pipe_client_peer_utf16(
-    void* pipe,
-    std::uint8_t current_service_account,
-    std::uint32_t current_session_id,
-    std::uint8_t current_secure_desktop,
-    const std::uint16_t* current_user_sid,
-    std::size_t current_user_sid_len,
-    std::uint16_t* user_sid_output,
-    std::size_t user_sid_capacity,
-    std::uint16_t* executable_path_output,
-    std::size_t executable_path_capacity,
-    std::uint16_t* executable_final_path_output,
-    std::size_t executable_final_path_capacity);
+    void* pipe, std::uint8_t current_service_account, std::uint32_t current_session_id,
+    std::uint8_t current_secure_desktop, const std::uint16_t* current_user_sid,
+    std::size_t current_user_sid_len, std::uint16_t* user_sid_output, std::size_t user_sid_capacity,
+    std::uint16_t* executable_path_output, std::size_t executable_path_capacity,
+    std::uint16_t* executable_final_path_output, std::size_t executable_final_path_capacity);
 
 const std::uint16_t* wideData(std::wstring_view value) noexcept {
     static_assert(sizeof(wchar_t) == sizeof(std::uint16_t));
@@ -61,8 +49,7 @@ bool developmentPeerExceptionEnabled() noexcept {
 }
 
 bool copyExecutableFileIdentity(const Fcitx5WindowsCommonVerifiedPipeClient& identity,
-                                std::wstring& finalPath,
-                                platform::ExecutableFileIdentity& output) {
+                                std::wstring& finalPath, platform::ExecutableFileIdentity& output) {
     output = {};
     if (identity.executableFileStatus == 0) {
         return false;
@@ -95,7 +82,8 @@ bool verifyPipeServer(HANDLE pipe, const platform::RuntimeIdentity& clientIdenti
 
 bool verifyPipeClient(HANDLE pipe, const platform::RuntimeIdentity& serverIdentity,
                       platform::ProcessIdentity* verifiedClient) noexcept {
-    if (verifiedClient) *verifiedClient = {};
+    if (verifiedClient)
+        *verifiedClient = {};
     try {
         const auto query = fcitx5_windows_common_verify_pipe_client_peer_utf16(
             pipe, serverIdentity.serviceAccount ? 1 : 0, serverIdentity.sessionId,
@@ -127,10 +115,12 @@ bool verifyPipeClient(HANDLE pipe, const platform::RuntimeIdentity& serverIdenti
         client.serviceAccount = filled.serviceAccount != 0;
         client.executableFileVerified =
             copyExecutableFileIdentity(filled, executableFinalPath, client.executableFile);
-        if (verifiedClient) *verifiedClient = std::move(client);
+        if (verifiedClient)
+            *verifiedClient = std::move(client);
         return true;
     } catch (...) {
-        if (verifiedClient) *verifiedClient = {};
+        if (verifiedClient)
+            *verifiedClient = {};
         return false;
     }
 }

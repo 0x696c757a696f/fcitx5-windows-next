@@ -12,6 +12,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -566,76 +567,102 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
     } else {
         stopEvent = internalStopEvent;
     }
-    const unsigned workerCount = testClientCount == 0 ? 16U : testClientCount;
-    std::vector<std::thread> workers;
-    workers.reserve(workerCount);
-    for (unsigned index = 0; index < workerCount; ++index) {
-        workers.emplace_back([&] {
-            for (;;) {
-                if (stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0)
-                    return;
-                HANDLE pipe = CreateNamedPipeW(
-                    pipeName.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
-                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                    workerCount, kWirePipeBufferSize, kWirePipeBufferSize, 25,
-                    pipeSecurity.attributes());
-                if (pipe == INVALID_HANDLE_VALUE) {
-                    serverError.store(2);
-                    return;
-                }
-                if (!readinessSignaled.exchange(true) && !readyEventName.empty()) {
-                    HANDLE readyEvent =
-                        OpenEventW(EVENT_MODIFY_STATE, FALSE, readyEventName.c_str());
-                    if (!readyEvent) {
-                        CloseHandle(pipe);
-                        serverError.store(3);
-                        return;
-                    }
-                    SetEvent(readyEvent);
-                    CloseHandle(readyEvent);
-                }
-                if (!connectClient(pipe, stopEvent)) {
-                    CloseHandle(pipe);
-                    if (stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0)
-                        return;
-                    continue;
-                }
-                platform::ProcessIdentity clientIdentity;
-                if (ipc::verifyPipeClient(pipe, identity, &clientIdentity)) {
-                    const std::uint64_t connectionId =
-                        nextConnectionId.fetch_add(1, std::memory_order_relaxed);
-                    // E4-3: one Rust-owned session per connection
-                    // (handshake completion + last accepted request id).
-                    void* session = fcitx5_engine_core_session_create();
-                    std::vector<std::uint8_t> request;
-                    while (readFrame(pipe, request, stopEvent)) {
-                        auto response =
-                            handleRequest(request, engineEpoch, nextResponseId, clientIdentity,
-                                          connectionId, session, dispatcher, presentation, identity,
-                                          uiExecutable, settingsExecutables);
-                        if (response.empty() || !transfer(pipe, true, response.data(),
-                                                          response.size(), 100, stopEvent)) {
-                            break;
-                        }
-                    }
-                    fcitx5_engine_core_session_destroy(session);
-                    notificationEvents().erase(connectionId);
-                    dispatcher.forgetConnection(connectionId);
-                }
-                DisconnectNamedPipe(pipe);
-                CloseHandle(pipe);
-                if (testClientCount != 0 &&
-                    completedClients.fetch_add(1, std::memory_order_acq_rel) + 1U ==
-                        testClientCount) {
-                    if (stopEvent)
-                        SetEvent(stopEvent);
-                    return;
+    // One thread listens; each connected client gets its own thread for as long as it stays
+    // connected, so an idle engine holds no parked workers and the number of applications that
+    // can type at once is bounded by this cap instead of a fixed pool.
+    const unsigned maxClients = testClientCount == 0 ? 128U : testClientCount;
+    std::mutex sessionsMutex;
+    std::condition_variable sessionsChanged;
+    unsigned activeSessions = 0;
+    const auto stopRequested = [&] {
+        return stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0;
+    };
+    const auto serveClient = [&](HANDLE pipe) {
+        platform::ProcessIdentity clientIdentity;
+        if (ipc::verifyPipeClient(pipe, identity, &clientIdentity)) {
+            const std::uint64_t connectionId =
+                nextConnectionId.fetch_add(1, std::memory_order_relaxed);
+            // E4-3: one Rust-owned session per connection
+            // (handshake completion + last accepted request id).
+            void* session = fcitx5_engine_core_session_create();
+            std::vector<std::uint8_t> request;
+            while (readFrame(pipe, request, stopEvent)) {
+                auto response = handleRequest(request, engineEpoch, nextResponseId, clientIdentity,
+                                              connectionId, session, dispatcher, presentation,
+                                              identity, uiExecutable, settingsExecutables);
+                if (response.empty() ||
+                    !transfer(pipe, true, response.data(), response.size(), 100, stopEvent)) {
+                    break;
                 }
             }
-        });
+            fcitx5_engine_core_session_destroy(session);
+            notificationEvents().erase(connectionId);
+            dispatcher.forgetConnection(connectionId);
+        }
+        DisconnectNamedPipe(pipe);
+        CloseHandle(pipe);
+        if (testClientCount != 0 &&
+            completedClients.fetch_add(1, std::memory_order_acq_rel) + 1U == testClientCount) {
+            if (stopEvent)
+                SetEvent(stopEvent);
+        }
+        {
+            std::lock_guard lock(sessionsMutex);
+            --activeSessions;
+        }
+        sessionsChanged.notify_all();
+    };
+    while (!stopRequested()) {
+        {
+            // At the cap, wait for a client to leave before listening again.
+            std::unique_lock lock(sessionsMutex);
+            if (!sessionsChanged.wait_for(lock, std::chrono::milliseconds(250),
+                                          [&] { return activeSessions < maxClients; })) {
+                continue;
+            }
+        }
+        HANDLE pipe = CreateNamedPipeW(pipeName.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                                       PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT |
+                                           PIPE_REJECT_REMOTE_CLIENTS,
+                                       PIPE_UNLIMITED_INSTANCES, kWirePipeBufferSize,
+                                       kWirePipeBufferSize, 25, pipeSecurity.attributes());
+        if (pipe == INVALID_HANDLE_VALUE) {
+            serverError.store(2);
+            break;
+        }
+        if (!readinessSignaled.exchange(true) && !readyEventName.empty()) {
+            HANDLE readyEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, readyEventName.c_str());
+            if (!readyEvent) {
+                CloseHandle(pipe);
+                serverError.store(3);
+                break;
+            }
+            SetEvent(readyEvent);
+            CloseHandle(readyEvent);
+        }
+        if (!connectClient(pipe, stopEvent)) {
+            CloseHandle(pipe);
+            continue;
+        }
+        {
+            std::lock_guard lock(sessionsMutex);
+            ++activeSessions;
+        }
+        try {
+            std::thread(serveClient, pipe).detach();
+        } catch (...) {
+            // No thread could be started: refuse this client and keep serving the others.
+            DisconnectNamedPipe(pipe);
+            CloseHandle(pipe);
+            std::lock_guard lock(sessionsMutex);
+            --activeSessions;
+        }
     }
-    for (auto& worker : workers)
-        worker.join();
+    {
+        // Sessions borrow this frame's state; every one of them ends on the stop event.
+        std::unique_lock lock(sessionsMutex);
+        sessionsChanged.wait(lock, [&] { return activeSessions == 0; });
+    }
     if (stopEvent)
         CloseHandle(stopEvent);
     if (internalStopEvent && internalStopEvent != stopEvent)

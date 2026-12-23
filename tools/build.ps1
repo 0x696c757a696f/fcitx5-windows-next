@@ -460,6 +460,7 @@ try {
       & (Join-Path $PSScriptRoot 'check-dependencies.ps1')
       & (Join-Path $PSScriptRoot 'check-locales.ps1')
       & (Join-Path $PSScriptRoot 'check-text-format.ps1')
+      & (Join-Path $PSScriptRoot 'check-cpp-format.ps1')
       & (Join-Path $PSScriptRoot 'test-signing-credential-policy.ps1')
       Write-Host 'All build, test, and policy checks passed.'
     }
@@ -493,6 +494,7 @@ try {
       & (Join-Path $PSScriptRoot 'check-dependencies.ps1')
       & (Join-Path $PSScriptRoot 'check-locales.ps1')
       & (Join-Path $PSScriptRoot 'check-text-format.ps1')
+      & (Join-Path $PSScriptRoot 'check-cpp-format.ps1')
       & (Join-Path $PSScriptRoot 'test-signing-credential-policy.ps1')
       & (Join-Path $PSScriptRoot 'stage-package.ps1') -Version $Version -Channel $Channel
       & (Join-Path $PSScriptRoot 'test-portable.ps1') -Version $Version -Channel $Channel

@@ -6,7 +6,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <future>
 #include <iostream>
 #include <optional>
@@ -22,8 +25,24 @@ namespace {
 // client failing open.
 constexpr auto kHeartbeatInterval = std::chrono::seconds(5);
 constexpr auto kHeartbeatTimeout = std::chrono::seconds(30);
-// How soon a setting saved in Settings reaches the running engine.
-constexpr auto kConfigPollInterval = std::chrono::seconds(1);
+
+// Closes a FindFirstChangeNotificationW handle.
+struct ChangeNotificationCloser {
+    void operator()(void* handle) const noexcept { FindCloseChangeNotification(handle); }
+};
+using ChangeNotification = std::unique_ptr<void, ChangeNotificationCloser>;
+
+// A setting saved in Settings replaces config.toml in its directory, which signals this
+// notification, so the running engine picks it up without polling.
+ChangeNotification watchConfigDirectory() {
+    const auto directory = FcitxRuntime::configDirectory();
+    if (directory.empty())
+        return nullptr;
+    const HANDLE handle = FindFirstChangeNotificationW(
+        directory.c_str(), FALSE,
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
+    return ChangeNotification(handle == INVALID_HANDLE_VALUE ? nullptr : handle);
+}
 constexpr UINT kRestartExitCode = 70;
 
 std::int64_t steadyMilliseconds() {
@@ -80,28 +99,55 @@ bool FcitxDispatcher::start(bool safeMode) {
         return false;
     }
     lastHeartbeatMs_.store(steadyMilliseconds(), std::memory_order_release);
+    watchdogStop_.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!watchdogStop_)
+        terminateForRestart("Engine watchdog could not start");
     watchdog_ = std::thread([this] { watch(); });
     return true;
 }
 
+void FcitxDispatcher::HandleCloser::operator()(void* handle) const noexcept { CloseHandle(handle); }
+
 void FcitxDispatcher::watch() {
-    std::unique_lock lock(watchdogMutex_);
+    ChangeNotification configChanged = watchConfigDirectory();
+    const auto heartbeatMs = static_cast<DWORD>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(kHeartbeatInterval).count());
     auto nextHeartbeat = std::chrono::steady_clock::now() + kHeartbeatInterval;
-    while (!watchdogWake_.wait_for(lock, kConfigPollInterval,
-                                   [this] { return stopping_.load(std::memory_order_acquire); })) {
-        if (!accepting_.load(std::memory_order_acquire) || !dispatcher_)
+    while (!stopping_.load(std::memory_order_acquire)) {
+        // The only periodic wake-up is the heartbeat; everything else is an event.
+        const auto untilHeartbeat = std::chrono::duration_cast<std::chrono::milliseconds>(
+            nextHeartbeat - std::chrono::steady_clock::now());
+        const DWORD timeout = static_cast<DWORD>(
+            std::clamp<std::int64_t>(untilHeartbeat.count() + 1, 0, heartbeatMs));
+        const HANDLE handles[2] = {watchdogStop_.get(), configChanged.get()};
+        const DWORD count = configChanged ? 2 : 1;
+        const DWORD waited = WaitForMultipleObjects(count, handles, FALSE, timeout);
+        if (waited == WAIT_OBJECT_0 || waited == WAIT_FAILED)
+            break;
+        const bool configSignaled = waited == WAIT_OBJECT_0 + 1;
+        if (configSignaled && !FindNextChangeNotification(configChanged.get()))
+            configChanged.reset();
+        const bool heartbeatDue = std::chrono::steady_clock::now() >= nextHeartbeat;
+        if (!accepting_.load(std::memory_order_acquire) || !dispatcher_) {
+            if (heartbeatDue)
+                nextHeartbeat = std::chrono::steady_clock::now() + kHeartbeatInterval;
             continue;
-        dispatcher_->schedule([this] {
-            try {
-                runtime_->reloadConfigIfChanged();
-            } catch (...) {
-            }
-            try {
-                runtime_->saveUserDataWhenIdle();
-            } catch (...) {
-            }
-        });
-        if (std::chrono::steady_clock::now() < nextHeartbeat)
+        }
+        // The heartbeat re-reads only when there is no notification to wait on or the last
+        // reload failed half-way.
+        const bool retry =
+            heartbeatDue && (!configChanged || configRetry_.load(std::memory_order_acquire));
+        if (configSignaled || retry) {
+            dispatcher_->schedule([this] {
+                try {
+                    runtime_->reloadConfigIfChanged();
+                    configRetry_.store(false, std::memory_order_release);
+                } catch (...) {
+                    configRetry_.store(true, std::memory_order_release);
+                }
+            });
+        }
+        if (!heartbeatDue)
             continue;
         nextHeartbeat = std::chrono::steady_clock::now() + kHeartbeatInterval;
         const auto silentMs =
@@ -112,6 +158,10 @@ void FcitxDispatcher::watch() {
         }
         dispatcher_->schedule([this] {
             lastHeartbeatMs_.store(steadyMilliseconds(), std::memory_order_release);
+            try {
+                runtime_->saveUserDataWhenIdle();
+            } catch (...) {
+            }
         });
     }
 }
@@ -401,11 +451,9 @@ void FcitxDispatcher::forgetConnection(std::uint64_t connectionId) {
 }
 
 void FcitxDispatcher::stop() {
-    {
-        std::lock_guard lock(watchdogMutex_);
-        stopping_.store(true, std::memory_order_release);
-    }
-    watchdogWake_.notify_all();
+    stopping_.store(true, std::memory_order_release);
+    if (watchdogStop_)
+        SetEvent(watchdogStop_.get());
     if (watchdog_.joinable())
         watchdog_.join();
     accepting_.store(false, std::memory_order_release);

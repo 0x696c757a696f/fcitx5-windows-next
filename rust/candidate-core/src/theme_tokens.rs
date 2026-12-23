@@ -5,8 +5,8 @@
 //! These tokens do not import vendored renderer or theme code, so upstream
 //! renderer updates cannot change the product palette contract.
 
-/// WeChat IME green in RGB channel order.
-pub(crate) const WECHAT_GREEN_RGB: [u8; 3] = [7, 193, 96];
+/// Stock selection green (#05A050) in RGB channel order; white text on it reads at 3.4:1.
+pub(crate) const WECHAT_GREEN_RGB: [u8; 3] = [5, 160, 80];
 /// White in RGB channel order.
 pub(crate) const WHITE_RGB: [u8; 3] = [255, 255, 255];
 /// Outer floating candidate-surface radius in device-independent pixels.

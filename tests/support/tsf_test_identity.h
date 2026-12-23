@@ -21,8 +21,7 @@ inline constexpr GUID kTextServiceClsid = kReleaseIdentity.text_service_clsid;
 inline constexpr GUID kLanguageProfileGuid = kReleaseIdentity.language_profile_guid;
 
 constexpr bool equalGuid(REFGUID left, REFGUID right) noexcept {
-    return left.Data1 == right.Data1 && left.Data2 == right.Data2 &&
-           left.Data3 == right.Data3 &&
+    return left.Data1 == right.Data1 && left.Data2 == right.Data2 && left.Data3 == right.Data3 &&
            left.Data4[0] == right.Data4[0] && left.Data4[1] == right.Data4[1] &&
            left.Data4[2] == right.Data4[2] && left.Data4[3] == right.Data4[3] &&
            left.Data4[4] == right.Data4[4] && left.Data4[5] == right.Data4[5] &&
@@ -62,27 +61,21 @@ struct ProfileIdentityRecord {
 
 constexpr GUID japaneseProfileGuid() noexcept {
     if constexpr (kReleaseIdentity.channel == ReleaseChannel::stable) {
-        return {0x90672aa7, 0xdb8c, 0x45f9,
-                {0x8e, 0x97, 0x27, 0x86, 0x65, 0x70, 0xa8, 0xfa}};
+        return {0x90672aa7, 0xdb8c, 0x45f9, {0x8e, 0x97, 0x27, 0x86, 0x65, 0x70, 0xa8, 0xfa}};
     } else if constexpr (kReleaseIdentity.channel == ReleaseChannel::beta) {
-        return {0x3874209c, 0xc633, 0x42cb,
-                {0xb7, 0x46, 0x14, 0xb7, 0xf3, 0xc4, 0xf2, 0x73}};
+        return {0x3874209c, 0xc633, 0x42cb, {0xb7, 0x46, 0x14, 0xb7, 0xf3, 0xc4, 0xf2, 0x73}};
     } else {
-        return {0x1796964c, 0x4b36, 0x499d,
-                {0xac, 0x6c, 0xbe, 0xcc, 0x28, 0x30, 0x3a, 0xad}};
+        return {0x1796964c, 0x4b36, 0x499d, {0xac, 0x6c, 0xbe, 0xcc, 0x28, 0x30, 0x3a, 0xad}};
     }
 }
 
 constexpr GUID rimeProfileGuid() noexcept {
     if constexpr (kReleaseIdentity.channel == ReleaseChannel::stable) {
-        return {0xa79f94c2, 0xbd7e, 0x4498,
-                {0x8f, 0xe5, 0x65, 0x22, 0xf8, 0x3c, 0xd4, 0xd0}};
+        return {0xa79f94c2, 0xbd7e, 0x4498, {0x8f, 0xe5, 0x65, 0x22, 0xf8, 0x3c, 0xd4, 0xd0}};
     } else if constexpr (kReleaseIdentity.channel == ReleaseChannel::beta) {
-        return {0xa2327e53, 0xb15c, 0x4560,
-                {0x99, 0x7a, 0x7c, 0x4f, 0x56, 0x42, 0xbf, 0x75}};
+        return {0xa2327e53, 0xb15c, 0x4560, {0x99, 0x7a, 0x7c, 0x4f, 0x56, 0x42, 0xbf, 0x75}};
     } else {
-        return {0xd37249ca, 0xa365, 0x4aa2,
-                {0xb8, 0xb1, 0xbe, 0x98, 0x4b, 0x6a, 0xf9, 0x5e}};
+        return {0xd37249ca, 0xa365, 0x4aa2, {0xb8, 0xb1, 0xbe, 0x98, 0x4b, 0x6a, 0xf9, 0x5e}};
     }
 }
 
@@ -102,42 +95,45 @@ inline constexpr std::array<ProfileIdentity, 3> kObsoleteInputProfiles{{
 
 constexpr const InputProfile* profileForGuid(REFGUID guid) noexcept {
     for (const auto& profile : kInputProfiles) {
-        if (equalGuid(profile.guid, guid)) return &profile;
+        if (equalGuid(profile.guid, guid))
+            return &profile;
     }
     return nullptr;
 }
 
 inline std::wstring wideFromUtf8(std::string_view input) {
-    if (input.empty()) return {};
+    if (input.empty())
+        return {};
     const int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(),
-                                            static_cast<int>(input.size()), nullptr, 0);
-    if (required <= 0) return {};
+                                             static_cast<int>(input.size()), nullptr, 0);
+    if (required <= 0)
+        return {};
     std::wstring output(static_cast<std::size_t>(required), L'\0');
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(),
-                            static_cast<int>(input.size()), output.data(), required) !=
-        required) {
+                            static_cast<int>(input.size()), output.data(), required) != required) {
         return {};
     }
     return output;
 }
 
 inline std::string utf8FromWide(std::wstring_view input) {
-    if (input.empty()) return {};
-    const int required = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, input.data(),
-                                            static_cast<int>(input.size()), nullptr, 0,
-                                            nullptr, nullptr);
-    if (required <= 0) return {};
+    if (input.empty())
+        return {};
+    const int required =
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, input.data(),
+                            static_cast<int>(input.size()), nullptr, 0, nullptr, nullptr);
+    if (required <= 0)
+        return {};
     std::string output(static_cast<std::size_t>(required), '\0');
     if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, input.data(),
-                            static_cast<int>(input.size()), output.data(), required,
-                            nullptr, nullptr) != required) {
+                            static_cast<int>(input.size()), output.data(), required, nullptr,
+                            nullptr) != required) {
         return {};
     }
     return output;
 }
 
-inline std::uint64_t fnv1a(std::uint64_t seed, const void* data,
-                           std::size_t size) noexcept {
+inline std::uint64_t fnv1a(std::uint64_t seed, const void* data, std::size_t size) noexcept {
     constexpr std::uint64_t kPrime = 1099511628211ULL;
     const auto* bytes = static_cast<const std::uint8_t*>(data);
     std::uint64_t hash = seed;
@@ -150,8 +146,8 @@ inline std::uint64_t fnv1a(std::uint64_t seed, const void* data,
 
 inline std::uint64_t hashProfile(std::string_view id, std::uint64_t salt) noexcept {
     constexpr std::uint64_t kOffset = 14695981039346656037ULL;
-    std::uint64_t hash = fnv1a(kOffset ^ salt, &kTextServiceClsid.Data1,
-                               sizeof(kTextServiceClsid.Data1));
+    std::uint64_t hash =
+        fnv1a(kOffset ^ salt, &kTextServiceClsid.Data1, sizeof(kTextServiceClsid.Data1));
     hash = fnv1a(hash, &kTextServiceClsid.Data2, sizeof(kTextServiceClsid.Data2));
     hash = fnv1a(hash, &kTextServiceClsid.Data3, sizeof(kTextServiceClsid.Data3));
     hash = fnv1a(hash, kTextServiceClsid.Data4, sizeof(kTextServiceClsid.Data4));
@@ -175,14 +171,9 @@ inline GUID deterministicProfileGuid(std::string_view profileId) noexcept {
 }
 
 inline RuntimeInputProfile runtimeProfileFromBuiltin(const InputProfile& profile) {
-    return RuntimeInputProfile{profile.id,
-                               profile.bcp47,
-                               profile.language,
-                               profile.guid,
-                               profile.description,
-                               profile.engine,
-                               profile.candidates,
-                               false};
+    return RuntimeInputProfile{
+        profile.id,          profile.bcp47,  profile.language,   profile.guid,
+        profile.description, profile.engine, profile.candidates, false};
 }
 
 inline std::vector<RuntimeInputProfile> loadRegistrableInputProfiles() {
@@ -207,9 +198,10 @@ inline std::optional<std::string> inputMethodForProfileGuid(REFGUID guid) {
 
 inline std::filesystem::path profileDataDirectory() {
     std::wstring localAppData(32768, L'\0');
-    const DWORD length = GetEnvironmentVariableW(
-        L"LOCALAPPDATA", localAppData.data(), static_cast<DWORD>(localAppData.size()));
-    if (length == 0 || length >= localAppData.size()) return {};
+    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData.data(),
+                                                 static_cast<DWORD>(localAppData.size()));
+    if (length == 0 || length >= localAppData.size())
+        return {};
     localAppData.resize(length);
     return std::filesystem::path(localAppData) / kReleaseIdentity.data_directory;
 }
@@ -225,7 +217,8 @@ inline std::vector<std::string> splitTsvLine(const std::string& line) {
     while (start <= line.size()) {
         const std::size_t tab = line.find('\t', start);
         fields.push_back(line.substr(start, tab == std::string::npos ? tab : tab - start));
-        if (tab == std::string::npos) break;
+        if (tab == std::string::npos)
+            break;
         start = tab + 1;
     }
     return fields;
@@ -233,7 +226,8 @@ inline std::vector<std::string> splitTsvLine(const std::string& line) {
 
 inline bool parseGuid(std::string_view text, GUID& guid) noexcept {
     const auto wide = wideFromUtf8(text);
-    if (wide.empty()) return false;
+    if (wide.empty())
+        return false;
     return SUCCEEDED(CLSIDFromString(wide.c_str(), &guid));
 }
 
@@ -247,39 +241,45 @@ inline std::wstring guidString(REFGUID guid) {
 inline std::vector<ProfileIdentityRecord> loadDynamicProfileLedger() {
     std::vector<ProfileIdentityRecord> records;
     const auto path = profileLedgerPath();
-    if (path.empty()) return records;
+    if (path.empty())
+        return records;
     std::ifstream file(path);
-    if (!file) return records;
+    if (!file)
+        return records;
     std::string line;
     while (std::getline(file, line)) {
-        if (line.empty() || line[0] == '#') continue;
+        if (line.empty() || line[0] == '#')
+            continue;
         const auto fields = splitTsvLine(line);
-        if (fields.size() < 2) continue;
+        if (fields.size() < 2)
+            continue;
         unsigned language = 0;
         const auto* first = fields[0].data();
         const auto* last = fields[0].data() + fields[0].size();
-        if (std::from_chars(first, last, language).ec != std::errc{} ||
-            language > 0xffffU) {
+        if (std::from_chars(first, last, language).ec != std::errc{} || language > 0xffffU) {
             continue;
         }
         GUID guid{};
-        if (!parseGuid(fields[1], guid)) continue;
+        if (!parseGuid(fields[1], guid))
+            continue;
         records.push_back(ProfileIdentityRecord{static_cast<LANGID>(language), guid});
     }
     return records;
 }
 
-inline bool storeDynamicProfileLedger(
-    const std::vector<RuntimeInputProfile>& profiles) noexcept {
+inline bool storeDynamicProfileLedger(const std::vector<RuntimeInputProfile>& profiles) noexcept {
     try {
         const auto path = profileLedgerPath();
-        if (path.empty()) return false;
+        if (path.empty())
+            return false;
         std::filesystem::create_directories(path.parent_path());
         std::ofstream file(path, std::ios::trunc);
-        if (!file) return false;
+        if (!file)
+            return false;
         file << "# language\\tprofile-guid\\tprofile-id\\tengine\n";
         for (const auto& profile : profiles) {
-            if (!profile.dynamic) continue;
+            if (!profile.dynamic)
+                continue;
             file << static_cast<unsigned>(profile.language) << '\t'
                  << utf8FromWide(guidString(profile.guid)) << '\t' << profile.id << '\t'
                  << profile.engine << '\n';

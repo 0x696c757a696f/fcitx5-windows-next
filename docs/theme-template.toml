@@ -1,0 +1,106 @@
+# Fcitx5 for Windows Next 皮肤模板
+#
+# 用法：
+#   1. 给皮肤取一个 id，只能用小写字母、数字和 . _ -，最长 64 个字符，例如 my-theme。
+#   2. 把本文件保存为  <数据目录>\themes\my-theme\theme.toml （UTF-8，无 BOM）。
+#      数据目录：安装版在 %LOCALAPPDATA% 下的 Fcitx5 目录，便携版在程序目录下的 data。
+#   3. 在设置的“外观”页的皮肤下拉框里选择它。
+#   4. 检查写得对不对：fcitx5-control --themes-check <theme.toml 的路径>
+#
+# 皮肤只是数据，不能执行代码，不能包含网址或文件路径，文件不超过 512 KiB。没写的项都用默认值。
+# 皮肤只管颜色和形状。布局、每页候选数和字号由用户在设置里决定，写在这里不会生效。
+
+format_version = 1
+
+[theme]
+id = "my-theme"            # 必须和目录名一致
+name = "我的皮肤"           # 显示在设置里的名字
+version = "1.0.0"
+license = "MIT"            # 必填，例如 MIT、CC0-1.0、CC-BY-4.0
+description = "一句话介绍这个皮肤"
+# author = "你的名字"       # 可省略
+
+# ---------------------------------------------------------------------------
+# 调色板（可省略）。在这里给颜色起名字，下面用 "${名字}" 引用。
+# 颜色写成 #RRGGBB 或 #RRGGBBAA。
+# [palette] 对明暗两套都有效；[light.palette] 和 [dark.palette] 只对各自有效，
+# 同名时覆盖 [palette]。
+# ---------------------------------------------------------------------------
+[palette]
+accent = "#16A34A"
+
+[light.palette]
+surface = "#FFFFFF"
+outline = "#D4D4D8"
+text = "#18181B"
+muted = "#71717A"
+on-accent = "#FFFFFF"
+
+[dark.palette]
+surface = "#1F1F1F"
+outline = "#3F3F46"
+text = "#FAFAFA"
+muted = "#A1A1AA"
+on-accent = "#FFFFFF"
+
+# ---------------------------------------------------------------------------
+# 形状（整段可省略）。单位是 DIP，会随每个显示器的缩放比例自动放大。
+# ---------------------------------------------------------------------------
+[common.candidate]
+opacity = 1.0                # 整个候选窗的不透明度，0.20 到 1.00
+
+[common.candidate.geometry]
+corner_radius_dip = 12.0     # 窗口圆角；选中项的圆角会自动配合
+border_width_dip = 1.0       # 边框粗细，0 表示没有边框
+shadow = true                # 是否有阴影
+padding_x_dip = 8.0          # 窗口左右内边距
+padding_y_dip = 4.0          # 窗口上下内边距
+item_padding_x_dip = 8.0     # 每个候选左右内边距
+item_padding_y_dip = 4.0     # 每个候选上下内边距
+row_gap_dip = 2.0            # 行间距
+column_gap_dip = 12.0        # 列间距
+
+[common.candidate.label]
+visible = true               # 是否显示序号
+style = "dot"                # plain | dot | paren | bracket | circled
+font_scale = 0.85            # 序号相对候选文字的大小
+
+# 字体（可省略）。只是建议：用户在设置里选了字体就以用户的为准，字号始终由用户决定。
+[common.fonts.candidate]
+families = ["Microsoft YaHei", "system"]   # 按顺序尝试，"system" 表示系统默认字体
+weight = 400                               # 100 到 900
+
+[common.fonts.annotation]
+families = ["inherit"]       # "inherit" 表示和候选文字相同
+scale = 0.80                 # 注释相对候选文字的大小
+
+# ---------------------------------------------------------------------------
+# 颜色。明暗各一套，两套都要写全，否则缺的一套会用默认皮肤的颜色。
+# 候选文字和背景的对比度至少 4.5:1，序号、注释和选中项的文字至少 3:1，
+# 否则检查时会给出警告。见上面的检查命令。
+# ---------------------------------------------------------------------------
+[light.candidate.colors]
+background = "${surface}"                # 候选窗背景
+border = "${outline}"                    # 边框
+candidate_text = "${text}"               # 候选文字
+label_text = "${muted}"                  # 序号
+comment_text = "${muted}"                # 注释（例如编码提示）
+preedit_text = "${accent}"               # 候选窗里显示的预编辑文字
+selected_background = "${accent}"        # 选中项的背景
+selected_candidate_text = "${on-accent}" # 选中项的文字
+selected_label_text = "${on-accent}"     # 选中项的序号
+selected_comment_text = "${on-accent}"   # 选中项的注释
+# hover_background = "#16A34A22"         # 鼠标悬停的背景；可省略，省略时由选中色自动推导
+
+[dark.candidate.colors]
+background = "${surface}"
+border = "${outline}"
+candidate_text = "${text}"
+label_text = "${muted}"
+comment_text = "${muted}"
+preedit_text = "${accent}"
+selected_background = "${accent}"
+selected_candidate_text = "${on-accent}"
+selected_label_text = "${on-accent}"
+selected_comment_text = "${on-accent}"
+# hover_background = "#16A34A33"
