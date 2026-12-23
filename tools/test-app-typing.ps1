@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
-  # Another Chromium browser to test in place of Edge.
-  [string] $Browser = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+  # Chromium browsers to type into. Others can be added for a closer look.
+  [string[]] $Browser = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"),
+  [string] $Firefox = '',
+  # Store apps to type into: a name, then the address that opens the app.
+  [hashtable] $StoreApp = @{}
 )
 
 # Types into real programs through the installed input method, the way a
@@ -11,6 +14,7 @@ param(
 # default, and a desktop session.
 
 Set-StrictMode -Version Latest
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') {
   throw 'test-app-typing.ps1 changes the session keyboard and sends keys; it only runs in CI.'
@@ -61,6 +65,11 @@ public static class AppTyping {
   public static void Tap(ushort key, int holdMilliseconds) {
     Send(key, false); Thread.Sleep(holdMilliseconds); Send(key, true); Thread.Sleep(60);
   }
+  public static void Press(ushort key) { Send(key, false); Thread.Sleep(25); }
+  public static void Release(ushort key) { Send(key, true); Thread.Sleep(25); }
+  public static void TypeFast(string letters) {
+    foreach (char letter in letters) { Send(letter, false); Send(letter, true); Thread.Sleep(5); }
+  }
   public static void TypeKeys(string letters) { foreach (char letter in letters) Tap(letter, 25); }
   public static bool Focus(IntPtr window) {
     for (int attempt = 0; attempt < 30; attempt++) {
@@ -94,36 +103,155 @@ text.addEventListener('input', show); text.focus(); show();
 '@
 $windowScript = Join-Path $work 'window.ps1'
 Set-Content -LiteralPath $windowScript -Encoding utf8 -Value @'
-Add-Type -AssemblyName PresentationFramework
-$window = New-Object Windows.Window
-$window.Title = '[]'; $window.Width = 500; $window.Height = 300
-$box = New-Object Windows.Controls.TextBox
-$window.Content = $box
-$box.Add_TextChanged({ $window.Title = '[' + $box.Text + ']' })
-$window.Add_ContentRendered({ $window.Activate(); $box.Focus() })
-$window.ShowDialog()
+param([string] $Kind)
+if ($Kind -eq 'wpf') {
+  Add-Type -AssemblyName PresentationFramework
+  $window = New-Object Windows.Window
+  $window.Title = '[]'; $window.Width = 500; $window.Height = 300
+  $box = New-Object Windows.Controls.TextBox
+  $window.Content = $box
+  $box.Add_TextChanged({ $window.Title = '[' + $box.Text + ']' })
+  $window.Add_ContentRendered({ $window.Activate(); $box.Focus() })
+  $window.ShowDialog()
+  return
+}
+Add-Type -AssemblyName System.Windows.Forms
+$window = New-Object Windows.Forms.Form
+$window.Text = '[]'; $window.Width = 500
+$box = if ($Kind -eq 'rich') { New-Object Windows.Forms.RichTextBox } else { New-Object Windows.Forms.TextBox }
+$box.Dock = 'Fill'
+$window.Controls.Add($box)
+$box.Add_TextChanged({ $window.Text = '[' + $box.Text + ']' })
+$window.Add_Shown({ $window.Activate(); $box.Focus() })
+[Windows.Forms.Application]::Run($window)
 '@
 
-$apps = [ordered]@{
-  "Chromium ($([IO.Path]::GetFileNameWithoutExtension($Browser)))" = {
-    Start-Process $Browser -ArgumentList @(
-      "--app=file:///$($page.Replace('\', '/'))", "--user-data-dir=$work\browser", '--no-first-run')
-  }
-  'WPF text box' = {
-    Start-Process powershell -WindowStyle Hidden -ArgumentList @(
-      '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $windowScript)
+function Start-TextWindow([string] $Kind, [string] $System = 'System32') {
+  $start = New-Object Diagnostics.ProcessStartInfo `
+    "$env:SystemRoot\$System\WindowsPowerShell\v1.0\powershell.exe", `
+    "-NoProfile -STA -ExecutionPolicy Bypass -File `"$windowScript`" $Kind"
+  $start.UseShellExecute = $false
+  # Only the console is left out; the text window opens as usual.
+  $start.CreateNoWindow = $true
+  [Diagnostics.Process]::Start($start) | Out-Null
+}
+
+$apps = [ordered]@{}
+foreach ($path in $Browser) {
+  $name = [IO.Path]::GetFileNameWithoutExtension($path)
+  $apps["Chromium ($name)"] = {
+    Start-Process $path -ArgumentList @("--app=file:///$($page.Replace('\', '/'))",
+      "--user-data-dir=$work\$name", '--no-first-run')
+  }.GetNewClosure()
+}
+if ($Firefox) {
+  $apps['Firefox'] = {
+    New-Item -ItemType Directory -Path "$work\firefox" | Out-Null
+    Start-Process $Firefox -ArgumentList @('-no-remote', '-profile', "$work\firefox",
+      '-new-window', "file:///$($page.Replace('\', '/'))")
   }
 }
+$apps['WPF text box'] = { Start-TextWindow 'wpf' }
+$apps['Win32 text box'] = { Start-TextWindow 'edit' }
+$apps['Win32 rich text box'] = { Start-TextWindow 'rich' }
+$apps['32-bit text box'] = { Start-TextWindow 'edit' 'SysWOW64' }
+
+$back = 0x08; # Apps of the modern Windows shell show no text in their title, so the text comes
+# from their first text box. Settings is part of every Windows.
+$modern = [ordered]@{ 'Windows Settings' = 'ms-settings:' }
+foreach ($name in $StoreApp.Keys) { $modern[$name] = $StoreApp[$name] }
+foreach ($name in $modern.Keys) { $apps[$name] = $null }
+
+$ui = [Windows.Automation.AutomationElement]
+$isTextBox = New-Object Windows.Automation.AndCondition(
+  (New-Object Windows.Automation.PropertyCondition($ui::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)),
+  (New-Object Windows.Automation.PropertyCondition($ui::IsEnabledProperty, $true)))
+
+function Open-ModernApp([string] $Address) {
+  $known = @($ui::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) |
+    ForEach-Object { $_.Current.NativeWindowHandle })
+  Start-Process $Address
+  foreach ($attempt in 1..80) {
+    Start-Sleep -Milliseconds 500
+    foreach ($candidate in $ui::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+      try {
+        if ($known -contains $candidate.Current.NativeWindowHandle) { continue }
+        $box = $candidate.FindFirst('Descendants', $isTextBox)
+        if ($box) {
+          return @{ Window = [IntPtr] $candidate.Current.NativeWindowHandle; Box = $box; Id = $box.Current.ProcessId }
+        }
+      } catch [Windows.Automation.ElementNotAvailableException] { continue }
+    }
+  }
+  $null
+}
+
+# What the program shows, in the form of the test page's title.
+function Get-Shown {
+  if (-not $script:box) { return [AppTyping]::Title($window) }
+  '[' + $script:box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value + ']'
+}
+
 $enter = 0x0D; $escape = 0x1B; $space = 0x20; $leftShift = 0xA0; $rightShift = 0xA1
 
-function Wait-Text([IntPtr] $Window, [string] $Text, [int] $Milliseconds = 4000) {
+# Whether the window shows exactly this text with nothing left to commit. A
+# browser may add its own name to the title.
+function Test-Text([string] $Text) {
+  $title = Get-Shown
+  $title.StartsWith("[$Text]", [StringComparison]::Ordinal) -and
+    -not $title.StartsWith("[$Text]*", [StringComparison]::Ordinal)
+}
+
+function Wait-Text([string] $Text, [int] $Milliseconds = 4000) {
   $deadline = [DateTime]::UtcNow.AddMilliseconds($Milliseconds)
   do {
-    if ([AppTyping]::Title($Window) -ceq "[$Text]") { return $true }
+    if (Test-Text $Text) { return $true }
     Start-Sleep -Milliseconds 100
   } while ([DateTime]::UtcNow -lt $deadline)
   $false
 }
+
+# What each step types first, the keys that end it and the text they add.
+$steps = @(
+  @{ Name = 'Enter'; Type = 'NIHAO'; Keys = { [AppTyping]::Tap($enter, 40) }; Text = 'nihao' }
+  @{ Name = 'Space'; Type = 'NIHAO'; Keys = { [AppTyping]::Tap($space, 40) }; Text = '你好' }
+  @{ Name = 'Escape'; Type = 'NIHAO'; Keys = { [AppTyping]::Tap($escape, 40) }; Text = '' }
+  @{ Name = 'Backspace, then Space'; Type = 'NIHAOX'
+    Keys = { [AppTyping]::Tap($back, 40); [AppTyping]::Tap($space, 40) }; Text = '你好' }
+  @{ Name = 'fast typing'; Type = ''
+    Keys = { [AppTyping]::TypeFast("NIHAO "); [AppTyping]::TypeFast("NIHAO ") }; Text = '你好你好' }
+  @{ Name = 'Shift'; Type = 'NIHAO'; Keys = { [AppTyping]::Tap($leftShift, 60) }; Text = 'nihao' }
+  @{ Name = 'English after Shift'; Type = 'XY'; Keys = {}; Text = 'xy' }
+  # Shift held for a capital letter is no switch.
+  @{ Name = 'capital letter'; Type = ''
+    Keys = {
+      [AppTyping]::Press($leftShift); [AppTyping]::Tap(0x5A, 30); [AppTyping]::Release($leftShift)
+      [AppTyping]::TypeKeys('Z')
+    }; Text = 'Zz' }
+  @{ Name = 'Chinese after Shift'; Type = ''
+    Keys = {
+      [AppTyping]::Tap($leftShift, 60); [AppTyping]::TypeKeys('NIHAO'); Start-Sleep -Milliseconds 200
+      [AppTyping]::Tap($space, 40)
+    }; Text = '你好' }
+  @{ Name = 'right Shift, held for 0.8 s'; Type = 'NIHAO'
+    Keys = { [AppTyping]::Tap($rightShift, 800); [AppTyping]::Tap($leftShift, 60) }; Text = 'nihao' }
+  # A quick typist presses Shift before the last letter is up again.
+  @{ Name = 'Shift over the last letter'; Type = 'NIHA'
+    Keys = {
+      [AppTyping]::Press(0x4F); [AppTyping]::Press($leftShift)
+      [AppTyping]::Release(0x4F); [AppTyping]::Release($leftShift)
+      Start-Sleep -Milliseconds 100; [AppTyping]::Tap($leftShift, 60)
+    }; Text = 'nihao' }
+  @{ Name = 'Shift ten times in a row'; Type = ''
+    Keys = {
+      foreach ($round in 1..5) {
+        [AppTyping]::TypeKeys('NIHAO'); [AppTyping]::Tap($leftShift, 60); [AppTyping]::Tap($leftShift, 60)
+      }
+    }; Text = 'nihao' * 5 })
+
+$modern['Store app'] = & (Join-Path $PSScriptRoot 'install-uwp-text-box.ps1') `
+  -OutputDirectory (Join-Path $work 'store-app')
+$apps['Store app'] = $null
 
 [AppTyping]::UseInputMethod()
 $failures = @()
@@ -131,62 +259,64 @@ foreach ($app in $apps.Keys) {
   # The text service of the new program writes down what it saw.
   $trace = Join-Path $work ('trace-' + [guid]::NewGuid().ToString('N') + '.txt')
   $env:FCITX5_TSF_TRACE_PATH = $trace
-  & $apps[$app]
-  Remove-Item Env:FCITX5_TSF_TRACE_PATH
-  $process = $null
-  foreach ($attempt in 1..80) {
-    Start-Sleep -Milliseconds 250
-    $process = Get-Process | Where-Object { $_.MainWindowTitle.StartsWith('[]') } | Select-Object -First 1
-    if ($process) { break }
+  $script:box = $null
+  $opened = $null
+  if ($modern.Contains($app)) {
+    $opened = Open-ModernApp $modern[$app]
+  } else {
+    & $apps[$app]
+    foreach ($attempt in 1..80) {
+      Start-Sleep -Milliseconds 250
+      $process = Get-Process | Where-Object { $_.MainWindowTitle.StartsWith('[]') } | Select-Object -First 1
+      if ($process) {
+        $opened = @{ Window = $process.MainWindowHandle; Box = $null; Id = $process.Id }
+        break
+      }
+    }
   }
-  if (-not $process) { throw "$app did not open." }
-  $window = $process.MainWindowHandle
+  Remove-Item Env:FCITX5_TSF_TRACE_PATH
+  if (-not $opened) {
+    Write-Host "$app did not open."
+    $failures += "$app (did not open)"
+    continue
+  }
+  $window = $opened.Window
   try {
     if (-not [AppTyping]::Focus($window)) { throw "$app did not get the keyboard." }
+    if ($opened.Box) { $opened.Box.SetFocus(); $script:box = $opened.Box }
     # A new window needs a moment until the first letter composes.
     $ready = $false
     foreach ($attempt in 1..40) {
       [AppTyping]::TypeKeys('N')
       Start-Sleep -Milliseconds 200
-      $ready = [AppTyping]::Title($window) -match '^\[n\]\*?$'
+      $ready = (Get-Shown) -match '^\[n\]'
       [AppTyping]::Tap($escape, 25)
-      if ($ready -and (Wait-Text $window '' 1000)) { break }
+      if ($ready -and (Wait-Text '' 1000)) { break }
       $ready = $false
     }
-    if (-not $ready) { throw "$app did not compose; it shows $([AppTyping]::Title($window))." }
+    if (-not $ready) { throw "$app did not compose; it shows $(Get-Shown)." }
 
     $text = ''
-    foreach ($step in @(
-        @('Enter', $enter, 40, 'nihao'),
-        @('Space', $space, 40, '你好'),
-        @('Shift', $leftShift, 60, 'nihao'),
-        @('right Shift', $rightShift, 60, 'nihao'),
-        @('Shift held for 0.8 s', $leftShift, 800, 'nihao'))) {
-      $name, $key, $hold, $commit = $step
-      [AppTyping]::TypeKeys('NIHAO')
-      Start-Sleep -Milliseconds 200
-      [AppTyping]::Tap($key, $hold)
-      $text += $commit
-      $passed = Wait-Text $window $text
-      if ($passed -and $name -like '*Shift*') {
-        # English until the next tap, also in a program that is not composing.
-        [AppTyping]::TypeKeys('X')
-        $text += 'x'
-        $passed = Wait-Text $window $text
-        [AppTyping]::Tap($leftShift, 60)
-      }
-      $shown = [AppTyping]::Title($window)
-      Write-Host "$app, ${name}: $(if ($passed) { 'ok' } else { "expected [$text], shows $shown" })"
+    foreach ($step in $steps) {
+      if ($step.Type) { [AppTyping]::TypeKeys($step.Type); Start-Sleep -Milliseconds 200 }
+      & $step.Keys
+      $text += $step.Text
+      $passed = Wait-Text $text
+      Write-Host "$app, $($step.Name): $(if ($passed) { 'ok' } else {
+        "expected [$text], shows $(Get-Shown)" })"
       if (-not $passed) {
-        $failures += "$app, $name"
+        $failures += "$app, $($step.Name)"
         if (Test-Path -LiteralPath $trace) {
           Get-Content -LiteralPath $trace -Tail 70 | ForEach-Object { Write-Host "    $_" }
         }
         break
       }
     }
+  } catch {
+    Write-Host "$app`: $_"
+    $failures += "$app ($_)"
   } finally {
-    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    Stop-Process -Id $opened.Id -Force -ErrorAction SilentlyContinue
   }
 }
 if ($failures) { throw "Typing failed in: $($failures -join '; ')" }
