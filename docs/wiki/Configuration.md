@@ -42,7 +42,7 @@ When you save, the engine is notified of the change and reads the file again; no
 
 ## Apps without the input method
 
-`tsf-excluded-apps.txt` holds one executable name per line (a full path works too; only the file name counts, and case does not matter). Lines starting with `#` are comments. In a listed app the input method handles no keys. A change applies to programs started afterwards. The same list can be edited under **Settings → Input Methods → Apps without the input method**.
+`tsf-excluded-apps.txt` holds one executable name per line (a full path works too; only the file name counts, and case does not matter). Lines starting with `#` are comments. In a listed app the input method handles no keys. A change applies to programs started afterwards. The same list can be edited under **Settings → General → Apps without the input method**.
 
 ```text
 # A game

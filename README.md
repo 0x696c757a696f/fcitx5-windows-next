@@ -213,7 +213,7 @@ Every push to `main` runs the [Preview Package](https://github.com/0x696c757a696
 <details>
 <summary><b>Keys conflict in a game, or its anti-cheat refuses the input method</b></summary>
 
-List the game's executable under **Settings → Input Methods → Apps without the input method** (one name per line, such as `game.exe`). The next time that program starts, its keys go straight to the game. Background and what each anti-cheat does are in [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md).
+List the game's executable under **Settings → General → Apps without the input method** (one name per line, such as `game.exe`). The next time that program starts, its keys go straight to the game. Background and what each anti-cheat does are in [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md).
 
 </details>
 
@@ -234,7 +234,7 @@ The current pre-releases have no Authenticode signature yet, so SmartScreen warn
 <details>
 <summary><b>Does it update itself?</b></summary>
 
-An installed copy checks once a day, downloads the new version in the background, verifies its signatures and installs it at the next sign-in. Turn this off in **Settings → Input Methods → Updates**. Portable and preview builds do not update themselves.
+An installed copy checks once a day, downloads the new version in the background, verifies its signatures and installs it at the next sign-in. Turn this off in **Settings → General → Updates**. Portable and preview builds do not update themselves.
 
 </details>
 

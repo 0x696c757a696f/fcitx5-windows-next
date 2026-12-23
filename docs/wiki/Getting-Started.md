@@ -21,14 +21,15 @@ Both switch keys can be changed in **Settings → Input Methods**, for example t
 
 ## Open Settings
 
-Open **Fcitx5 Settings** from the Start menu (portable build: `Fcitx5 Settings.exe`). It has five pages:
+Open **Fcitx5 Settings** from the Start menu (portable build: `Fcitx5 Settings.exe`). It has six pages:
 
 | Page | What you do there |
 | :-- | :-- |
-| **Input Methods** | Add, order and remove input methods and set the default; change the switch keys; page size and layout; start at sign-in; apps without the input method; updates |
-| **Appearance** | Light or dark, theme, candidate font and size, opacity |
-| **Add-ons & Extensions** | Install, update, disable and remove plugins |
+| **Input Methods** | Add, order and remove input methods and set the default; change the two switch keys |
+| **Appearance** | Live preview of the candidate window; light or dark and the theme; layout and page size; candidate font, size and opacity |
 | **Rime** | Turn schemes on and off, download schemes and grammar models, import, sync, redeploy |
+| **Add-ons & Extensions** | Install, update, disable and remove plugins |
+| **General** | Interface language, start at sign-in, apps without the input method, updates |
 | **Advanced** | Options of Fcitx itself and of each addon |
 
 Every change is saved and applied at once. There is no Apply button.
@@ -41,8 +42,10 @@ Every change is saved and applied at once. There is no Apply button.
 
 ## Adjust the candidate window
 
+Everything is on the **Appearance** page, and the preview at its top follows each change.
+
 - Layouts: automatic, vertical, horizontal, scroll and vertical text. The default is a horizontal scroll with 5 candidates per page.
-- Label style, font, size and opacity are on the **Appearance** page.
+- Font, size and opacity.
 - For themes, see [Themes](Themes.md).
 
 ## The taskbar icon

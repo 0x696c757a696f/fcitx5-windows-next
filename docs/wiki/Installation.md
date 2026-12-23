@@ -37,7 +37,7 @@ Settings and dictionaries of the portable build live in its `data` folder. It do
 
 An installed copy checks for a new version once a day by default: it downloads in the background, verifies the official signatures and installs at the next sign-in. Windows asks once for administrator rights, and the input method keeps working meanwhile.
 
-- The switch is under **Settings → Input Methods → Updates**. **Include pre-releases** also takes versions marked as pre-release.
+- The switch is under **Settings → General → Updates**. **Include pre-releases** also takes versions marked as pre-release.
 - You can also download the new `setup.exe` or `online-installer.exe` and run it; it updates in place and keeps your settings.
 - Offline: download the data pack first, then run `fcitx5-windows-<version>-online-installer.exe /DATAPACK=<path to the data pack>`.
 

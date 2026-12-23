@@ -2,7 +2,7 @@
 
 ## Change the theme
 
-Open **Settings → Appearance → Theme** and pick one. Twelve are built in, each with a light and a dark variant that follows **Appearance mode** (Windows by default).
+Open **Settings → Appearance → Theme**: each theme is a small picture, and clicking one applies it; the preview at the top of the page changes at once. Twelve are built in, each with a light and a dark variant that follows **Appearance mode** (Windows by default).
 
 ![The twelve built-in themes](https://raw.githubusercontent.com/0x696c757a696f/fcitx5-windows-next/main/docs/assets/themes-en-light.png)
 
