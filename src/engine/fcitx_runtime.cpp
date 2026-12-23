@@ -5,6 +5,7 @@
 #include "key_event.h"
 #include "protocol_ffi.h"
 #include "runtime_identity.h"
+#include "status_icon.h"
 #include <fcitx5_windows/release_identity.h>
 
 #include <fcitx-utils/capabilityflags.h>
@@ -67,6 +68,8 @@ struct EngineConfig {
     bool scrollMode{};
     // Settings' display language: a tag such as "zh-CN", or "system".
     std::string uiLanguage;
+    // Whether a switch of input mode or scheme shows a hint beside the caret.
+    bool modeHint{true};
 };
 
 // Number of candidates reachable through the list's bulk API, or -1 when the
@@ -215,6 +218,7 @@ EngineConfig readEngineConfig() {
             config.candidatePageSize = static_cast<int>(view.candidatePageSize);
             config.scrollMode = view.candidateScrollMode != 0;
             config.uiLanguage = copyConfigUtf8(view.uiLanguage);
+            config.modeHint = view.uiModeHint != 0;
         }
     }
     // An unavailable ABI/path still fails soft to the same conservative
@@ -1663,7 +1667,20 @@ bool typesLatinLetters(Instance& instance, InputContext& context, const std::str
     return engine->subModeIcon(*entry, context).rfind("fcitx_rime_latin", 0) == 0;
 }
 
-std::string statusAreaPayload(Instance& instance, InputContext& context) {
+// The current Rime schema's display name. fcitx5-rime's sub-mode names the
+// Latin mode while that is on, but the long text of its status action, the
+// one that carries the schema menu, always names the schema.
+std::string schemaNameFor(InputContext& context, std::string_view inputMethodId) {
+    if (inputMethodId != "rime")
+        return {};
+    for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
+        if (action && !action->isSeparator() && action->menu())
+            return action->longText(&context);
+    }
+    return {};
+}
+
+std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint) {
     const InputMethodStatus status = inputMethodStatusFor(instance, &context);
     std::string subMode;
     if (const auto* entry = instance.inputMethodManager().entry(status.id)) {
@@ -1673,8 +1690,19 @@ std::string statusAreaPayload(Instance& instance, InputContext& context) {
     std::string payload = "im\t" + statusAreaField(status.id) + '\t' +
                           statusAreaField(status.name) + '\t' + statusAreaField(status.nativeName) +
                           '\t' + statusAreaField(status.shortLabel) + '\n';
-    payload += "mode\t" + statusAreaField(subMode) + '\t' +
-               (typesLatinLetters(instance, context, status.id) ? "1" : "0") + '\n';
+    const bool latin = typesLatinLetters(instance, context, status.id);
+    payload += "mode\t" + statusAreaField(subMode) + '\t' + (latin ? "1" : "0") + '\n';
+    // The icon is an extra: nothing about it may cost the indicator its
+    // status.
+    try {
+        if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id), latin);
+            !icon.empty()) {
+            payload += "icon\t" + statusAreaField(icon) + '\n';
+        }
+    } catch (...) {
+    }
+    if (!modeHint)
+        payload += "hint\t0\n";
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;
@@ -1739,7 +1767,7 @@ std::string FcitxRuntime::statusArea(const ClientContextKey& key, std::uint32_t 
             }
         }
     }
-    return statusAreaPayload(*impl_->instance, context);
+    return statusAreaPayload(*impl_->instance, context, impl_->config.modeHint);
 }
 
 std::filesystem::path FcitxRuntime::configDirectory() { return engineConfigPath().parent_path(); }

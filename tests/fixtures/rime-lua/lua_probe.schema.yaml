@@ -3,6 +3,7 @@
 schema:
   schema_id: lua_probe
   name: Lua probe
+  icon: lua_probe.ico
   version: "1"
 
 engine:

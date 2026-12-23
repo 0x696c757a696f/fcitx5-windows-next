@@ -84,6 +84,11 @@ pub(crate) struct InputModeStatus {
     /// Letters reach the app as typed: a keyboard layout, or Rime's Latin
     /// (ascii) mode.
     pub latin: bool,
+    /// The input method's own icon for this state, as an `.ico` path; empty
+    /// when it has none and the glyph stands in.
+    pub icon: String,
+    /// The user turned off the hint beside the caret.
+    pub hint_off: bool,
     /// The input method's own menu entries.
     pub menu: Vec<StatusAreaItem>,
     /// The engine did not answer: keys reach the app as plain letters until
@@ -100,6 +105,12 @@ impl InputModeStatus {
             short_label: area.short_label,
             sub_mode: area.sub_mode,
             latin: area.latin,
+            icon: if is_icon_path(&area.icon) {
+                area.icon
+            } else {
+                String::new()
+            },
+            hint_off: area.hint_off,
             menu: area.items,
             unavailable: false,
         }
@@ -219,6 +230,41 @@ pub(crate) fn paused_label(language: u16) -> &'static str {
         }
         _ => "The engine keeps failing to start; automatic restarts are paused. Keys type plain letters for now",
     }
+}
+
+/// Whether the engine's icon path is one this side will open: an absolute
+/// drive path to an `.ico` file, short enough for the classic file API.
+pub(crate) fn is_icon_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    bytes.len() > 7
+        && bytes.len() < 260
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+        && path
+            .get(path.len() - 4..)
+            .is_some_and(|extension| extension.eq_ignore_ascii_case(".ico"))
+        && !path.contains("..")
+}
+
+/// Loads the input method's own icon at the taskbar's size. The caller owns
+/// the icon.
+pub(crate) fn load_icon_file(path: &str, size: i32) -> Option<wam::HICON> {
+    let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+    // SAFETY: `wide` is a NUL-terminated string that outlives the call; a
+    // file that is missing or not an icon yields an error.
+    let handle = unsafe {
+        wam::LoadImageW(
+            None,
+            windows_core::PCWSTR(wide.as_ptr()),
+            wam::IMAGE_ICON,
+            size,
+            size,
+            wam::LR_LOADFROMFILE,
+        )
+    }
+    .ok()?;
+    (!handle.is_invalid()).then_some(wam::HICON(handle.0))
 }
 
 /// Whether a character is a Chinese character (CJK unified ideographs and
@@ -572,6 +618,15 @@ impl Fcitx5InputModeItem {
         result
     }
 
+    /// The icon file to show, when the input method has one for its state.
+    fn icon_file(&self) -> Option<String> {
+        self.status
+            .borrow()
+            .as_ref()
+            .filter(|status| !status.unavailable && !status.icon.is_empty())
+            .map(|status| status.icon.clone())
+    }
+
     fn glyph(&self) -> String {
         self.status
             .borrow()
@@ -669,7 +724,12 @@ impl ITfLangBarItemButton_Impl for Fcitx5InputModeItem_Impl {
     fn GetIcon(&self) -> Result<wam::HICON> {
         // The caller owns and destroys the returned icon.
         com_guard(Ok(wam::HICON::default()), || {
-            Ok(render_icon(&self.glyph()).unwrap_or_default())
+            let own = self
+                .icon_file()
+                .and_then(|path| load_icon_file(&path, taskbar_icon_size()));
+            Ok(own
+                .or_else(|| render_icon(&self.glyph()))
+                .unwrap_or_default())
         })
     }
 
@@ -722,6 +782,19 @@ mod tests {
         assert_eq!(status("hangul", "한").glyph(), "한");
         assert_eq!(status("hangul", "ko").glyph(), "ko");
         assert_eq!(status("", "").glyph(), "中");
+    }
+
+    #[test]
+    fn only_absolute_ico_paths_are_opened() {
+        assert!(is_icon_path("C:\\Users\\me\\Rime\\icons\\zh.ico"));
+        assert!(is_icon_path("d:/rime/zh.ICO"));
+        assert!(!is_icon_path("icons\\zh.ico"));
+        assert!(!is_icon_path("\\\\server\\share\\zh.ico"));
+        assert!(!is_icon_path("C:\\Users\\me\\..\\zh.ico"));
+        assert!(!is_icon_path("C:\\Users\\me\\zh.png"));
+        assert!(!is_icon_path(""));
+        let area = StatusArea::parse("im\trime\tRime\t中州韻\t白\nicon\tzh.ico\n");
+        assert!(InputModeStatus::from_status_area(area).icon.is_empty());
     }
 
     #[test]

@@ -453,8 +453,11 @@ std::vector<std::uint8_t> handleRequest(
         std::vector<std::uint8_t> requestStrings;
         std::string payload;
         if (!decodeMessage(frame, fcitx5_protocol_core_decode_status_area_request, request,
-                           requestStrings) ||
-            !dispatcher.statusArea(engine::ClientContextKey{clientIdentity.processId, connectionId,
+                           requestStrings)) {
+            std::cerr << "status-area=undecodable\n";
+            return {};
+        }
+        if (!dispatcher.statusArea(engine::ClientContextKey{clientIdentity.processId, connectionId,
                                                             request.metadata.contextId},
                                    request.activate, payload,
                                    request.activate != 0 ? kStatusAreaActionTimeout
@@ -466,7 +469,10 @@ std::vector<std::uint8_t> handleRequest(
             FcitxMetadataC{nextResponseId.fetch_add(1), request.metadata.requestId, engineEpoch,
                            request.metadata.sessionId, 0, 0, 0},
             kProtocolStatusOk, bytesFor(payload)};
-        return encodeMessage(fcitx5_protocol_core_encode_status_area_response, response);
+        auto encoded = encodeMessage(fcitx5_protocol_core_encode_status_area_response, response);
+        if (encoded.empty())
+            std::cerr << "status-area=unencodable bytes=" << payload.size() << '\n';
+        return encoded;
     }
     if (frame.type == kConfigRequestType) {
         // Only Settings may read or change Fcitx's configuration: the pipe

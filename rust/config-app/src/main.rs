@@ -607,6 +607,7 @@ fn windui_settings_root(
                 &locale.text("settings.system.subtitle"),
             ))
             .child(windui_settings_card(language_controls))
+            .child(windui_mode_hint_settings(candidate_adapter, &locale))
             .child(windui_sign_in_startup_settings(&locale))
             .child(windui_excluded_apps_settings(&locale))
             .child(update_card.element(&locale)),

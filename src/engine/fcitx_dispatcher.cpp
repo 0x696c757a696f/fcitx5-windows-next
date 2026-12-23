@@ -397,12 +397,21 @@ bool FcitxDispatcher::statusArea(const ClientContextKey& key, std::uint32_t acti
             completed->set_exception(std::current_exception());
         }
     });
-    if (future.wait_for(timeout) != std::future_status::ready)
+    if (future.wait_for(timeout) != std::future_status::ready) {
+        std::cerr << "status-area=late\n";
         return false;
+    }
     try {
         payload = future.get();
+        if (payload.empty())
+            std::cerr << "status-area=empty\n";
         return !payload.empty();
+    } catch (const std::exception& error) {
+        std::cerr << "status-area=failed " << error.what() << '\n';
+        payload.clear();
+        return false;
     } catch (...) {
+        std::cerr << "status-area=failed\n";
         payload.clear();
         return false;
     }

@@ -111,6 +111,8 @@ pub struct Fcitx5ConfigSnapshot {
     /// Candidate layout type
     /// (`automatic`/`stacked`/`flow`/`scroll`/`vertical_text`).
     pub candidate_layout_type: Fcitx5ConfigUtf8,
+    /// Whether a mode switch shows a hint beside the caret, as `0` or `1`.
+    pub ui_mode_hint: u8,
 }
 
 /// UI font-family selector for `fcitx5_config_snapshot_font_family_at`.
@@ -180,6 +182,7 @@ fn snapshot_view(handle: &SnapshotHandle) -> Fcitx5ConfigSnapshot {
         hotkey_toggle_input_method: utf8(snapshot.hotkeys().toggle_input_method()),
         hotkey_next_input_method: utf8(snapshot.hotkeys().next_input_method()),
         candidate_layout_type: utf8(candidate.layout_type()),
+        ui_mode_hint: u8::from(snapshot.ui().mode_hint()),
     }
 }
 

@@ -850,7 +850,42 @@ fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
             utf8(&select.commit)
         ));
     }
+    run_rime_schema_icon(client, lua_context)?;
     run_rime_leave_composition(client)
+}
+
+/// The fixture schema names an icon the way Weasel schemas do; the engine
+/// must hand the indicator that file. The engine reads schema files in the
+/// background, so the icon may take a moment to appear.
+fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> Result<(), String> {
+    let mut last = String::new();
+    for _ in 0..12 {
+        let asked = std::time::Instant::now();
+        let area = match client.status_area(context) {
+            Ok(area) => area,
+            Err(step) => {
+                last = format!("{step} after {} ms", asked.elapsed().as_millis());
+                std::thread::sleep(Duration::from_millis(250));
+                continue;
+            }
+        };
+        if area.input_method_id != "rime" {
+            return Err(format!(
+                "Rime status area names another input method: {}",
+                area.input_method_id
+            ));
+        }
+        let icon = Path::new(&area.icon);
+        if icon.is_absolute()
+            && icon.file_name().and_then(|name| name.to_str()) == Some("lua_probe.ico")
+            && icon.is_file()
+        {
+            return Ok(());
+        }
+        last = format!("icon={:?} mode={:?}", area.icon, area.sub_mode);
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(format!("Rime schema icon was not reported: {last}"))
 }
 
 /// In Rime, Enter and a Shift tap must both end the composition and commit
@@ -1550,7 +1585,11 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     run_context_isolation(&mut client, flags.first_run_rime)?;
     if flags.rime_lua {
-        run_rime_lua(&mut client)?;
+        run_rime_lua(&mut client).map_err(|error| {
+            let said = std::fs::read_to_string(&engine_stderr).unwrap_or_default();
+            let tail: Vec<&str> = said.lines().rev().take(6).collect();
+            format!("{error}; engine said: {}", tail.join(" | "))
+        })?;
     }
     if flags.rime_scroll {
         run_rime_scroll(&mut client)?;

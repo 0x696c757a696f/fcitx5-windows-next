@@ -148,6 +148,12 @@ impl ConfigSnapshot {
 #[serde(deny_unknown_fields)]
 pub struct UiConfig {
     language: String,
+    #[serde(default = "default_mode_hint")]
+    mode_hint: bool,
+}
+
+fn default_mode_hint() -> bool {
+    true
 }
 
 impl UiConfig {
@@ -155,6 +161,13 @@ impl UiConfig {
     #[must_use]
     pub fn language(&self) -> &str {
         &self.language
+    }
+
+    /// Returns whether a switch of input mode or scheme shows a short hint
+    /// beside the caret.
+    #[must_use]
+    pub fn mode_hint(&self) -> bool {
+        self.mode_hint
     }
 }
 
@@ -699,6 +712,8 @@ impl HotkeysConfig {
 pub enum ConfigEdit {
     /// Sets the UI display language.
     UiLanguage(String),
+    /// Turns the hint beside the caret after a mode switch on or off.
+    UiModeHint(bool),
     /// Sets the appearance mode.
     AppearanceMode(String),
     /// Sets the selected theme ID.
@@ -744,6 +759,8 @@ pub enum ConfigField {
     All,
     /// Resets the UI language.
     UiLanguage,
+    /// Resets the mode hint switch.
+    UiModeHint,
     /// Resets the appearance mode.
     AppearanceMode,
     /// Resets the theme.
@@ -1104,6 +1121,11 @@ impl ConfigCore {
         );
         compare_field(
             &mut differences,
+            ConfigField::UiModeHint,
+            current.ui.mode_hint != draft.ui.mode_hint,
+        );
+        compare_field(
+            &mut differences,
             ConfigField::AppearanceMode,
             current.appearance.mode != draft.appearance.mode,
         );
@@ -1206,6 +1228,7 @@ impl ConfigCore {
         match field {
             ConfigField::All => self.draft.clear_known_overrides(),
             ConfigField::UiLanguage => self.draft.ui.language = None,
+            ConfigField::UiModeHint => self.draft.ui.mode_hint = None,
             ConfigField::AppearanceMode => self.draft.appearance.mode = None,
             ConfigField::Theme => self.draft.appearance.theme = None,
             ConfigField::CandidateLayoutType => {
@@ -1250,6 +1273,7 @@ impl ConfigCore {
     pub fn set(&mut self, edit: ConfigEdit) {
         match edit {
             ConfigEdit::UiLanguage(value) => self.draft.ui.language = Some(value),
+            ConfigEdit::UiModeHint(value) => self.draft.ui.mode_hint = Some(value),
             ConfigEdit::AppearanceMode(value) => self.draft.appearance.mode = Some(value),
             ConfigEdit::Theme(value) => self.draft.appearance.theme = Some(value),
             ConfigEdit::CandidateLayoutType(value) => {
@@ -1517,6 +1541,12 @@ impl ConfigEdit {
     pub fn from_cli(field: &str, value: &str) -> Result<Self, ConfigError> {
         match field {
             "ui.language" => Ok(Self::UiLanguage(value.to_owned())),
+            "ui.mode_hint" => value
+                .parse::<bool>()
+                .map(Self::UiModeHint)
+                .map_err(|_| ConfigError::Parse {
+                    message: "ui.mode_hint must be true or false".to_owned(),
+                }),
             "appearance.mode" => Ok(Self::AppearanceMode(value.to_owned())),
             "appearance.theme" => Ok(Self::Theme(value.to_owned())),
             "candidate.layout_type" => Ok(Self::CandidateLayoutType(value.to_owned())),
@@ -1610,6 +1640,7 @@ impl ConfigField {
         match field {
             "all" => Ok(Self::All),
             "ui.language" => Ok(Self::UiLanguage),
+            "ui.mode_hint" => Ok(Self::UiModeHint),
             "appearance.mode" => Ok(Self::AppearanceMode),
             "appearance.theme" => Ok(Self::Theme),
             "candidate.layout_type" => Ok(Self::CandidateLayoutType),

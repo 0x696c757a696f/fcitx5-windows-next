@@ -35,6 +35,9 @@ const PADDING_X: f32 = 10.0;
 const PADDING_Y: f32 = 4.0;
 const CORNER_RADIUS: f32 = 6.0;
 const CARET_GAP: f32 = 4.0;
+/// The input method's own icon and the room between it and the text.
+const ICON_SIDE: f32 = 16.0;
+const ICON_GAP: f32 = 6.0;
 const BACKGROUND_OPACITY: f32 = 0.96;
 
 /// Colors as 0xRRGGBB.
@@ -111,6 +114,107 @@ pub(crate) fn compose_hint(
         let alpha = shape * (BACKGROUND_OPACITY + (1.0 - BACKGROUND_OPACITY) * text);
         let [red, green, blue] = color.map(|value| (value * alpha).round() as u32);
         *pixel = (((alpha * 255.0).round() as u32) << 24) | (red << 16) | (green << 8) | blue;
+    }
+}
+
+/// Recovers an icon's own transparency from two drawings of it, one on
+/// black and one on white, as premultiplied BGRA. GDI draws icons with and
+/// without an alpha channel alike this way, where reading the alpha byte
+/// after a single drawing would not.
+pub(crate) fn icon_from_two_backgrounds(on_black: &[u32], on_white: &[u32]) -> Vec<u32> {
+    on_black
+        .iter()
+        .zip(on_white)
+        .map(|(black, white)| {
+            let channel = |shift: u32| {
+                let (dark, light) = ((black >> shift) & 0xff, (white >> shift) & 0xff);
+                255_u32.saturating_sub(light.saturating_sub(dark))
+            };
+            let alpha = channel(0).min(channel(8)).min(channel(16));
+            if alpha == 0 {
+                0
+            } else {
+                (alpha << 24) | (black & 0x00ff_ffff)
+            }
+        })
+        .collect()
+}
+
+/// Lays a premultiplied square picture over premultiplied pixels.
+pub(crate) fn blend_over(
+    pixels: &mut [u32],
+    width: usize,
+    left: usize,
+    top: usize,
+    picture: &[u32],
+    side: usize,
+) {
+    for (index, source) in picture.iter().enumerate().take(side * side) {
+        let alpha = source >> 24;
+        if alpha == 0 {
+            continue;
+        }
+        let (x, y) = (left + index % side, top + index / side);
+        let Some(target) = (x < width).then(|| pixels.get_mut(y * width + x)).flatten() else {
+            continue;
+        };
+        let keep = 255 - alpha;
+        let channel = |shift: u32| {
+            let below = (*target >> shift) & 0xff;
+            (((source >> shift) & 0xff) + (below * keep + 127) / 255).min(255)
+        };
+        *target = (channel(24) << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
+    }
+}
+
+/// The icon file drawn at `side` pixels, as premultiplied BGRA.
+fn icon_picture(path: &str, side: i32) -> Option<Vec<u32>> {
+    let icon = super::input_mode::load_icon_file(path, side)?;
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: side,
+            biHeight: -side,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    // SAFETY: every GDI object created here is selected out and deleted
+    // before returning, and the icon is destroyed; `bits` points at
+    // side*side pixels owned by `bitmap` while it is alive.
+    unsafe {
+        let dc = CreateCompatibleDC(None);
+        let mut bits: *mut c_void = null_mut();
+        let bitmap = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0);
+        let picture = match bitmap {
+            Ok(bitmap) if !dc.is_invalid() && !bits.is_null() => {
+                let previous = SelectObject(dc, bitmap.into());
+                let pixels =
+                    std::slice::from_raw_parts_mut(bits.cast::<u32>(), (side * side) as usize);
+                let mut drawn = [Vec::new(), Vec::new()];
+                for (background, copy) in [0x0000_0000_u32, 0x00ff_ffff].into_iter().zip(&mut drawn)
+                {
+                    pixels.fill(background);
+                    let _ = wam::DrawIconEx(dc, 0, 0, icon, side, side, 0, None, wam::DI_NORMAL);
+                    let _ = GdiFlush();
+                    *copy = pixels.to_vec();
+                }
+                SelectObject(dc, previous);
+                let _ = DeleteObject(bitmap.into());
+                Some(icon_from_two_backgrounds(&drawn[0], &drawn[1]))
+            }
+            Ok(bitmap) => {
+                let _ = DeleteObject(bitmap.into());
+                None
+            }
+            Err(_) => None,
+        };
+        let _ = DeleteDC(dc);
+        let _ = wam::DestroyIcon(icon);
+        picture
     }
 }
 
@@ -261,7 +365,8 @@ impl ModeHint {
         Some(Self { window })
     }
 
-    pub fn show(&self, text: &str, caret: CaretRect) {
+    /// Shows `text`, led by the input method's own icon when it has one.
+    pub fn show(&self, text: &str, icon: Option<&str>, caret: CaretRect) {
         if text.is_empty() || !caret.valid {
             return;
         }
@@ -271,7 +376,7 @@ impl ModeHint {
         } else {
             HintColors::DARK
         };
-        if !self.paint(text, &caret, scale, colors) {
+        if !self.paint(text, icon, &caret, scale, colors) {
             return;
         }
         // SAFETY: the window belongs to this thread; the timer hides it.
@@ -281,7 +386,21 @@ impl ModeHint {
         }
     }
 
-    fn paint(&self, text: &str, caret: &CaretRect, scale: f32, colors: HintColors) -> bool {
+    fn paint(
+        &self,
+        text: &str,
+        icon: Option<&str>,
+        caret: &CaretRect,
+        scale: f32,
+        colors: HintColors,
+    ) -> bool {
+        let icon_side = (ICON_SIDE * scale).round() as i32;
+        let icon = icon.and_then(|path| icon_picture(path, icon_side));
+        let icon_room = if icon.is_some() {
+            icon_side + (ICON_GAP * scale).round() as i32
+        } else {
+            0
+        };
         let mut wide: Vec<u16> = text.encode_utf16().collect();
         // SAFETY: every GDI object created here is selected out and deleted
         // before returning; `bits` points at width*height pixels owned by
@@ -311,7 +430,9 @@ impl ModeHint {
             let mut extent = SIZE::default();
             let _ = GetTextExtentPoint32W(dc, &wide, &mut extent);
             let height = extent.cy + (2.0 * PADDING_Y * scale).round() as i32;
-            let width = (extent.cx + (2.0 * PADDING_X * scale).round() as i32).max(height);
+            let height = height.max(icon_side + (2.0 * PADDING_Y * scale).round() as i32);
+            let padding = (PADDING_X * scale).round() as i32;
+            let width = (extent.cx + icon_room + 2 * padding).max(height);
             let info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -332,7 +453,7 @@ impl ModeHint {
                     SetBkMode(dc, TRANSPARENT);
                     SetTextColor(dc, COLORREF(0x00ff_ffff));
                     let mut rect = RECT {
-                        left: 0,
+                        left: icon_room,
                         top: 0,
                         right: width,
                         bottom: height,
@@ -356,6 +477,16 @@ impl ModeHint {
                         scale.round().max(1.0),
                         colors,
                     );
+                    if let Some(icon) = &icon {
+                        blend_over(
+                            pixels,
+                            width as usize,
+                            padding as usize,
+                            ((height - icon_side) / 2).max(0) as usize,
+                            icon,
+                            icon_side as usize,
+                        );
+                    }
                     let position = self.position(caret, (width, height), scale);
                     let size = SIZE {
                         cx: width,
@@ -475,6 +606,21 @@ mod tests {
             hint_position(&caret(1910, 200, 220), (40, 24), 4, AREA),
             POINT { x: 1880, y: 224 }
         );
+    }
+
+    #[test]
+    fn an_icon_keeps_its_transparency_over_the_card() {
+        // Opaque red, half-covered white, and nothing.
+        let on_black = [0x00ff_0000, 0x0080_8080, 0x0000_0000];
+        let on_white = [0x00ff_0000, 0x00ff_ffff, 0x00ff_ffff];
+        let picture = icon_from_two_backgrounds(&on_black, &on_white);
+        assert_eq!(picture, [0xffff_0000, 0x8080_8080, 0]);
+        let mut card = [0xff00_00ff_u32; 4];
+        blend_over(&mut card, 2, 0, 0, &[0xffff_0000, 0, 0, 0], 2);
+        assert_eq!(card, [0xffff_0000, 0xff00_00ff, 0xff00_00ff, 0xff00_00ff]);
+        // Out of range: nothing is written and nothing panics.
+        blend_over(&mut card, 2, 1, 1, &[0xffff_ffff; 4], 2);
+        assert_eq!(card[3], 0xffff_ffff);
     }
 
     #[test]

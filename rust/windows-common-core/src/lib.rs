@@ -32,6 +32,7 @@ const IPC_MAX_HOT_FRAME_SIZE: usize = 256 * 1024;
 const IPC_MAX_CONTROL_FRAME_SIZE: usize = 1024 * 1024;
 const IPC_CONFIG_REQUEST_TYPE: u16 = 13;
 const IPC_CONFIG_RESPONSE_TYPE: u16 = 14;
+const IPC_STATUS_AREA_RESPONSE_TYPE: u16 = 16;
 const ERROR_INVALID_DATA: u32 = 13;
 const ERROR_ALREADY_EXISTS: u32 = 183;
 const ERROR_SUCCESS: i32 = 0;
@@ -1969,7 +1970,7 @@ fn ipc_response_header_body_size(header: &[u8]) -> Option<usize> {
     let frame_limit = match message_type {
         IPC_CONFIG_RESPONSE_TYPE => IPC_MAX_CONTROL_FRAME_SIZE,
         3 | 5 => return None,
-        2..=11 => IPC_MAX_HOT_FRAME_SIZE,
+        2..=11 | IPC_STATUS_AREA_RESPONSE_TYPE => IPC_MAX_HOT_FRAME_SIZE,
         _ => return None,
     };
     let body_size = read_u32_le(header, 8)? as usize;
