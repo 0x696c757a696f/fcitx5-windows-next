@@ -238,9 +238,12 @@ int fcitx5_engine_core_validate_engine_epoch(std::uint64_t frameEpoch, std::uint
 // E4-2: request-sequence and deadline policy. `accept_frame_sequence`
 // rejects stale/duplicate request ids on a connection;
 // `key_request_timeout_ms` returns the dispatcher deadline (7500 ms for a
-// cold context with revision 0, 250 ms for warm keys).
+// cold context with revision 0, 2000 ms for a key that may switch to an input
+// method that still has to load, 250 ms for other warm keys).
 int fcitx5_engine_core_accept_frame_sequence(std::uint64_t requestId, std::uint64_t lastRequestId);
-std::uint32_t fcitx5_engine_core_key_request_timeout_ms(std::uint64_t revision);
+std::uint32_t fcitx5_engine_core_key_request_timeout_ms(std::uint64_t revision,
+                                                        std::uint32_t virtualKey,
+                                                        std::uint32_t keyFlags);
 
 // E4-3: per-connection session state. The engine server creates one opaque
 // session per connection (`session_create`, freed with `session_destroy`);

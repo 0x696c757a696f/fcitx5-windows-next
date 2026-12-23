@@ -201,6 +201,8 @@ impl EngineClient {
         let new_context = !self.revisions.contains_key(&context_id);
         let deadline_ms = if new_context {
             COLD_START_DEADLINE_MS
+        } else if protocol::may_switch_input_method(virtual_key, key_flags) {
+            protocol::SWITCH_DEADLINE_MILLISECONDS + INPUT_DEADLINE_MS
         } else {
             INPUT_DEADLINE_MS
         };

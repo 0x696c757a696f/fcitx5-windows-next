@@ -1,0 +1,74 @@
+diff --git a/src/lib/fcitx/addonmanager.cpp b/src/lib/fcitx/addonmanager.cpp
+--- a/src/lib/fcitx/addonmanager.cpp
++++ b/src/lib/fcitx/addonmanager.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "addonmanager.h"
+ #include <fcntl.h>
++#include <algorithm>
+ #include <cstdint>
+ #include <memory>
+ #include <stdexcept>
+@@ -37,6 +38,7 @@
+ namespace fcitx {
+ 
+ class Addon {
++    friend class AddonManager;
+     friend class AddonManagerPrivate;
+ 
+ public:
+@@ -317,6 +319,33 @@ void AddonManager::unload() {
+     d->unloading_ = false;
+ }
+ 
++bool AddonManager::unloadAddon(const std::string &name) {
++    FCITX_D();
++    auto *target = d->addon(name);
++    if (d->unloading_ || d->inLoadAddons_ || !target || !target->loaded() ||
++        !target->info().onDemand()) {
++        return false;
++    }
++    for (const auto &other : d->loadOrder_) {
++        const auto *loaded = d->addon(other);
++        if (!loaded) {
++            continue;
++        }
++        const auto &required = loaded->info().dependencies();
++        const auto &optional = loaded->info().optionalDependencies();
++        if (std::ranges::find(required, name) != required.end() ||
++            std::ranges::find(optional, name) != optional.end()) {
++            return false;
++        }
++    }
++    FCITX_INFO() << "Unloading addon " << name;
++    target->instance_->save();
++    target->instance_.reset();
++    std::erase(d->loadOrder_, name);
++    d->requested_.erase(name);
++    return true;
++}
++
+ void AddonManager::saveAll() {
+     FCITX_D();
+     if (d->unloading_) {
+diff --git a/src/lib/fcitx/addonmanager.h b/src/lib/fcitx/addonmanager.h
+--- a/src/lib/fcitx/addonmanager.h
++++ b/src/lib/fcitx/addonmanager.h
+@@ -106,6 +106,17 @@ public:
+      */
+     void unload();
+ 
++    /**
++     * Save and destruct one loaded on-demand addon.
++     *
++     * The addon loads again the next time it is requested. Nothing happens
++     * when another loaded addon refers to it.
++     *
++     * @param name name of addon.
++     * @return whether the addon was unloaded.
++     */
++    bool unloadAddon(const std::string &name);
++
+     /**
+      * Save all addon configuration.
+      *

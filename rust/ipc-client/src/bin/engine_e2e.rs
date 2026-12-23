@@ -84,6 +84,7 @@ struct Flags {
     i18n: bool,
     hangul: bool,
     default_switch: bool,
+    input_method_release: bool,
     safe_mode_fallback: bool,
     running_engine: bool,
 }
@@ -107,6 +108,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--i18n" => flags.i18n = true,
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
+            "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             "--running-engine" => flags.running_engine = true,
             _ => return None,
@@ -1502,8 +1504,16 @@ fn run_hangul_main(engine_path: &Path) -> Result<(), String> {
 }
 
 fn write_input_methods(config: &Path, default: &str) -> Result<(), String> {
+    write_enabled_input_methods(config, &["pinyin", "shuangpin"], default)
+}
+
+fn write_enabled_input_methods(
+    config: &Path,
+    enabled: &[&str],
+    default: &str,
+) -> Result<(), String> {
     let text = format!(
-        "format_version = 1\n\n[input_methods]\nenabled = [\"pinyin\", \"shuangpin\"]\ndefault = \"{default}\"\n"
+        "format_version = 1\n\n[input_methods]\nenabled = {enabled:?}\ndefault = \"{default}\"\n"
     );
     std::fs::write(config, text).map_err(|error| format!("write {}: {error}", config.display()))
 }
@@ -1595,6 +1605,114 @@ fn run_default_switch_main(engine_path: &Path) -> Result<(), String> {
     restored.map_err(|error| format!("restore {}: {error}", config.display()))
 }
 
+/// Switches with Ctrl+Shift, checks where that leads and types "ni" there.
+/// Returns how long the switch took. An input method that has just loaded may
+/// still be deploying, so typing gets a few attempts.
+fn switch_and_type(
+    client: &mut EngineClient,
+    context: u64,
+    expected: &str,
+) -> Result<Duration, String> {
+    let chord = KEY_FLAG_CONTROL | KEY_FLAG_SHIFT;
+    let started = Instant::now();
+    let switched = client
+        .process_key(context, VK_SHIFT, chord, 0)
+        .ok_or(format!("the switch to {expected} got no answer"))?;
+    let elapsed = started.elapsed();
+    let current = focused_input_method(client);
+    if !switched.handled || current != expected {
+        return Err(format!("Ctrl+Shift led to {current}, not {expected}"));
+    }
+    for _ in 0..40 {
+        let _ = client.process_key(context, b'N' as u32, 0, 0);
+        let typed = client.process_key(context, b'I' as u32, 0, 0);
+        let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+        if typed.is_some_and(|typed| !typed.preedit.is_empty() && !typed.candidates.is_empty()) {
+            return Ok(elapsed);
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(format!("{expected} did not compose after the switch"))
+}
+
+/// Only the default input method is loaded at startup. Another one loads on the
+/// first switch and is released once no window uses it, and both it and a
+/// former default still work when they are loaded again.
+fn run_input_method_release(
+    client: &mut EngineClient,
+    config: &Path,
+    pid: u32,
+) -> Result<(), String> {
+    const RELEASED_BYTES: u64 = 20 * 1024 * 1024;
+    let context = 0x5245_4C45_4153_4500_u64;
+    let private = || process_private_usage_bytes(pid).unwrap_or(0);
+    let typed = client
+        .process_key(context, b'N' as u32, 0, 0)
+        .ok_or("typing with the default input method got no answer")?;
+    let _ = client.process_key(context, VK_ESCAPE, 0, 0);
+    if !typed.handled {
+        return Err("the default input method did not take the first key".to_owned());
+    }
+    let default_only = private();
+    let load = switch_and_type(client, context, "pinyin")?;
+    let with_pinyin = private();
+    if with_pinyin < default_only + RELEASED_BYTES {
+        return Err(format!(
+            "pinyin was loaded before the first switch: {default_only} -> {with_pinyin} bytes"
+        ));
+    }
+    switch_and_type(client, context, "rime")?;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while private() + RELEASED_BYTES > with_pinyin {
+        if Instant::now() > deadline {
+            return Err(format!(
+                "pinyin was not released: {with_pinyin} -> {} bytes",
+                private()
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let released = private();
+    let reload = switch_and_type(client, context, "pinyin")?;
+    println!(
+        "pinyin-load-ms={} pinyin-reload-ms={} private-kib default-only={} with-pinyin={} released={}",
+        load.as_millis(),
+        reload.as_millis(),
+        default_only / 1024,
+        with_pinyin / 1024,
+        released / 1024
+    );
+    // With pinyin as the default, Rime is the one that goes idle.
+    write_enabled_input_methods(config, &["rime", "pinyin"], "pinyin")?;
+    std::thread::sleep(Duration::from_secs(15));
+    let reload = switch_and_type(client, context, "rime")?;
+    println!("rime-reload-ms={}", reload.as_millis());
+    Ok(())
+}
+
+fn run_input_method_release_main(engine_path: &Path) -> Result<(), String> {
+    let config = env::var_os("FCITX_USER_DATA_ROOT")
+        .map(|root| PathBuf::from(root).join("Fcitx5/config.toml"))
+        .ok_or("FCITX_USER_DATA_ROOT is not set")?;
+    let previous =
+        std::fs::read(&config).map_err(|error| format!("read {}: {error}", config.display()))?;
+    write_enabled_input_methods(&config, &["rime", "pinyin"], "rime")?;
+    let result = (|| {
+        let mut process = start_and_settle(engine_path, 1, false, 0, None, true)?;
+        let identity = identity_security()?;
+        let mut client = connect_engine(&identity, engine_path)?;
+        let result = run_input_method_release(&mut client, &config, process.child.id());
+        client.close();
+        if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
+            return Err("real engine did not stop after the release check".to_owned());
+        }
+        result
+    })();
+    let restored = std::fs::write(&config, previous);
+    result?;
+    restored.map_err(|error| format!("restore {}: {error}", config.display()))
+}
+
 /// The profile's only input method is Rime, which Safe Mode does not load. The engine
 /// used to refuse to start there, and the launcher restarted it several times a second
 /// for as long as the user stayed signed in. It must start and type with Pinyin.
@@ -1668,6 +1786,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.default_switch {
         return run_default_switch_main(engine_path);
+    }
+    if flags.input_method_release {
+        return run_input_method_release_main(engine_path);
     }
     if flags.running_engine {
         return run_running_engine_main(engine_path);

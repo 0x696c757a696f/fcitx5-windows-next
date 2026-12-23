@@ -501,6 +501,8 @@ pub(super) const COLD_LAUNCH_DEADLINE_MILLISECONDS: u32 = 20000;
 // (`key_request_timeout_ms`); wait a little longer than that, not the launch budget.
 pub(super) const FIRST_CONTEXT_DEADLINE_MILLISECONDS: u32 = 8000;
 pub(super) const INPUT_DEADLINE_MILLISECONDS: u32 = 250;
+// Likewise a little longer than the engine's own limit for a switch hotkey.
+pub(super) const SWITCH_DEADLINE_MILLISECONDS: u32 = protocol::SWITCH_DEADLINE_MILLISECONDS + 250;
 // While the engine is away keys reach the app as plain letters, so retry
 // soon; each failed attempt costs the host at most INPUT_DEADLINE_MILLISECONDS.
 pub(super) const ENGINE_RETRY_BASE_MILLISECONDS: u64 = 500;

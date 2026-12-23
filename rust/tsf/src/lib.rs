@@ -1230,7 +1230,11 @@ impl EngineClient {
                 .map(|state| state.revision)
                 .unwrap_or_default()
         );
-        let deadline = self.begin_request(new_context)?;
+        let mut deadline = self.begin_request(new_context)?;
+        if !new_context && protocol::may_switch_input_method(virtual_key, key_flags) {
+            deadline =
+                common::engine_client::deadline_after_milliseconds(SWITCH_DEADLINE_MILLISECONDS);
+        }
         // A reconnect inside begin_request forgets every context, and the
         // engine starts this one empty.
         let fresh_context = !self.contexts.contains_key(&context_id);

@@ -30,6 +30,11 @@ class FcitxDispatcher final {
     // is dropped at its deadline check). Subsequent tasks run normally.
     // Honored when FCITX5_TEST_DISPATCH_DELAY_MS is set at startup.
     void setTestDispatchDelay(std::uint32_t milliseconds) { testDispatchDelayMs_ = milliseconds; }
+    // Test hook: release unused input methods after this time instead of minutes.
+    // Honored when FCITX5_TEST_INPUT_METHOD_IDLE_MS is set at startup.
+    void setTestInputMethodIdleTime(std::uint32_t milliseconds) {
+        testInputMethodIdleMs_ = milliseconds;
+    }
     [[nodiscard]] bool processKey(const ClientContextKey& context, const FcitxKeyRequestC& request,
                                   RuntimeResult& result, std::chrono::milliseconds timeout);
     [[nodiscard]] bool selectCandidate(std::uint32_t targetProcessId,
@@ -80,6 +85,7 @@ class FcitxDispatcher final {
     std::unique_ptr<::fcitx::EventDispatcher> dispatcher_;
     std::atomic<bool> accepting_{};
     std::uint32_t testDispatchDelayMs_{};
+    std::uint32_t testInputMethodIdleMs_{};
     std::atomic<bool> testDispatchDelayConsumed_{};
     std::atomic<std::uint64_t> droppedCount_{};
 };

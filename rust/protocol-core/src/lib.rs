@@ -47,6 +47,18 @@ pub const KNOWN_KEY_FLAGS: u32 = KEY_FLAG_SHIFT
     | KEY_FLAG_ALTGR
     | KEY_FLAG_DEAD_KEY;
 
+/// How long the engine may take for a key that switches the input method: one
+/// that is not loaded reads its dictionaries first.
+pub const SWITCH_DEADLINE_MILLISECONDS: u32 = 2000;
+
+/// Whether the key may be a hotkey that switches the input method: a Shift tap
+/// or a chord with Ctrl or Alt.
+#[must_use]
+pub fn may_switch_input_method(virtual_key: u32, key_flags: u32) -> bool {
+    const VK_SHIFT: u32 = 0x10;
+    virtual_key == VK_SHIFT || key_flags & (KEY_FLAG_CONTROL | KEY_FLAG_ALT) != 0
+}
+
 pub const COORDINATE_LIMIT: i32 = 1_000_000;
 
 // ---------------------------------------------------------------------------

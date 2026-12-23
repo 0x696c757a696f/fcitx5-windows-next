@@ -2,6 +2,7 @@
 
 #include "protocol_ffi.h"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -113,6 +114,9 @@ class FcitxRuntime final {
     // Saves what the input methods learned (user words, history) once typing
     // has paused for a few seconds, so a crash or restart does not lose it.
     void saveUserDataWhenIdle();
+    // Unloads input methods other than the default that no window has used for a while.
+    void releaseIdleInputMethods();
+    void setInputMethodIdleTime(std::chrono::milliseconds time);
     // Settings' access to Fcitx configurations; see fcitx_config_bridge.h.
     [[nodiscard]] std::optional<std::string> configGet(std::string_view uri);
     [[nodiscard]] bool configSet(std::string_view uri, std::string_view value);
