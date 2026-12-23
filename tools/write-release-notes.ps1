@@ -9,7 +9,8 @@ param(
 )
 
 # Writes the bilingual (Simplified Chinese / English) part of the GitHub
-# Release body: what every published file is and who needs it. The
+# Release body: this version's highlights from docs/release-notes, how to
+# install or update, and what every published file is and who needs it. The
 # workflow passes it with --generate-notes, and GitHub appends the change
 # list after it.
 # Every top-level file in the artifact directory must be described here, so
@@ -99,6 +100,38 @@ if ($prerelease) {
 
 $setup = "fcitx5-windows-$Version$suffix-setup.exe"
 $portable = "fcitx5-windows-$Version$suffix-portable.zip"
+$onlineInstaller = "fcitx5-windows-$Version$suffix-online-installer.exe"
+
+# Highlights are written by hand per version; see docs/release-notes/README.md.
+$highlightsPath = Join-Path $repoRoot "docs/release-notes/$Version.md"
+if (Test-Path -LiteralPath $highlightsPath) {
+  $highlights = [IO.File]::ReadAllText($highlightsPath, [Text.Encoding]::UTF8).Replace("`r`n", "`n").Trim()
+  if ($highlights) {
+    Add-Line "## ✨ 本版更新 · What's new"
+    Add-Line
+    Add-Line $highlights
+    Add-Line
+  }
+}
+
+Add-Line '## 🚀 安装与升级 · Install and update'
+Add-Line
+Add-Line "1. **第一次安装**：下载并运行 [``$setup``]($downloadBase/$setup)，然后按 <kbd>Win</kbd> + <kbd>空格</kbd> 切换到 **Fcitx5**。"
+Add-Line '   <br><sub>**First install:** download and run the installer, then press <kbd>Win</kbd> + <kbd>Space</kbd> and switch to **Fcitx5**.</sub>'
+if ($files.ContainsKey($onlineInstaller)) {
+  Add-Line "2. **已经装过**：什么都不用做，自动更新会在下次登录时装好；想马上升级，运行 [``$onlineInstaller``]($downloadBase/$onlineInstaller)。配置和词库都会保留，输入法不用关闭。"
+  Add-Line '   <br><sub>**Already installed:** nothing to do; the automatic update installs it at your next sign-in. To update right away, run the online installer. Settings and dictionaries are kept, and the input method keeps running.</sub>'
+} else {
+  Add-Line "2. **已经装过**：直接运行新的安装包，会覆盖升级并保留配置和词库。"
+  Add-Line '   <br><sub>**Already installed:** run the new installer; it updates in place and keeps your settings and dictionaries.</sub>'
+}
+Add-Line "3. **不想安装**：下载 [``$portable``]($downloadBase/$portable)，解压后运行 ``Start Fcitx5.exe``。便携版不会自动更新。"
+Add-Line '   <br><sub>**Without installing:** download the portable build, extract it and run `Start Fcitx5.exe`. The portable build does not update itself.</sub>'
+Add-Line
+Add-Line "使用说明见 [Wiki](https://github.com/$Repository/wiki) 和 [README](https://github.com/$Repository/blob/main/README.zh-CN.md)。"
+Add-Line "<br><sub>For how to use it, see the [Wiki](https://github.com/$Repository/wiki) and the [README](https://github.com/$Repository#readme).</sub>"
+Add-Line
+
 Add-Line '## 📥 下载哪个文件？ · Which file do I need?'
 Add-Line
 Add-Line "**大多数人只需要下载 [``$setup``]($downloadBase/$setup)。** 其他文件都是可选的。"

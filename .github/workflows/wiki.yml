@@ -1,0 +1,65 @@
+name: Wiki
+
+# Copies docs/wiki to the GitHub wiki, so the wiki is reviewed and versioned
+# with the code. GitHub creates the wiki's git repository only when its first
+# page is saved in the web interface; until then this run reports that and
+# publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/wiki/**
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the pages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Publish to the wiki
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          wiki="$RUNNER_TEMP/wiki"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.wiki.git"
+          if ! git clone --quiet --depth 1 "$remote" "$wiki" 2>/dev/null; then
+            echo "::warning::The wiki has no git repository yet. Open https://github.com/${REPOSITORY}/wiki, save a first page, then run this workflow again."
+            exit 0
+          fi
+
+          # The wiki is a copy: pages removed from docs/wiki disappear there too.
+          find "$wiki" -maxdepth 1 -type f -name '*.md' -delete
+          cp docs/wiki/*.md "$wiki/"
+          # Pages link to each other as Page.md so the links work in the
+          # repository; the wiki addresses a page without the extension.
+          sed -i -E 's/\]\(([^)#:]+)\.md([)#])/](\1\2/g' "$wiki"/*.md
+
+          cd "$wiki"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --quiet -m "Sync from ${SOURCE_SHA}"
+          git push --quiet origin HEAD
+          echo "Wiki updated from ${SOURCE_SHA}."

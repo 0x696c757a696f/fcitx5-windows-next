@@ -6,7 +6,7 @@
 
 <p>一个系统级 TSF 入口，背后是完整的 Fcitx5 Core 与插件生态，<br>外加用 Rust 打造的原生候选窗、设置与软件包管理。</p>
 
-[![Release](https://img.shields.io/github/v/release/0x696c757a696f/fcitx5-windows-next?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=release&color=07C160)](https://github.com/0x696c757a696f/fcitx5-windows-next/releases)
+[![Release](https://img.shields.io/github/v/release/0x696c757a696f/fcitx5-windows-next?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=release&color=05A050)](https://github.com/0x696c757a696f/fcitx5-windows-next/releases)
 [![Core CI](https://img.shields.io/github/actions/workflow/status/0x696c757a696f/fcitx5-windows-next/core.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Core%20CI)](https://github.com/0x696c757a696f/fcitx5-windows-next/actions/workflows/core.yml)
 [![Developer Preview](https://img.shields.io/badge/status-开发者预览-F97316?style=for-the-badge)](#-当前状态)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3B82F6?style=for-the-badge)](LICENSE)
@@ -19,16 +19,32 @@
 
 [English](README.md) · **简体中文**
 
-<a href="https://github.com/0x696c757a696f/fcitx5-windows-next/releases"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%AE%89%E8%A3%85%E5%8C%85%20%7C%20%E4%BE%BF%E6%90%BA%E7%89%88-07C160?style=for-the-badge&logo=windows11&logoColor=white" alt="下载" height="40"></a>
+<a href="https://github.com/0x696c757a696f/fcitx5-windows-next/releases"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%AE%89%E8%A3%85%E5%8C%85%20%7C%20%E4%BE%BF%E6%90%BA%E7%89%88-05A050?style=for-the-badge&logo=windows11&logoColor=white" alt="下载" height="40"></a>
 
-[亮点](#-亮点) · [候选窗](#-候选窗) · [下载](#-下载与安装) · [架构](#-架构) · [配置](#-配置) · [构建](#-从源码构建) · [代码签名](#-代码签名政策) · [捐助](#-捐助)
+[快速开始](#-三步用上) · [候选窗](#-候选窗) · [主题](#-主题) · [输入法](#-输入法与插件) · [实测数据](#-实测数据) · [下载](#-下载) · [常见问题](#-常见问题) · [文档](#-文档) · [构建](#-从源码构建) · [代码签名](#-代码签名政策) · [捐助](#-捐助)
 
 </div>
 
 > [!WARNING]
 > **开发者预览版：** 用于开发和评估，尚未通过全部发行门槛。详见[当前状态](#-当前状态)。
 
-## ✨ 亮点
+## 🚀 三步用上
+
+1. 到 [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) 下载 `fcitx5-windows-<版本>-setup.exe` 并运行。不想安装就下载便携版，解压后运行 `Start Fcitx5.exe`。
+2. 按 <kbd>Win</kbd> + <kbd>空格</kbd> 切换到 **Fcitx5**，直接打字。默认是拼音，中州韵（白霜方案）也已经装好。
+3. 从开始菜单打开 **Fcitx5 设置**，添加输入法、安装插件、换主题。所有改动立即生效，没有“应用”按钮。
+
+| 按键 | 作用 |
+| :-- | :-- |
+| <kbd>Shift</kbd> | 中英文切换，已输入的编码直接上屏 |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> | 切换到下一个输入法 |
+| <kbd>1</kbd> – <kbd>9</kbd>、<kbd>空格</kbd> | 选词，空格选第一个 |
+| <kbd>PageUp</kbd> / <kbd>PageDown</kbd>、方向键 | 翻页或在卷轴里移动 |
+| <kbd>F4</kbd> 或 <kbd>Ctrl</kbd> + <kbd>`</kbd> | 中州韵的方案菜单 |
+
+两个切换键都可以在 **设置 → 输入法** 里改。更详细的上手说明见 [Wiki：快速上手](docs/wiki/快速上手.md)。
+
+## ✨ 为什么选它
 
 <table>
 <tr>
@@ -41,33 +57,33 @@
 <td width="33%" valign="top">
 
 ### 🪟 一个 TSF 入口
-Windows 只看到**一个**产品级输入法，而不是每个 addon 一个 TSF 配置文件。切换方案交给 Fcitx。
+Windows 只看到**一个**输入法，而不是每个 addon 一个。在哪个方案之间切换，交给 Fcitx。
 
 </td>
 <td width="33%" valign="top">
 
-### 🦀 Rust 主导
-TSF、候选窗、设置、启动器、软件包与更新逻辑由 Rust 掌控；C++ 只保留与 Fcitx 对象直接对接的薄适配层。
+### ⚡ 快，而且安静
+按键到出字约 1 毫秒；闲着的时候几乎不唤醒 CPU。数字见下面的[实测数据](#-实测数据)。
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### ⚡ 热路径极简
-按键路径有界、失败即放行（fail-open）。网络、下载与更新完全在输入热路径之外，拿不到你的按键和上屏历史。
-
-</td>
-<td valign="top">
-
 ### 🎨 原生候选窗
-DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式，支持圆角、阴影与透明度。
+DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自带 12 套主题，也可以自己写。
 
 </td>
 <td valign="top">
 
-### 📦 可回滚的软件包
-插件与更新采用事务式激活，失败可回滚；仓库校验、网络与签名处理都与设置程序隔离。
+### 🔒 按键不出本机
+网络、下载与更新都在输入路径之外，拿不到你的按键和上屏历史。出错时按键原样放行，不会卡住输入。
+
+</td>
+<td valign="top">
+
+### 📦 可回滚的插件与更新
+插件和新版本先校验签名再启用，失败自动回滚。更新时输入法不用关闭。
 
 </td>
 </tr>
@@ -109,8 +125,6 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式�
 
 <sub>图片由 [README Screenshots](.github/workflows/readme-screenshots.yml) 工作流从构建出的 `fcitx5-ui.exe --demo` 截取。</sub>
 
-候选窗的语义、模型与布局由 Rust 实现，Fcitx 仍是输入语义的唯一来源。
-
 <details>
 <summary><b>全部布局与序号样式</b></summary>
 
@@ -126,7 +140,47 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式�
 
 </details>
 
-## 📥 下载与安装
+## 🎨 主题
+
+自带 12 套主题，每套都有浅色和深色两个版本，在 **设置 → 外观** 里点一下就换。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/themes-zh-dark.png">
+  <img src="docs/assets/themes-zh-light.png" alt="12 套内置主题：默认、墨韵、蔚蓝、樱花、北境、琥珀、石墨、青瓷、朱砂、靛蓝、薰衣草、晚霞" width="100%">
+</picture>
+
+<sub>上图按各主题的 `theme.toml` 绘制的示意图，不是窗口截图。</sub>
+
+主题是一个 TOML 文件，只管颜色和形状（圆角、边框、间距、阴影、序号样式）。从 [`docs/theme-template.toml`](docs/theme-template.toml) 复制一份改颜色就行，写法和对比度要求见 [Wiki：主题](docs/wiki/主题.md)。
+
+## ⌨️ 输入法与插件
+
+| | 内容 |
+| :-- | :-- |
+| **装好就有** | 拼音、双拼、中州韵（白霜方案，词库已预先编译，首次启动不用等）、Lua 扩展 |
+| **中州韵方案** | 在 **设置 → 中州韵 → 获取方案** 里一键下载雾凇、万象等方案和语法模型，也可以从本机导入 |
+| **中文码表** | 五笔、五笔拼音、仓颉、二笔、冰蟾全息、晚风、自然码、电报码 |
+| **其他语言** | Mozc、Anthy、SKK（日语），Hangul（韩语），新酷音、注音，Unikey、Bamboo（越南语），泰语、僧伽罗语、m17n、Keyman 等 |
+
+后两行是插件，在 **设置 → 插件与扩展** 里安装，不用手动下载文件。完整清单见 [Wiki：输入法与插件](docs/wiki/输入法与插件.md)。
+
+## 📊 实测数据
+
+这些数字由 CI 在每次构建时测量，超出预算构建就失败。测量环境是 GitHub 的 Windows x64 运行器，你的电脑上会有出入。
+
+| 项目 | 实测 | 预算 |
+| :-- | :-- | :-- |
+| 按键延迟（拼音，中位数） | 约 1 毫秒 | — |
+| 按键延迟（拼音，第 99 百分位） | 5.4 – 5.8 毫秒 | 16 毫秒 |
+| 空闲 30 秒的 CPU 时间 | 0 毫秒 | — |
+| 空闲时引擎的上下文切换 | 0.4 次/秒 | 2 次/秒 |
+| 引擎空闲线程数 | 11 | 16 |
+| 常驻进程私有内存合计（仅拼音） | 54.6 MiB | 80 MiB |
+| 中州韵首次启动（白霜） | 0.33 秒 | 2 秒 |
+
+测量方法和历史数字见 [`docs/requirements.md`](docs/requirements.md)。
+
+## 📥 下载
 
 在 [**Releases**](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) 页面下载。支持 Windows 10 / 11 x64，32 位应用里也能用。
 
@@ -134,14 +188,10 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式�
 | :-- | :-- | :-- |
 | `fcitx5-windows-<版本>-setup.exe` | **安装包**（推荐）。安装到 `Program Files\Fcitx5` 并注册输入法。 | 正常安装使用 |
 | `fcitx5-windows-<版本>-online-installer.exe` | **在线安装包**。装的东西一样，但不带词库和语言模型：已装的词库和新版一致就沿用，变了才下载数据包。 | 升级已安装的版本，少下载 |
-| `fcitx5-windows-<版本>-portable.zip` | **便携版**。解压到任意文件夹，运行 `Start Fcitx5.exe`；配置保存在该文件夹里。 | 不想安装、先试用 |
-| `*.fcpkg` | **插件**，例如 Rime、Mozc、新酷音、五笔。 | 不用手动下载，在 **Fcitx5 设置 → 插件与扩展** 里安装即可 |
+| `fcitx5-windows-<版本>-portable.zip` | **便携版**。解压到任意文件夹，运行 `Start Fcitx5.exe`；配置保存在该文件夹里。第一次会请求一次管理员批准来注册输入法。 | 不想安装、先试用 |
+| `*.fcpkg` | **插件**，例如 Mozc、新酷音、五笔。 | 不用手动下载，在 **Fcitx5 设置 → 插件与扩展** 里安装即可 |
 
-每个 Release 页面都会逐一说明所有文件（包括插件目录、签名、SBOM 和构建来源证明）是什么、给谁用，以及如何校验。
-
-1. 运行安装包；或者解压便携版，启动 `Start Fcitx5.exe`（第一次会请求一次管理员批准来注册输入法）。
-2. 按 <kbd>Win</kbd> + <kbd>空格</kbd> 切换到 **Fcitx5**。
-3. 打开 **Fcitx5 设置**，添加输入法、安装插件、挑选主题。
+每个 Release 页面都会逐一说明所有文件（包括插件目录、签名、SBOM 和构建来源证明）是什么、给谁用，以及如何校验。安装、升级和卸载的细节见 [Wiki：安装与卸载](docs/wiki/安装与卸载.md)。
 
 <details>
 <summary><b><code>main</code> 分支的预览构建</b></summary>
@@ -149,6 +199,54 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色模式�
 每次推送到 `main` 都会运行 [Preview Package](https://github.com/0x696c757a696f/fcitx5-windows-next/actions/workflows/preview-package.yml) 工作流，可以在对应运行的 Artifacts 中下载开发者预览包。这些包没有签名，仅供测试。
 
 </details>
+
+## ❓ 常见问题
+
+<details>
+<summary><b>游戏里按键冲突，或者反作弊不让加载</b></summary>
+
+在 **设置 → 输入法 → 不使用输入法的程序** 里写上游戏的程序名（每行一个，例如 `game.exe`），之后启动的这个程序里按键会原样送给游戏。背景和各种反作弊的情况见 [`docs/anti-cheat-compatibility.md`](docs/anti-cheat-compatibility.md)。
+
+</details>
+
+<details>
+<summary><b>全屏游戏里看不到候选窗</b></summary>
+
+候选窗是另一个进程画的，独占全屏时画不上去。把游戏改成无边框窗口模式即可。
+
+</details>
+
+<details>
+<summary><b>安装时 Windows 提示“未知发布者”</b></summary>
+
+目前的预发布版还没有 Authenticode 签名，所以 SmartScreen 会提示。每个文件都有 Ed25519 和 ML-DSA-65 双签名，校验方法写在 Release 页面里。
+
+</details>
+
+<details>
+<summary><b>会自动更新吗</b></summary>
+
+安装版每天检查一次新版本，在后台下载并核对签名，下次登录时安装，可以在 **设置 → 输入法 → 更新** 里关掉。便携版和预览构建不会自动更新。
+
+</details>
+
+更多问题见 [Wiki：常见问题](docs/wiki/常见问题.md)。
+
+## 📚 文档
+
+| 想做什么 | 看哪里 |
+| :-- | :-- |
+| 安装、升级、卸载 | [安装与卸载](docs/wiki/安装与卸载.md) |
+| 第一次用 | [快速上手](docs/wiki/快速上手.md) |
+| 加输入法、装插件 | [输入法与插件](docs/wiki/输入法与插件.md) |
+| 用中州韵、换方案、同步词库 | [中州韵](docs/wiki/中州韵.md) |
+| 换主题、自己写主题 | [主题](docs/wiki/主题.md) |
+| 手动改配置、用命令行 | [配置](docs/wiki/配置.md) |
+| 遇到问题 | [常见问题](docs/wiki/常见问题.md) |
+| 了解隐私和安全设计 | [隐私与安全](docs/wiki/隐私与安全.md) |
+| 了解内部结构、参与开发 | [架构](docs/wiki/架构.md)、[从源码构建](docs/wiki/从源码构建.md) |
+
+这些页面也会同步到本仓库的 [Wiki](https://github.com/0x696c757a696f/fcitx5-windows-next/wiki)。
 
 ## 🧭 架构
 
@@ -171,7 +269,7 @@ flowchart TB
     end
 ```
 
-设置、软件包管理、更新与下载都位于输入路径之外，不接收会话中的实时按键、预编辑文本、候选状态或上屏历史。
+TSF、候选窗、设置、启动器、软件包与更新逻辑由 Rust 实现；C++ 只保留与 Fcitx 对象直接对接的薄适配层。设置、软件包管理、更新与下载都位于输入路径之外，不接收会话中的实时按键、预编辑文本、候选状态或上屏历史。
 
 ## 📝 配置
 

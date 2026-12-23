@@ -1,0 +1,1 @@
+[Releases](https://github.com/0x696c757a696f/fcitx5-windows-next/releases) · [Issues](https://github.com/0x696c757a696f/fcitx5-windows-next/issues) · [Source](https://github.com/0x696c757a696f/fcitx5-windows-next) · GPL-3.0-or-later
