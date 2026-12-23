@@ -459,6 +459,24 @@ foreach ($requiredRimeFile in @('default.yaml', 'rime_frost.schema.yaml',
     throw "Incomplete staged Rime data: missing $requiredRimeFile"
   }
 }
+# rime-frost switches on twelve schemes; Rime compiles every one of them on
+# the first start. Only the full-pinyin scheme starts enabled here. The others
+# stay installed and are switched on from the Rime page of Settings.
+$rimeDefaultPath = Join-Path $rimeDataDestination 'default.yaml'
+$rimeDefaultLines = [IO.File]::ReadAllLines($rimeDefaultPath)
+$keptSchemas = 0
+$inSchemaList = $false
+$rimeDefaultTrimmed = foreach ($line in $rimeDefaultLines) {
+  if ($line -match '^schema_list:') { $inSchemaList = $true; $line; continue }
+  if ($inSchemaList -and $line -match '^\S') { $inSchemaList = $false }
+  if ($inSchemaList -and $line -match '^\s*-\s*schema:\s*(\S+)') {
+    if ($Matches[1] -eq 'rime_frost') { $keptSchemas++; $line }
+    continue
+  }
+  $line
+}
+if ($keptSchemas -ne 1) { throw 'The shipped Rime default.yaml does not enable rime_frost exactly once.' }
+[IO.File]::WriteAllLines($rimeDefaultPath, $rimeDefaultTrimmed, [Text.UTF8Encoding]::new($false))
 $defaultSchema = Select-String -LiteralPath (Join-Path $rimeDataDestination 'default.yaml') `
   -Pattern '^\s*-\s*schema:\s*(\S+)' | Select-Object -First 1
 if (-not $defaultSchema -or $defaultSchema.Matches[0].Groups[1].Value -ne 'rime_frost') {
