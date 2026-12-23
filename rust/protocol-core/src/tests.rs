@@ -1003,6 +1003,7 @@ fn status_area_payload_parses_what_it_writes() {
         short_label: "白".to_owned(),
         sub_mode: "白霜\t拼音".to_owned(),
         latin: true,
+        hint_off: true,
         icon: "C:\\Users\\me\\Rime\\icons\\frost.ico".to_owned(),
         items: vec![
             StatusAreaItem {
@@ -1028,6 +1029,8 @@ fn status_area_payload_parses_what_it_writes() {
     assert_eq!(parsed.items, area.items);
     assert!(parsed.latin);
     assert_eq!(parsed.icon, area.icon);
+    assert!(parsed.hint_off);
+    assert!(!StatusArea::parse("im\tpinyin\tPinyin\t拼音\t拼\n").hint_off);
     assert!(StatusArea::parse("im\tpinyin\tPinyin\t拼音\t拼\n")
         .icon
         .is_empty());

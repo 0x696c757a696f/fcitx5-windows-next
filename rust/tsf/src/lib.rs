@@ -2184,6 +2184,7 @@ impl Fcitx5TsfService {
         };
         let previous = item.set_status(status.clone());
         if update != ModeUpdate::Query
+            && !status.hint_off
             && previous.is_some_and(|previous| previous.hint_text() != status.hint_text())
         {
             let icon = (!status.icon.is_empty()).then_some(status.icon.as_str());

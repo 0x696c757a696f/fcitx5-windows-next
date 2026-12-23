@@ -508,6 +508,35 @@ pub(super) fn windui_sign_in_startup_settings(locale: &LocaleCatalog) -> WindUiE
     )
 }
 
+/// The short hint beside the caret that names the mode or scheme after the
+/// user switches it.
+pub(super) fn windui_mode_hint_settings(
+    adapter: WindUiSignal<WindUiConfigAdapter>,
+    locale: &LocaleCatalog,
+) -> WindUiElement {
+    let enabled = windui_signal(adapter.with(|adapter| adapter.preview().ui().mode_hint()));
+    windui_settings_card(
+        WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_MD)
+            .child(windui_settings_section_title(
+                &locale.text("settings.mode_hint.section"),
+            ))
+            .child(WindUiElement::setting_row_desc(
+                locale.text("settings.mode_hint.show"),
+                locale.text("settings.mode_hint.show_hint"),
+                WindUiElement::switch(enabled).on_switch_change(move |_, value| {
+                    let saved = apply_config_edits(adapter, |adapter| {
+                        adapter.set(ConfigEdit::UiModeHint(value))
+                    });
+                    if saved.is_err() {
+                        enabled.set(!value);
+                    }
+                }),
+            )),
+    )
+}
+
 /// The TSF reads this file (one executable name per line) when an app starts
 /// and leaves the apps it lists without key handling.
 pub(super) const EXCLUDED_APPS_FILE_NAME: &str = "tsf-excluded-apps.txt";

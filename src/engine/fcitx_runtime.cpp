@@ -68,6 +68,8 @@ struct EngineConfig {
     bool scrollMode{};
     // Settings' display language: a tag such as "zh-CN", or "system".
     std::string uiLanguage;
+    // Whether a switch of input mode or scheme shows a hint beside the caret.
+    bool modeHint{true};
 };
 
 // Number of candidates reachable through the list's bulk API, or -1 when the
@@ -216,6 +218,7 @@ EngineConfig readEngineConfig() {
             config.candidatePageSize = static_cast<int>(view.candidatePageSize);
             config.scrollMode = view.candidateScrollMode != 0;
             config.uiLanguage = copyConfigUtf8(view.uiLanguage);
+            config.modeHint = view.uiModeHint != 0;
         }
     }
     // An unavailable ABI/path still fails soft to the same conservative
@@ -1677,7 +1680,7 @@ std::string schemaNameFor(InputContext& context, std::string_view inputMethodId)
     return {};
 }
 
-std::string statusAreaPayload(Instance& instance, InputContext& context) {
+std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint) {
     const InputMethodStatus status = inputMethodStatusFor(instance, &context);
     std::string subMode;
     if (const auto* entry = instance.inputMethodManager().entry(status.id)) {
@@ -1693,6 +1696,8 @@ std::string statusAreaPayload(Instance& instance, InputContext& context) {
         !icon.empty()) {
         payload += "icon\t" + statusAreaField(icon) + '\n';
     }
+    if (!modeHint)
+        payload += "hint\t0\n";
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;
@@ -1757,7 +1762,7 @@ std::string FcitxRuntime::statusArea(const ClientContextKey& key, std::uint32_t 
             }
         }
     }
-    return statusAreaPayload(*impl_->instance, context);
+    return statusAreaPayload(*impl_->instance, context, impl_->config.modeHint);
 }
 
 std::filesystem::path FcitxRuntime::configDirectory() { return engineConfigPath().parent_path(); }

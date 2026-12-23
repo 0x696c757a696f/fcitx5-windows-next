@@ -5,6 +5,8 @@ format_version = 1
 [ui]
 # system 跟随 Windows 显示语言；也可固定为 en-US 或 zh-CN。
 language = "system"
+# 切换中英文或方案后，在光标旁短暂显示当前状态。
+mode_hint = true
 
 [appearance]
 # system 跟随 Windows；也可选 light 或 dark。此设置实时生效。

@@ -87,6 +87,8 @@ pub(crate) struct InputModeStatus {
     /// The input method's own icon for this state, as an `.ico` path; empty
     /// when it has none and the glyph stands in.
     pub icon: String,
+    /// The user turned off the hint beside the caret.
+    pub hint_off: bool,
     /// The input method's own menu entries.
     pub menu: Vec<StatusAreaItem>,
     /// The engine did not answer: keys reach the app as plain letters until
@@ -108,6 +110,7 @@ impl InputModeStatus {
             } else {
                 String::new()
             },
+            hint_off: area.hint_off,
             menu: area.items,
             unavailable: false,
         }

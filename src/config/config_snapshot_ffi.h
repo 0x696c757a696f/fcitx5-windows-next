@@ -62,6 +62,8 @@ struct Fcitx5ConfigSnapshot {
     // Unified candidate layout type
     // (`automatic`/`stacked`/`flow`/`scroll`/`vertical_text`).
     Fcitx5ConfigUtf8 candidateLayoutType;
+    // 1 when a switch of input mode or scheme shows a hint beside the caret.
+    std::uint8_t uiModeHint;
 };
 
 [[nodiscard]] void* fcitx5_config_snapshot_load_current_utf16(Fcitx5ConfigUtf16 path);

@@ -54,4 +54,4 @@ The input area of the taskbar shows the current state: 中 for a Chinese input m
 
 - Click the icon to switch between Chinese and English. Right-click it to change the Rime scheme, redeploy, sync or open Settings.
 - Hover over it to see the name of the input method and scheme.
-- After you switch mode or scheme with a key or the menu, a small hint appears beside the caret for about a second, reading 英 or the scheme name. It does not appear when you switch windows.
+- After you switch mode or scheme with a key or the menu, a small hint appears beside the caret for about a second, reading 英 or the scheme name. It does not appear when you switch windows. Turn it off under **Settings → General → Switch hint** if you do not want it.

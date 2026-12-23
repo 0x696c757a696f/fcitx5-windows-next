@@ -37,6 +37,7 @@ impl ConfigOverrides {
     pub(super) fn clear_known_overrides(&mut self) {
         self.format_version = CONFIG_FORMAT_VERSION;
         self.ui.language = None;
+        self.ui.mode_hint = None;
         self.appearance.mode = None;
         self.appearance.theme = None;
         self.candidate.layout_type = None;
@@ -107,13 +108,15 @@ impl HotkeysOverrides {
 pub struct UiOverrides {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) language: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) mode_hint: Option<bool>,
     #[serde(default, flatten, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) passthrough: BTreeMap<String, toml::Value>,
 }
 
 impl UiOverrides {
     pub(super) fn is_empty(&self) -> bool {
-        self.language.is_none() && self.passthrough.is_empty()
+        self.language.is_none() && self.mode_hint.is_none() && self.passthrough.is_empty()
     }
 }
 
@@ -383,6 +386,9 @@ impl AnnotationFontOverrides {
 pub(super) fn apply_overrides(resolved: &mut ConfigSnapshot, overrides: &ConfigOverrides) {
     if let Some(value) = &overrides.ui.language {
         resolved.ui.language.clone_from(value);
+    }
+    if let Some(value) = overrides.ui.mode_hint {
+        resolved.ui.mode_hint = value;
     }
     if let Some(value) = &overrides.appearance.mode {
         resolved.appearance.mode.clone_from(value);
