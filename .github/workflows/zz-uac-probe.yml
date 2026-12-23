@@ -48,23 +48,16 @@ jobs:
           $name = 'probeadmin'; $password = 'P1!' + [guid]::NewGuid().ToString('N').Substring(0, 9)
           net user $name $password /add | Out-Null
           Add-LocalGroupMember -Group Administrators -Member $name
-          function Start-As($task, $script, $level, $out) {
-            $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c powershell -NoProfile -ExecutionPolicy Bypass -File $script > $out 2>&1"
-            Register-ScheduledTask -TaskName $task -Action $action -User $name -Password $password -RunLevel $level | Out-Null
-            Start-ScheduledTask -TaskName $task
-          }
-          Start-As 'probe-high' "$dir\target.ps1" 'Highest' "$dir\high.log"
-          for ($i = 0; $i -lt 40 -and -not (Test-Path $dir\target-level.txt); $i++) { Start-Sleep 1 }
+          @'
+          Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\probe\target.ps1'
+          for ($i = 0; $i -lt 25 -and -not (Test-Path C:\probe\target-level.txt); $i++) { Start-Sleep 1 }
           Start-Sleep 1
-          Get-ScheduledTask probe-high | Get-ScheduledTaskInfo | Format-List LastRunTime, LastTaskResult
-          "target level: $(Get-Content $dir\target-level.txt -ErrorAction Continue)"
-          Get-Content $dir\high.log -ErrorAction Continue
-          Start-As 'probe-limited' "$dir\check.ps1" 'Limited' "$dir\limited.log"
-          Start-Sleep 25
-          'limited check:'; Get-Content $dir\limited.log
-          "--- runas trustlevel against this step's process"
-          "$PID" | Set-Content $dir\target.txt
-          runas /trustlevel:0x20000 "cmd /c powershell -NoProfile -ExecutionPolicy Bypass -File $dir\check.ps1 > $dir\trust.log 2>&1"
-          Start-Sleep 12
-          Get-Content $dir\trust.log
+          "target level: $(Get-Content C:\probe\target-level.txt)"
+          & C:\probe\check.ps1
+          'done' | Set-Content C:\probe\done.txt
+          '@ | Set-Content $dir\outer.ps1
+          $credential = [pscredential]::new($name, (ConvertTo-SecureString $password -AsPlainText -Force))
+          Start-Process cmd.exe -Credential $credential -LoadUserProfile -WorkingDirectory $dir -ArgumentList "/c powershell -NoProfile -ExecutionPolicy Bypass -File $dir\outer.ps1 > $dir\outer.log 2>&1"
+          for ($i = 0; $i -lt 50 -and -not (Test-Path $dir\done.txt); $i++) { Start-Sleep 1 }
+          Get-Content $dir\outer.log
           exit 0
