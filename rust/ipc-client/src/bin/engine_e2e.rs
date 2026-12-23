@@ -865,6 +865,7 @@ fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> Result<(), S
             Ok(area) => area,
             Err(step) => {
                 last = format!("{step} after {} ms", asked.elapsed().as_millis());
+                std::thread::sleep(Duration::from_millis(250));
                 continue;
             }
         };
@@ -1584,7 +1585,11 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     run_context_isolation(&mut client, flags.first_run_rime)?;
     if flags.rime_lua {
-        run_rime_lua(&mut client)?;
+        run_rime_lua(&mut client).map_err(|error| {
+            let said = std::fs::read_to_string(&engine_stderr).unwrap_or_default();
+            let tail: Vec<&str> = said.lines().rev().take(6).collect();
+            format!("{error}; engine said: {}", tail.join(" | "))
+        })?;
     }
     if flags.rime_scroll {
         run_rime_scroll(&mut client)?;
