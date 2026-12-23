@@ -58,12 +58,30 @@ function Get-Sample {
   }
 }
 
+function Write-StartDiagnostics($launcher) {
+  if ($launcher) {
+    $launcher.Refresh()
+    Write-Host ('launcher: ' + $(if ($launcher.HasExited) { "exited with $($launcher.ExitCode)" } else { 'running' }))
+  }
+  Write-Host "status: $((& $control --status 2>&1 | Out-String).Trim())"
+  Get-CimInstance Win32_Process -Filter "Name LIKE 'fcitx5-%'" |
+    Format-Table ProcessId, ParentProcessId, CreationDate, CommandLine -AutoSize |
+    Out-String -Width 250 | Write-Host
+  foreach ($directory in @((Join-Path $root 'data'), (Join-Path $env:LOCALAPPDATA 'Fcitx5'))) {
+    Get-ChildItem -LiteralPath $directory -Filter 'launcher-state.v1' -File -Recurse -ErrorAction SilentlyContinue |
+      ForEach-Object { Write-Host "$($_.FullName): $(Get-Content -LiteralPath $_.FullName -Raw)" }
+  }
+}
+
 $started = $false
+$launcher = $null
 try {
   if (-not (Get-PortableProcesses | Where-Object Name -eq 'fcitx5-launcher.exe')) {
     & (Join-Path $root 'bin/fcitx5-updater.exe') --materialize-runtime-generation $root | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Portable runtime materialization failed.' }
-    Start-Process -FilePath (Join-Path $root 'bin/fcitx5-launcher.exe') -ArgumentList '--background' | Out-Null
+    $launcher = Start-Process -FilePath (Join-Path $root 'bin/fcitx5-launcher.exe') `
+      -ArgumentList '--background' -PassThru
+    $null = $launcher.Handle
     $started = $true
   }
   $deadline = [DateTime]::UtcNow.AddSeconds(90)
@@ -73,7 +91,10 @@ try {
     $ready = $line -and ($line | ConvertFrom-Json).current_input_method_id
     if (-not $ready) { Start-Sleep -Milliseconds 500 }
   }
-  if (-not $ready) { throw 'The input method service did not answer.' }
+  if (-not $ready) {
+    Write-StartDiagnostics $launcher
+    throw 'The input method service did not answer.'
+  }
 
   Start-Sleep -Seconds $SettleSeconds
   $before = @(Get-Sample)
