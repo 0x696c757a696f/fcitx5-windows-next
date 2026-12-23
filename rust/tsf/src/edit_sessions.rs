@@ -277,6 +277,35 @@ impl Fcitx5TextEditSession {
         unsafe { range.SetText(edit_cookie, 0, &utf16) }
     }
 
+    /// Puts the caret after committed text. Most hosts move it there by
+    /// themselves; WPF leaves it in front, so the next word would land
+    /// before this one. A host that refuses keeps its own caret.
+    pub(super) fn place_caret_after(&self, edit_cookie: u32, range: &ITfRange) {
+        // SAFETY: The range is valid during this edit session; the clone is
+        // released by the wrapper.
+        let Ok(end) = (unsafe { range.Clone() }) else {
+            return;
+        };
+        // SAFETY: Collapsing a live range needs no other state.
+        if unsafe { end.Collapse(edit_cookie, TF_ANCHOR_END) }.is_err() {
+            return;
+        }
+        let mut selection = [TF_SELECTION {
+            range: std::mem::ManuallyDrop::new(Some(end)),
+            style: TF_SELECTIONSTYLE {
+                ase: TF_AE_NONE,
+                fInterimChar: BOOL(0),
+            },
+        }];
+        // SAFETY: The array lives through this synchronous call, and TSF keeps
+        // its own reference to the range.
+        if unsafe { self.context.SetSelection(edit_cookie, &selection) }.is_err() {
+            trace_event("caret_after_commit_refused");
+        }
+        // SAFETY: The range slot was filled above and is taken exactly once.
+        drop(unsafe { std::mem::ManuallyDrop::take(&mut selection[0].range) });
+    }
+
     pub(super) fn start_or_get_composition(
         &self,
         edit_cookie: u32,
@@ -336,6 +365,7 @@ impl ITfEditSession_Impl for Fcitx5TextEditSession_Impl {
                                 edit_cookie,
                                 &result.commit,
                             )?;
+                            self.place_caret_after(edit_cookie, &composition_range);
                             // SAFETY: Ending the current composition is required
                             // after committing its text.
                             unsafe { composition.EndComposition(edit_cookie)? };
@@ -346,6 +376,7 @@ impl ITfEditSession_Impl for Fcitx5TextEditSession_Impl {
                                 edit_cookie,
                                 &result.commit,
                             )?;
+                            self.place_caret_after(edit_cookie, &selection_range);
                             selection_range.clone()
                         };
                         *self.resulting_composition.borrow_mut() = None;
@@ -402,6 +433,9 @@ impl ITfEditSession_Impl for Fcitx5TextEditSession_Impl {
                 }
                 TextEditAction::CommitComposition => {
                     if let Some(composition) = &self.current_composition {
+                        // SAFETY: The composition belongs to this active edit session.
+                        let composition_range = unsafe { composition.GetRange()? };
+                        self.place_caret_after(edit_cookie, &composition_range);
                         // SAFETY: The composition belongs to this active edit
                         // session; ending it keeps the text of its range.
                         unsafe { composition.EndComposition(edit_cookie)? };

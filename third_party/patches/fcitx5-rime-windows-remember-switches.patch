@@ -211,11 +211,11 @@ index 50f5c33..61c6509 100644
      std::vector<std::string> options_;
      std::vector<std::string> texts_;
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index 4ef9b04..7d8129d 100644
+index 4ef9b04..8fce71f 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
-@@ -68,6 +68,46 @@ std::string pathToUtf8(const std::filesystem::path &path) {
-     return {reinterpret_cast<const char *>(value.data()), value.size()};
+@@ -92,6 +92,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
+     return appOptions;
  }
  
 +// The switches that the user changed, in the Rime user folder.
@@ -258,9 +258,9 @@ index 4ef9b04..7d8129d 100644
 +    });
 +}
 +
- std::unordered_map<std::string, std::unordered_map<std::string, bool>>
- parseAppOptions(rime_api_t *api, RimeConfig *config) {
-     std::unordered_map<std::string, std::unordered_map<std::string, bool>>
+ std::vector<std::string> getListItemPath(rime_api_t *api, RimeConfig *config,
+                                          const std::string &path) {
+     std::vector<std::string> paths;
 @@ -242,6 +282,7 @@ RimeEngine::RimeEngine(Instance *instance)
          EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
          [this](Event &) { refreshSessionPoolPolicy(); });

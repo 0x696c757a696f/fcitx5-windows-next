@@ -128,7 +128,11 @@ function Wait-Text([IntPtr] $Window, [string] $Text, [int] $Milliseconds = 4000)
 [AppTyping]::UseInputMethod()
 $failures = @()
 foreach ($app in $apps.Keys) {
+  # The text service of the new program writes down what it saw.
+  $trace = Join-Path $work ('trace-' + [guid]::NewGuid().ToString('N') + '.txt')
+  $env:FCITX5_TSF_TRACE_PATH = $trace
   & $apps[$app]
+  Remove-Item Env:FCITX5_TSF_TRACE_PATH
   $process = $null
   foreach ($attempt in 1..80) {
     Start-Sleep -Milliseconds 250
@@ -173,7 +177,13 @@ foreach ($app in $apps.Keys) {
       }
       $shown = [AppTyping]::Title($window)
       Write-Host "$app, ${name}: $(if ($passed) { 'ok' } else { "expected [$text], shows $shown" })"
-      if (-not $passed) { $failures += "$app, $name"; break }
+      if (-not $passed) {
+        $failures += "$app, $name"
+        if (Test-Path -LiteralPath $trace) {
+          Get-Content -LiteralPath $trace -Tail 70 | ForEach-Object { Write-Host "    $_" }
+        }
+        break
+      }
     }
   } finally {
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
