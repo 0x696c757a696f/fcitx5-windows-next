@@ -207,26 +207,9 @@ try {
       throw "fcitx5-lua did not execute the isolated functional extension for $architecture."
     }
   }
-  # Apps run as administrator use the ordinary session's engine. The test
-  # client is elevated here; the engine is started without that right, so it
-  # needs its own rights to the files an elevated process created.
-  $principal = [Security.Principal.WindowsPrincipal]::new(
-    [Security.Principal.WindowsIdentity]::GetCurrent())
-  if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    $userTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))
-    $testRoots += $userTestDataRoot
-    New-Item -ItemType Directory -Force -Path $userTestDataRoot | Out-Null
-    $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    & icacls.exe $userTestDataRoot /grant "*${userSid}:(OI)(CI)F" /Q | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not grant the standard user its test data.' }
-    & icacls.exe $runtimeRoot /grant "*${userSid}:(OI)(CI)RX" /Q | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not grant the standard user the runtime under test.' }
-    [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $userTestDataRoot, 'Process')
-    Write-Host 'Running real Fcitx acceptance: x64 elevated-client'
-    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--elevated-client')
-  } else {
-    Write-Host 'Skipped elevated-client: this session is not elevated.'
-  }
+  Write-Host 'Running real Fcitx acceptance: x64 elevated-client'
+  & (Join-Path $PSScriptRoot 'test-elevated-client.ps1') -Engine $engine -RuntimeRoot $runtimeRoot `
+    -TestClient (Join-Path $repoRoot "out/build/windows-x64-dev/$Configuration/engine_e2e.exe")
   # Settings set to Simplified Chinese: Fcitx's option pages and addon names
   # must follow it, whatever the language of the test machine.
   $i18nTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))

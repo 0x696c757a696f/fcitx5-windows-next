@@ -1052,41 +1052,6 @@ fn pipe_client_reports_a_closed_server_end() {
     close_pipe_client(client);
 }
 
-/// The way to name a client whose process may not be opened: a program run as
-/// administrator, seen from the ordinary engine.
-#[test]
-fn a_pipe_client_is_named_by_its_connection_after_the_first_message() {
-    let identity = CurrentUserRuntimeIdentity::current().expect("identity");
-    let security = identity.security_attributes().expect("security");
-    let name = format!(
-        r"\\.\pipe\Fcitx5WindowsNext.ClientUser.{}",
-        std::process::id()
-    );
-    let server = NamedPipeServer::create(OsStr::new(&name), &security, 4096).expect("server");
-    let wide = name.encode_utf16().collect::<Vec<_>>();
-    let client = open_pipe_client(&wide, deadline_after(1000), true);
-    assert_ne!(client, invalid_handle_value());
-    let mut sent = [7_u8];
-    assert!(pipe_transfer(
-        client,
-        true,
-        sent.as_mut_ptr(),
-        sent.len(),
-        deadline_after(1000)
-    ));
-    let mut received = [0_u8];
-    assert!(server.read_exact(&mut received, deadline_after(1000)));
-    // SAFETY: GetCurrentProcessId has no preconditions.
-    let own = process_user_sid(unsafe { GetCurrentProcessId() });
-    assert!(own.is_some());
-    assert_eq!(
-        pipe_client_user_sid(server.handle.as_handle().as_raw_handle()),
-        own
-    );
-    assert!(pipe_client_user_sid(std::ptr::null_mut()).is_none());
-    close_pipe_client(client);
-}
-
 #[test]
 fn close_pipe_client_ignores_invalid_handle_like_cpp_contract() {
     close_pipe_client(std::ptr::null_mut());

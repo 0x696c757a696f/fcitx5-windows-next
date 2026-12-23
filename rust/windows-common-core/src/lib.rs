@@ -1158,9 +1158,6 @@ impl NamedPipeServer {
     }
 
     /// Verifies the connected pipe client against this user/session identity.
-    ///
-    /// Read the client's first message before asking: Windows names a client
-    /// that runs as administrator only after that.
     #[must_use]
     pub fn verifies_client(&self, identity: &CurrentUserRuntimeIdentity) -> bool {
         identity.verifies_pipe_client(self.handle.as_handle())
@@ -1484,14 +1481,6 @@ unsafe extern "system" {
         security_descriptor_size: *mut u32,
     ) -> i32;
     fn OpenProcessToken(process: *mut c_void, desired_access: u32, token: *mut *mut c_void) -> i32;
-    fn OpenThreadToken(
-        thread: *mut c_void,
-        desired_access: u32,
-        open_as_self: i32,
-        token: *mut *mut c_void,
-    ) -> i32;
-    fn ImpersonateNamedPipeClient(pipe: *mut c_void) -> i32;
-    fn RevertToSelf() -> i32;
     fn GetTokenInformation(
         token: *mut c_void,
         token_information_class: u32,
@@ -1567,7 +1556,6 @@ unsafe extern "system" {
         file_path_size: u32,
         flags: u32,
     ) -> u32;
-    fn GetCurrentThread() -> *mut c_void;
     fn GetNamedPipeClientProcessId(pipe: *mut c_void, client_process_id: *mut u32) -> i32;
     fn GetNamedPipeServerProcessId(pipe: *mut c_void, server_process_id: *mut u32) -> i32;
     fn GetModuleFileNameW(module: *mut c_void, filename: *mut u16, size: u32) -> u32;
@@ -2373,10 +2361,8 @@ fn verified_pipe_client_peer(
     let Some(client_process_id) = pipe_client_process_id(pipe) else {
         return Fcitx5WindowsCommonVerifiedPipeClient::default();
     };
-    let user = process_user_sid(client_process_id).or_else(|| pipe_client_user_sid(pipe));
-    let query = process_identity_with_executable_file_of(
+    let query = process_identity_with_executable_file(
         client_process_id,
-        user.clone(),
         std::ptr::null_mut(),
         0,
         std::ptr::null_mut(),
@@ -2390,9 +2376,8 @@ fn verified_pipe_client_peer(
     let mut client_user_sid = vec![0_u16; query.user_sid_len];
     let mut client_executable_path = vec![0_u16; query.executable_path_len];
     let mut client_final_path = vec![0_u16; query.executable_final_path_len];
-    let filled = process_identity_with_executable_file_of(
+    let filled = process_identity_with_executable_file(
         client_process_id,
-        user,
         client_user_sid.as_mut_ptr(),
         client_user_sid.len(),
         client_executable_path.as_mut_ptr(),
