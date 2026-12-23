@@ -716,13 +716,41 @@ impl RimePage {
                 ),
         );
 
+        // Schemes that are on stay in view; the rest, usually a few dozen
+        // that come with a scheme pack, fold away under one row.
         let row_locale = locale.clone();
         let schemes = WindUiElement::list_signal(
-            self.rows,
+            self.rows.map(|rows| {
+                rows.iter()
+                    .filter(|row| row.position.is_some())
+                    .cloned()
+                    .collect::<Vec<_>>()
+            }),
             |row| row.scheme.id.clone(),
             move |row| self.scheme_row(row, &row_locale),
         )
         .width_match();
+        let row_locale = locale.clone();
+        let has_more = move || {
+            self.rows
+                .with(|rows| rows.iter().any(|row| row.position.is_none()))
+        };
+        let more_schemes = WindUiElement::collapsible(
+            locale.text("rime.schemes.more"),
+            windui_signal(false),
+            WindUiElement::list_signal(
+                self.rows.map(|rows| {
+                    rows.iter()
+                        .filter(|row| row.position.is_none())
+                        .cloned()
+                        .collect::<Vec<_>>()
+                }),
+                |row| row.scheme.id.clone(),
+                move |row| self.scheme_row(row, &row_locale),
+            )
+            .width_match(),
+        )
+        .visible_when(has_more);
         let empty_text = locale.text("rime.schemes.empty");
         let schemes_card = windui_settings_card(
             WindUiElement::col()
@@ -743,7 +771,8 @@ impl RimePage {
                         .fg_role(WindUiRole::TextMuted)
                         .visible_when(move || ready() && self.rows.with(Vec::is_empty)),
                 )
-                .child(schemes),
+                .child(schemes)
+                .child(more_schemes),
         );
 
         let files_locale = locale.clone();

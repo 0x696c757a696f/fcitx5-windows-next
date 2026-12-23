@@ -164,7 +164,10 @@ pub(super) fn windui_engine_restart_channel(
 }
 
 /// The sidebar position of the Rime page.
+pub(super) const PLUGINS_NAV: usize = 2;
 pub(super) const RIME_NAV: usize = 3;
+pub(super) const FCITX_NAV: usize = 4;
+pub(super) const SYSTEM_NAV: usize = 5;
 
 /// Rime's settings all start on the Rime page (schemes, downloads, sync and
 /// a link to Fcitx's own Rime options), so every Rime "options" button
@@ -465,16 +468,18 @@ pub(super) fn windui_input_method_settings(
         .child(windui_settings_card(
             WindUiElement::col()
                 .width_match()
-                .spacing(SPACE_MD)
+                .spacing(SPACE_LG)
                 .child(windui_settings_section_title(
                     &locale.text("settings.shortcuts.section"),
                 ))
-                .child(WindUiElement::setting_row(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.shortcuts.toggle_input_method"),
+                    locale.text("settings.shortcuts.toggle_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels.clone(), toggle).width(180),
                 ))
-                .child(WindUiElement::setting_row(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.shortcuts.next_input_method"),
+                    locale.text("settings.shortcuts.next_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels, next).width(180),
                 )),
         ))
@@ -555,12 +560,24 @@ pub(super) fn windui_excluded_apps_settings(locale: &LocaleCatalog) -> WindUiEle
             }
         },
     );
-    windui_settings_card(WindUiElement::setting_row_desc(
-        locale.text("settings.excluded_apps.section"),
-        locale.text("settings.excluded_apps.hint"),
-        WindUiElement::text_input(text, "game.exe")
-            .multiline()
-            .width(260)
-            .height(120),
-    ))
+    windui_settings_card(
+        WindUiElement::col()
+            .width_match()
+            .spacing(SPACE_SM)
+            .child(windui_settings_section_title(
+                &locale.text("settings.excluded_apps.section"),
+            ))
+            .child(
+                WindUiElement::label(locale.text("settings.excluded_apps.hint"))
+                    .font_size(TEXT_XS)
+                    .fg_role(WindUiRole::TextMuted)
+                    .width_match(),
+            )
+            .child(
+                WindUiElement::text_input(text, "game.exe")
+                    .multiline()
+                    .width_match()
+                    .height(96),
+            ),
+    )
 }

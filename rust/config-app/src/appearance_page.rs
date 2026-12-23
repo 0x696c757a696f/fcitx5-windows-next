@@ -389,58 +389,64 @@ pub(super) fn windui_config_core_candidate_layout_controls(
         ));
     }
 
+    let reset = WindUiElement::button(locale.text("settings.candidate.reset"))
+        .small()
+        .outline_soft()
+        .neutral()
+        .on_click({
+            let locale = locale.clone();
+            move |ctx| {
+                if let Err(error) = reset_candidate_draft(adapter, status, &locale) {
+                    ctx.toast_err(error);
+                }
+            }
+        });
     WindUiElement::col()
         .width_match()
-        .spacing(SPACE_MD)
-        .child(windui_settings_section_title(
-            &locale.text("settings.candidate.section"),
-        ))
-        .child(windui_settings_control_group(
+        .spacing(SPACE_LG)
+        .child(
+            WindUiElement::row()
+                .width_match()
+                .cross(WindUiAlign::Center)
+                .child(
+                    windui_settings_section_title(&locale.text("settings.candidate.section"))
+                        .weight(1.0),
+                )
+                .child(reset),
+        )
+        .child(WindUiElement::setting_row_desc(
             locale.text("candidate.layout"),
             locale.text("settings.candidate.layout_hint"),
             modes,
         ))
         .child(
             WindUiElement::col()
+                .width_match()
                 .visible_when(move || mode.get() == CandidateLayoutMode::Scroll)
-                .child(windui_settings_control_group(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.candidate.scroll_direction"),
                     locale.text("settings.candidate.scroll_direction_hint"),
                     scroll_directions,
                 )),
         )
-        .child(WindUiElement::col().child(WindUiElement::setting_row_desc(
-            locale.text("candidate.page_size"),
-            locale.text("settings.candidate.page_size_hint"),
-            page_sizes,
-        )))
         .child(
             WindUiElement::col()
+                .width_match()
                 .visible_when(move || mode.get() == CandidateLayoutMode::VerticalText)
-                .child(windui_settings_control_group(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.candidate.column_direction"),
                     locale.text("settings.candidate.column_direction_hint"),
                     vertical_text_columns,
                 )),
         )
         .child(
-            WindUiElement::row().spacing(SPACE_SM).child(
-                WindUiElement::button(locale.text("settings.candidate.reset"))
-                    .outline_soft()
-                    .on_click({
-                        let locale = locale.clone();
-                        move |ctx| {
-                            if let Err(error) = reset_candidate_draft(adapter, status, &locale) {
-                                ctx.toast_err(error);
-                            }
-                        }
-                    }),
-            ),
-        )
-        .child(
-            WindUiElement::label_signal(status)
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted),
+            WindUiElement::col()
+                .width_match()
+                .child(WindUiElement::setting_row_desc(
+                    locale.text("candidate.page_size"),
+                    locale.text("settings.candidate.page_size_hint"),
+                    page_sizes,
+                )),
         )
 }
 

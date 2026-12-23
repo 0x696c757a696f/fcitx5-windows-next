@@ -25,6 +25,14 @@
 
 </div>
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/showcase-dark.png">
+  <img src="docs/assets/showcase-light.png" alt="The Appearance page of Fcitx5 Settings with the candidate window" width="92%">
+</picture>
+<br><sub>Real window captures of the Appearance page and the candidate window; the backdrop and shadows are added.</sub>
+</p>
+
 > [!WARNING]
 > **Developer Preview:** built for development and evaluation, and not yet through every release gate. See [Status](#-status).
 
