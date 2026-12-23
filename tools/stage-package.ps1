@@ -217,6 +217,69 @@ foreach ($name in @('bin', 'lib', 'share', 'themes', 'data')) {
   }
 }
 Copy-Item -LiteralPath (Join-Path $root 'portable.flag') -Destination $runtimeRoot -Force
+
+# Rime compiles its dictionaries on the first start, which takes ten seconds or
+# more and writes them into the user's profile. The package carries them
+# compiled instead: the packaged engine deploys once into a scratch profile and
+# the binary files go next to the shipped data, where Rime looks for prebuilt
+# ones. Rime rebuilds a file in the profile only when the user changes its
+# source.
+$rimeShared = Join-Path $runtimeRoot 'share/rime-data'
+if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf) {
+  $packagedEngine = Join-Path $runtimeRoot 'bin/fcitx5-engine.exe'
+  $savedRimeEnvironment = @{}
+  foreach ($name in 'FCITX_USER_DATA_ROOT', 'FCITX5_RELEASE_GENERATION') {
+    $savedRimeEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+  }
+  $scratchRoots = @()
+  function Start-RimeInScratchProfile {
+    $scratch = Join-Path ([IO.Path]::GetTempPath()) ('fcitx-rime-prebuild-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'Fcitx5/rime') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $scratch 'Fcitx5/config.toml'),
+      "format_version = 1`n`n[input_methods]`nenabled = [`"rime`"]`ndefault = `"rime`"`n",
+      [Text.UTF8Encoding]::new($false))
+    [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $scratch, 'Process')
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    & $packagedEngine --set-input-method rime | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The packaged engine could not deploy Rime.' }
+    $watch.Stop()
+    [pscustomobject]@{ Root = $scratch; Milliseconds = $watch.ElapsedMilliseconds }
+  }
+  try {
+    [Environment]::SetEnvironmentVariable('FCITX5_RELEASE_GENERATION', $Generation, 'Process')
+    $compile = Start-RimeInScratchProfile
+    $scratchRoots += $compile.Root
+    $compiled = @(Get-ChildItem -LiteralPath (Join-Path $compile.Root 'Fcitx5/rime/build') -File -Filter '*.bin')
+    if (-not ($compiled | Where-Object Name -eq 'rime_frost.table.bin')) {
+      throw 'Rime did not compile rime_frost.table.bin from the packaged data.'
+    }
+    foreach ($sharedRoot in (Join-Path $root 'share/rime-data'), $rimeShared) {
+      $prebuilt = Join-Path $sharedRoot 'build'
+      New-Item -ItemType Directory -Force -Path $prebuilt | Out-Null
+      $compiled | Copy-Item -Destination $prebuilt -Force
+    }
+    $fresh = Start-RimeInScratchProfile
+    $scratchRoots += $fresh.Root
+    $recompiled = @(Get-ChildItem -LiteralPath (Join-Path $fresh.Root 'Fcitx5/rime/build') -File `
+      -Filter '*.table.bin' -ErrorAction SilentlyContinue)
+    if ($recompiled.Count -gt 0) {
+      throw "Rime compiled $($recompiled.Name -join ', ') again although the package carries them prebuilt."
+    }
+    Write-Host ('rime-prebuilt-files={0} rime-prebuilt-kib={1} rime-compile-start-ms={2} rime-packaged-first-start-ms={3}' -f
+      $compiled.Count, [int](($compiled | Measure-Object Length -Sum).Sum / 1024),
+      $compile.Milliseconds, $fresh.Milliseconds)
+    $compiled | Sort-Object Name | ForEach-Object {
+      Write-Host ('  {0} {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.Substring(0, 16), $_.Name)
+    }
+  } finally {
+    foreach ($name in $savedRimeEnvironment.Keys) {
+      [Environment]::SetEnvironmentVariable($name, $savedRimeEnvironment[$name], 'Process')
+    }
+    foreach ($scratch in $scratchRoots) {
+      Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
 & (Join-Path $PSScriptRoot 'write-data-pack-list.ps1') -Root $root
 $currentGeneration = [ordered]@{
   format_version = 1

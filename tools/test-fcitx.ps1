@@ -248,6 +248,46 @@ language = "zh-CN"
       [Environment]::SetEnvironmentVariable($name, $savedLanguageVariables[$name], 'Process')
     }
   }
+  # What a new user waits for: the first Rime start with the shipped data and
+  # an empty profile compiles the dictionaries. The third timing repeats that
+  # first start with the compiled files placed next to the shipped data, which
+  # is what shipping them prebuilt would cost.
+  $stockRimeBuild = Join-Path $runtimeRoot 'share/rime-data/build'
+  $stockRimeBuildExisted = Test-Path -LiteralPath $stockRimeBuild
+  $stockTimings = @()
+  $stockFiles = @()
+  try {
+    foreach ($pass in 'first', 'second', 'prebuilt') {
+      if ($pass -ne 'second') {
+        $stockRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))
+        $testRoots += $stockRoot
+        New-Item -ItemType Directory -Force -Path (Join-Path $stockRoot 'Fcitx5/rime') | Out-Null
+        Set-Content -LiteralPath (Join-Path $stockRoot 'Fcitx5/config.toml') -Encoding utf8NoBOM `
+          -Value "format_version = 1`n`n[input_methods]`nenabled = [`"rime`"]`ndefault = `"rime`"`n"
+        [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $stockRoot, 'Process')
+      }
+      $watch = [Diagnostics.Stopwatch]::StartNew()
+      & $engine --set-input-method rime
+      if ($LASTEXITCODE -ne 0) { throw "Could not start Rime with the shipped data ($pass)." }
+      $watch.Stop()
+      $stockTimings += "rime-stock-$pass-start-ms=$($watch.ElapsedMilliseconds)"
+      if ($pass -eq 'second' -and -not $stockRimeBuildExisted) {
+        $stockFiles = @(Get-ChildItem -LiteralPath (Join-Path $stockRoot 'Fcitx5/rime/build') -File)
+        New-Item -ItemType Directory -Force -Path $stockRimeBuild | Out-Null
+        $stockFiles | Where-Object Extension -eq '.bin' |
+          Copy-Item -Destination $stockRimeBuild -Force
+      }
+    }
+  } finally {
+    if (-not $stockRimeBuildExisted -and (Test-Path -LiteralPath $stockRimeBuild)) {
+      Remove-Item -LiteralPath $stockRimeBuild -Recurse -Force
+    }
+  }
+  Write-Host (($stockTimings -join ' ') + (' rime-stock-build-files={0} rime-stock-build-kib={1}' -f
+    $stockFiles.Count, [int](($stockFiles | Measure-Object Length -Sum).Sum / 1024)))
+  $stockFiles | Sort-Object Length -Descending | Select-Object -First 8 |
+    ForEach-Object { Write-Host ('  {0} {1} KiB' -f $_.Name, [int]($_.Length / 1024)) }
+
   $rimeTestDataRoot = Join-Path $testDataParent ('fcitx-engine-' + [guid]::NewGuid().ToString('N'))
   $testRoots += $rimeTestDataRoot
   New-Item -ItemType Directory -Path $rimeTestDataRoot | Out-Null
