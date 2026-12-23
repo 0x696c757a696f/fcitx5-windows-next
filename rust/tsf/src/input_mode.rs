@@ -18,6 +18,7 @@ use windows::Win32::Graphics::Gdi::{
     DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FW_NORMAL, OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::TextServices::{
     ITfLangBarItem, ITfLangBarItemButton, ITfLangBarItemButton_Impl, ITfLangBarItemSink,
     ITfLangBarItem_Impl, ITfMenu, ITfSource, ITfSource_Impl, TfLBIClick, GUID_LBI_INPUTMODE,
@@ -309,9 +310,32 @@ fn taskbar_uses_light_theme() -> bool {
     status == ERROR_SUCCESS && value != 0
 }
 
-fn render_icon(glyph: &str) -> Option<wam::HICON> {
+/// A small icon's side in pixels at `dpi`: 16 at 100 %, 24 at 150 %, 32 at
+/// 200 %.
+pub(crate) fn small_icon_size(dpi: u32) -> i32 {
+    ((16 * dpi + 48) / 96).clamp(16, 64) as i32
+}
+
+/// The size the taskbar draws the indicator at. The host application may sit
+/// on a display with another scale than the taskbar's, so the taskbar's own
+/// display decides; the system metric is the fallback.
+fn taskbar_icon_size() -> i32 {
+    // SAFETY: both calls take no pointers that outlive them; a missing
+    // taskbar yields an error and a stale handle yields 0.
+    let dpi = unsafe {
+        wam::FindWindowW(w!("Shell_TrayWnd"), None)
+            .map(|taskbar| GetDpiForWindow(taskbar))
+            .unwrap_or(0)
+    };
+    if dpi != 0 {
+        return small_icon_size(dpi);
+    }
     // SAFETY: GetSystemMetrics has no preconditions.
-    let size = unsafe { wam::GetSystemMetrics(wam::SM_CXSMICON) }.clamp(16, 64);
+    unsafe { wam::GetSystemMetrics(wam::SM_CXSMICON) }.clamp(16, 64)
+}
+
+fn render_icon(glyph: &str) -> Option<wam::HICON> {
+    let size = taskbar_icon_size();
     let ink = if taskbar_uses_light_theme() {
         0x1f1f1f
     } else {
@@ -714,6 +738,10 @@ mod tests {
         let mut empty = [0_u32; 16];
         center_ink(&mut empty, 4);
         assert_eq!(empty, [0_u32; 16]);
+        assert_eq!(small_icon_size(96), 16);
+        assert_eq!(small_icon_size(120), 20);
+        assert_eq!(small_icon_size(144), 24);
+        assert_eq!(small_icon_size(192), 32);
         assert_eq!(glyph_height(16, "中"), 13);
         assert_eq!(glyph_height(16, "ko"), 11);
     }
