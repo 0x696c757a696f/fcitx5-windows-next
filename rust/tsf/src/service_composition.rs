@@ -381,7 +381,10 @@ impl Fcitx5TsfService {
         context: &ITfContext,
     ) -> Option<Option<EngineKeyResult>> {
         let chord = self.runtime.borrow_mut().modifier_chord.take()?;
-        let flags = chord.released(common::engine_client::tick_milliseconds())?;
+        let flags = chord.released(
+            common::engine_client::tick_milliseconds(),
+            self.composing_in(context),
+        )?;
         if Fcitx5TsfService::context_has_sensitive_input_scope(context) {
             return None;
         }

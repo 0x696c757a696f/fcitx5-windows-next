@@ -165,18 +165,23 @@ fn shift_counts_as_a_tap_only_when_released_quickly() {
     let ctrl_shift = protocol::KEY_FLAG_CONTROL | shift;
     let tap = ModifierChord::pressed(None, shift, 1_000).expect("shift is a chord");
     assert_eq!(
-        tap.released(1_000 + SHIFT_TAP_MAX_MILLISECONDS),
+        tap.released(1_000 + SHIFT_TAP_MAX_MILLISECONDS, false),
         Some(shift)
     );
-    assert_eq!(tap.released(1_001 + SHIFT_TAP_MAX_MILLISECONDS), None);
+    assert_eq!(
+        tap.released(1_001 + SHIFT_TAP_MAX_MILLISECONDS, false),
+        None
+    );
+    // Letters on screen are committed however long Shift was held.
+    assert_eq!(tap.released(9_000, true), Some(shift));
     // Auto-repeat keeps the first press time.
     let repeated = ModifierChord::pressed(Some(tap), shift, 1_400).expect("still held");
     assert_eq!(repeated.started, 1_000);
-    assert_eq!(repeated.released(1_600), None);
+    assert_eq!(repeated.released(1_600, false), None);
     // Adding Ctrl starts a new chord, which is not limited in time.
     let chord = ModifierChord::pressed(Some(tap), ctrl_shift, 1_200).expect("ctrl+shift");
     assert_eq!(chord.started, 1_200);
-    assert_eq!(chord.released(9_000), Some(ctrl_shift));
+    assert_eq!(chord.released(9_000, false), Some(ctrl_shift));
     assert_eq!(
         ModifierChord::pressed(Some(tap), protocol::KEY_FLAG_CONTROL, 1_200),
         None
