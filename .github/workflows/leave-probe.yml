@@ -1,0 +1,40 @@
+name: Leave Probe
+on:
+  push:
+    branches: [claude/project-thread-ks1o8g]
+    paths: ['.github/workflows/leave-probe.yml', 'tools/leave-probe.ps1']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.10 -R $env:GITHUB_REPOSITORY -p 'fcitx5-windows-0.1.10-setup.exe' -D $env:RUNNER_TEMP
+          $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-0.1.10-setup.exe" -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=C:\Fcitx5'
+          Write-Host "exit $($setup.ExitCode)"
+          Set-Content "$env:RUNNER_TEMP/c.toml" -Encoding utf8NoBOM -Value "format_version = 1`n[input_methods]`nenabled = [`"pinyin`", `"rime`"]`ndefault = `"rime`""
+          & C:\Fcitx5\bin\fcitx5-control.exe --apply-config "$env:RUNNER_TEMP/c.toml"
+          Get-Process fcitx5* | Format-Table Name, Id, Path
+          if (-not (Get-Process fcitx5-launcher -ErrorAction SilentlyContinue)) {
+            Start-Process (Get-ChildItem C:\Fcitx5\bin -Filter 'fcitx5-launcher*.exe' | Select-Object -First 1).FullName
+          }
+          foreach ($i in 1..80) { Start-Sleep 1; if (Get-ChildItem "$env:APPDATA\Fcitx5\rime\build\rime_frost.table.bin" -ErrorAction SilentlyContinue) { break } }
+          Start-Sleep 15
+          & C:\Fcitx5\bin\fcitx5-control.exe --status
+      - name: Probe
+        run: ./tools/leave-probe.ps1
