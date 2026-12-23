@@ -191,7 +191,8 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'footprint'
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath $root
           ./tools/measure-footprint.ps1 -PortableRoot (Join-Path $root 'Fcitx5') `
-            -ReportPath (Join-Path $env:RUNNER_TEMP 'footprint.json')
+            -ReportPath (Join-Path $env:RUNNER_TEMP 'footprint.json') `
+            -MaxEngineThreads 16 -MaxContextSwitchesPerSecond 2 -MaxTotalPrivateMiB 80
           "### Idle footprint`n`n``````json`n$(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'footprint.json') -Raw)`n``````" |
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 

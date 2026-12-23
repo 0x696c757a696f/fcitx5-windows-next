@@ -91,7 +91,7 @@ try {
       handles = $process.Handles
       idle_cpu_ms = $process.CpuMilliseconds - $earlier.CpuMilliseconds
       idle_context_switches_per_second =
-        [math]::Round(($process.ContextSwitches - $earlier.ContextSwitches) / $IdleSeconds, 1)
+        [math]::Round([math]::Max(0, [double]$process.ContextSwitches - [double]$earlier.ContextSwitches) / $IdleSeconds, 1)
     }
   }
   $rows = @($rows | Sort-Object process)
