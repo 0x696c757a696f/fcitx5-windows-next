@@ -468,16 +468,18 @@ pub(super) fn windui_input_method_settings(
         .child(windui_settings_card(
             WindUiElement::col()
                 .width_match()
-                .spacing(SPACE_MD)
+                .spacing(SPACE_LG)
                 .child(windui_settings_section_title(
                     &locale.text("settings.shortcuts.section"),
                 ))
-                .child(WindUiElement::setting_row(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.shortcuts.toggle_input_method"),
+                    locale.text("settings.shortcuts.toggle_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels.clone(), toggle).width(180),
                 ))
-                .child(WindUiElement::setting_row(
+                .child(WindUiElement::setting_row_desc(
                     locale.text("settings.shortcuts.next_input_method"),
+                    locale.text("settings.shortcuts.next_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels, next).width(180),
                 )),
         ))

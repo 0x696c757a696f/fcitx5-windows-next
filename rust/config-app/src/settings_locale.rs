@@ -36,6 +36,8 @@ const WINDUI_SETTINGS_KEYS: &[&str] = &[
     "settings.system.subtitle",
     "settings.preview.section",
     "rime.schemes.more",
+    "settings.shortcuts.toggle_input_method_hint",
+    "settings.shortcuts.next_input_method_hint",
     "settings.input.section",
     "settings.input.list_hint",
     "settings.input.default",

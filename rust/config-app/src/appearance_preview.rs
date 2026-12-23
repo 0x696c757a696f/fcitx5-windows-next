@@ -12,7 +12,7 @@ use windui::prelude::{
 };
 
 use super::design::{
-    RADIUS_LG, SPACE_2XS, SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS,
+    RADIUS_LG, SPACE_2XS, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS,
 };
 use super::{shell_accent, shell_uses_dark, ThemeChoice, WindUiConfigAdapter};
 
@@ -280,7 +280,10 @@ pub(super) fn windui_theme_tiles(
     let dark = adapter.map(candidate_uses_dark);
     WindUiElement::switcher(dark, move |_dark: bool| {
         let looks = adapter.with(|adapter| adapter.theme_looks(&themes));
-        let mut tiles = WindUiElement::flow().width_match().spacing(SPACE_SM);
+        let mut tiles = WindUiElement::flow()
+            .width_match()
+            .spacing(SPACE_SM)
+            .run_spacing(SPACE_MD);
         for (index, (look, name)) in looks.iter().zip(&names).enumerate() {
             let ring = WindUiElement::col()
                 .padding(SPACE_2XS)

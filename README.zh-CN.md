@@ -25,6 +25,14 @@
 
 </div>
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/showcase-dark.png">
+  <img src="docs/assets/showcase-light.png" alt="Fcitx5 设置的外观页和候选窗" width="92%">
+</picture>
+<br><sub>真实窗口截图：设置的外观页与候选窗，背景和阴影为后期合成。</sub>
+</p>
+
 > [!WARNING]
 > **开发者预览版：** 用于开发和评估，尚未通过全部发行门槛。详见[当前状态](#-当前状态)。
 
