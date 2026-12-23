@@ -44,7 +44,7 @@ jobs:
           whoami /groups | Select-String 'Mandatory Label' | Set-Content C:\probe\target-level.txt
           Start-Sleep 90
           '@ | Set-Content $dir\target.ps1
-          $name = 'probeadmin'; $password = 'P1!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+          $name = 'probeadmin'; $password = 'P1!' + [guid]::NewGuid().ToString('N').Substring(0, 9)
           net user $name $password /add | Out-Null
           Add-LocalGroupMember -Group Administrators -Member $name
           function Start-As($task, $script, $level, $out) {
