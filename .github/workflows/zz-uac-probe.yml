@@ -17,12 +17,14 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
+          $env:TEMP = 'C:\probe'; $env:TMP = 'C:\probe'
           Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System |
             Select-Object EnableLUA, ConsentPromptBehaviorAdmin, FilterAdministratorToken | Format-List
           $dir = 'C:\probe'; New-Item -ItemType Directory $dir | Out-Null
           icacls $dir /grant '*S-1-1-0:(OI)(CI)F' | Out-Null
           @'
           $ErrorActionPreference = 'Continue'
+          $env:TEMP = 'C:\probe'; $env:TMP = 'C:\probe'
           Add-Type -TypeDefinition @"
           using System; using System.Runtime.InteropServices;
           public static class P {
