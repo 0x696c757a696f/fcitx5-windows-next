@@ -874,14 +874,13 @@ mod tests {
 
     #[test]
     fn corner_radius_scales_with_the_paddings() {
-        // Default geometry: radius 12, window padding 4 + item padding 4,
-        // selection inflated by half the item padding. At every DPI the
-        // selection keeps the same nested radius in DIP as at 100%.
+        // Default geometry: radius 12 and a selection that stops 4 DIP from the window edge.
+        // At every DPI the selection keeps the same nested radius in DIP as at 100%.
         for scale in [1.0_f32, 1.25, 1.5, 2.0, 2.5, 3.0] {
             let radius = device_corner_radius(12.0, scale);
-            let inset = (4.0 + 4.0 - 4.0 * 0.5) * scale;
+            let inset = 4.0 * scale;
             assert_eq!(radius, 12.0 * scale);
-            assert!(radius - inset >= 6.0 * scale - 1e-3, "scale {scale}");
+            assert!(radius - inset >= 8.0 * scale - 1e-3, "scale {scale}");
         }
         assert_eq!(device_corner_radius(-1.0, 2.0), 0.0);
     }

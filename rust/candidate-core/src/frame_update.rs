@@ -152,6 +152,37 @@ pub struct FrameUpdateOutputs {
     pub anchor_stride: usize,
 }
 
+/// How far the selection grows past an item's rect on each axis, in DIP. Sideways it takes
+/// half the item padding; up and down it takes only what leaves the same gap to the window
+/// edge as on the sides, so the selection's corners stay clear of the window's.
+fn selection_inflate_dip(
+    padding_x: f32,
+    padding_y: f32,
+    item_padding_x: f32,
+    item_padding_y: f32,
+) -> (f32, f32) {
+    let inflate_x = (item_padding_x * 0.5).min(padding_x).max(0.0);
+    let edge_gap = padding_x - inflate_x;
+    let inflate_y = (padding_y - edge_gap).clamp(0.0, (item_padding_y * 0.5).max(0.0));
+    (inflate_x, inflate_y)
+}
+
+#[cfg(test)]
+mod selection_tests {
+    use super::selection_inflate_dip;
+
+    #[test]
+    fn the_selection_keeps_one_gap_to_the_window_edge() {
+        // Stock geometry: 4 DIP on every side.
+        assert_eq!(selection_inflate_dip(8.0, 4.0, 8.0, 4.0), (4.0, 0.0));
+        // Roomier windows give the selection the extra height.
+        assert_eq!(selection_inflate_dip(10.0, 6.0, 10.0, 6.0), (5.0, 1.0));
+        // It never grows past half the item padding or the window padding.
+        assert_eq!(selection_inflate_dip(8.0, 12.0, 8.0, 4.0), (4.0, 2.0));
+        assert_eq!(selection_inflate_dip(2.0, 4.0, 8.0, 4.0), (2.0, 2.0));
+    }
+}
+
 fn frame_overflow(config: &FrameConfig) -> OverflowBehavior {
     // Frozen C++ mapping: non-horizontal writing collapses to paging, wrapping
     // stays wrapping, scrolling stays scrolling.
@@ -551,6 +582,12 @@ pub fn frame_update(
         return FrameUpdateOutcome::Dismiss;
     }
 
+    let selection_inflate = selection_inflate_dip(
+        config.padding_x_dip,
+        config.padding_y_dip,
+        config.item_padding_x_dip,
+        config.item_padding_y_dip,
+    );
     FrameUpdateOutcome::Proceed(FrameUpdateOutputs {
         font_scale: scale,
         window_left: assembly.window_left,
@@ -585,10 +622,8 @@ pub fn frame_update(
             .take(assembly.item_count)
             .collect(),
         preedit_utf8,
-        // Half the item padding keeps the selection edge on the 4 DIP grid
-        // for the stock 8/4 item padding.
-        selection_inflate_x: config.item_padding_x_dip * scale * 0.5,
-        selection_inflate_y: config.item_padding_y_dip * scale * 0.5,
+        selection_inflate_x: selection_inflate.0 * scale,
+        selection_inflate_y: selection_inflate.1 * scale,
         horizontal,
         candidate_top: if preedit_panel_height > 0.0 {
             preedit_panel_height + config.row_gap_dip * scale
