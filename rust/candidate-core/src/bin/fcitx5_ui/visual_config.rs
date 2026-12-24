@@ -55,6 +55,7 @@ pub(super) struct PaintColors {
     pub(super) border: Rgba,
     pub(super) preedit_text: Rgba,
     pub(super) hover_background: Option<Rgba>,
+    pub(super) selected_mark: Option<Rgba>,
 }
 
 impl PaintColors {
@@ -103,6 +104,7 @@ impl PaintColors {
             border: named("border").unwrap_or(background),
             preedit_text: named("preedit_text").unwrap_or(candidate_text),
             hover_background: named("hover_background"),
+            selected_mark: named("selected_mark"),
         }
     }
 

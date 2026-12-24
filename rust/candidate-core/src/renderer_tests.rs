@@ -99,6 +99,7 @@ fn theme() -> RenderTheme {
         preedit_background: WHITE,
         preedit_text: RenderColor::rgba(40, 40, 40, 255),
         hover_background: None,
+        selected_mark: None,
         selection_inflate_x: 2.0,
         selection_inflate_y: 2.0,
         corner_radius: WECHAT_WINDOW_RADIUS_DIP,
@@ -916,6 +917,44 @@ fn hovered_candidate_gets_a_faint_tint_not_a_selection() {
         plain[0] >= 250 && plain[1] >= 250 && plain[2] >= 250,
         "high contrast paints no hover tint (got BGRA {plain:?})"
     );
+}
+
+#[test]
+fn a_theme_mark_is_drawn_at_the_leading_edge_of_the_selection() {
+    let axis = axis_layout(&vertical_input(&[(80.0, 24.0); 3]));
+    let render = |selected_mark: Option<RenderColor>| {
+        render_candidate_window(&RenderWindowInput {
+            axis_result: &axis,
+            candidates: &candidates(),
+            theme: &RenderTheme {
+                selected_mark,
+                ..theme()
+            },
+            geometry: &geometry(),
+            font_family: "Microsoft YaHei UI",
+            preedit: None,
+            dpi_scale: 1.0,
+            high_contrast: false,
+            selected: Some(1),
+            hovered: None,
+        })
+    };
+    let rect = &axis.items[1].rect;
+    let x = ((rect.left - axis.window.left) + 1.0) as u32;
+    let middle = ((rect.top - axis.window.top + rect.bottom - axis.window.top) / 2.0) as u32;
+    let top = (rect.top - axis.window.top + 1.0) as u32;
+    let marked = render(Some(RenderColor::rgba(0, 120, 212, 255)));
+    let mark = marked.pixel(x, middle).unwrap();
+    assert!(
+        mark[0] > 180 && mark[2] < 60,
+        "the mark is blue at the row's middle (got BGRA {mark:?})"
+    );
+    assert_eq!(
+        marked.pixel(x, top),
+        render(None).pixel(x, top),
+        "the mark is shorter than the row"
+    );
+    assert_ne!(Some(mark), render(None).pixel(x, middle));
 }
 
 #[test]

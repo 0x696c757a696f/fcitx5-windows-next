@@ -72,6 +72,40 @@ pub(super) fn draw_selection(
     }
 }
 
+/// The accent bar some themes put at the leading edge of the selected candidate. It is sized
+/// from the candidate font so it scales with the text, and sits on the selection's edge.
+pub(super) fn draw_selection_mark(
+    canvas: &mut SkiaCanvas<'_>,
+    input: &RenderWindowInput<'_>,
+    window_h: f32,
+    item: &AxisLayoutItem,
+    y_offset: f32,
+    color: RenderColor,
+) {
+    let origin = &input.axis_result.window;
+    let width = (input.geometry.font_size * SELECTION_MARK_WIDTH_RATIO).max(2.0);
+    let top = item.rect.top - origin.top + y_offset;
+    let bottom = (item.rect.bottom - origin.top + y_offset).min(window_h);
+    let height = ((bottom - top) * SELECTION_MARK_HEIGHT_RATIO).max(width);
+    let x = (item.rect.left - origin.left - input.theme.selection_inflate_x.max(0.0)).max(0.0);
+    let y = top + (bottom - top - height) / 2.0;
+    if height > 0.0 && y >= 0.0 {
+        canvas.fill_round_rect(
+            x,
+            y,
+            width,
+            height,
+            width / 2.0,
+            &WindPaint::fill(color.wind()),
+        );
+    }
+}
+
+/// Mark width relative to the candidate font size: 3 px beside 16 px text.
+const SELECTION_MARK_WIDTH_RATIO: f32 = 0.1875;
+/// Mark height relative to the selected row.
+const SELECTION_MARK_HEIGHT_RATIO: f32 = 0.5;
+
 /// Hover fill: the selection color at about 14% so it reads as a hint, not
 /// as a second selection.
 pub(super) const HOVER_ALPHA: u8 = 36;

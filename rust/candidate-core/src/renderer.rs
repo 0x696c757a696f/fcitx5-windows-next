@@ -71,6 +71,8 @@ pub(crate) struct RenderTheme {
     pub preedit_text: RenderColor,
     /// Fill under the pointer; `None` derives a tint of the selection color.
     pub hover_background: Option<RenderColor>,
+    /// Accent bar at the leading edge of the selected candidate, when the theme has one.
+    pub selected_mark: Option<RenderColor>,
     /// Rounded-rect inflation around the selected item (logical px).
     pub selection_inflate_x: f32,
     pub selection_inflate_y: f32,
@@ -100,6 +102,7 @@ impl Default for RenderTheme {
             preedit_background: RenderColor::rgba(255, 255, 255, 255),
             preedit_text: RenderColor::rgba(32, 33, 36, 255),
             hover_background: None,
+            selected_mark: None,
             selection_inflate_x: 2.0,
             selection_inflate_y: 2.0,
             corner_radius: WECHAT_WINDOW_RADIUS_DIP,
@@ -388,6 +391,9 @@ pub(crate) fn render_candidate_window(input: &RenderWindowInput<'_>) -> RenderWi
                 y_offset,
                 color,
             );
+            if let Some(mark) = input.theme.selected_mark {
+                draw_selection_mark(&mut canvas, input, window_h, item, y_offset, mark);
+            }
         }
     }
 
