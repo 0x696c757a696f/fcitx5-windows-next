@@ -149,7 +149,7 @@ jobs:
             $etl = Join-Path $env:RUNNER_TEMP ($case.Name + '.etl')
             $csv = Join-Path $env:RUNNER_TEMP ($case.Name + '.csv')
             $env:FCITX5_TEST_NAMESPACE = 'profile-' + [guid]::NewGuid().ToString('N')
-            logman start 'NT Kernel Logger' -p 'Windows Kernel Trace' '(process,thread,img,profile)' -o $etl -ets
+            logman start 'NT Kernel Logger' -p 'Windows Kernel Trace' '(process,thread,img,profile,fileio)' -o $etl -ets
             & $client $engine --rime-typing-cost-plain 2>&1 | Select-String 'typing-cost' | ForEach-Object { Write-Host $_ }
             logman stop 'NT Kernel Logger' -ets
             tracerpt $etl -o $csv -of CSV -y | Select-Object -Last 3
@@ -159,13 +159,14 @@ jobs:
             $threads = @{}
             $images = [Collections.Generic.List[object]]::new()
             $samples = [Collections.Generic.List[object]]::new()
+            $files = [Collections.Generic.List[object]]::new()
             foreach ($line in [IO.File]::ReadLines($csv)) {
               $cells = $line.Split(',')
               if ($cells.Count -lt 20) { continue }
               $kind = $cells[0].Trim() + '/' + $cells[1].Trim()
               if (-not $kinds.ContainsKey($kind)) { $kinds[$kind] = 0 }
               $kinds[$kind]++
-              if ($kinds[$kind] -le 2 -and $kind -match 'ce1dbfb4|Image/Load|Thread/Start|Process/Start') { Write-Host ("raw " + $line.Substring(0, [Math]::Min(700, $line.Length))) }
+              if ($kinds[$kind] -le 3 -and $kind -match 'FileIo') { Write-Host ("raw " + $line.Substring(0, [Math]::Min(700, $line.Length))) }
               $name = $cells[0].Trim()
               if ($name -eq 'Process' -and $line -match 'fcitx5-engine\.exe') {
                 $id = Get-Number $cells[20]
@@ -179,6 +180,8 @@ jobs:
                   $images.Add([pscustomobject]@{ Base = $base; End = $base + $size; Owner = $owner
                       File = ($cells[$cells.Count - 1].Trim().Trim('"') -replace '^.*\\', '') })
                 }
+              } elseif ($name -eq 'FileIo') {
+                $files.Add(@((Get-Number $cells[10]), $cells[1].Trim(), $cells[$cells.Count - 1].Trim().Trim('"')))
               } elseif ($name -eq 'PerfInfo' -or $name.StartsWith('{ce1dbfb4')) {
                 $ip = Get-Number $cells[19]; $thread = Get-Number $cells[20]
                 if ($null -ne $ip -and $null -ne $thread) { $samples.Add(@($ip, $thread)) }
@@ -226,6 +229,16 @@ jobs:
             Write-Host "case=$($case.Name) engine-samples=$total"
             $byModule.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 25 |
               ForEach-Object { Write-Host ("module {0} {1}" -f $_.Value, $_.Key) }
+            $byFile = @{}
+            foreach ($file in $files) {
+              $owner = $threads[$file[0]]
+              if ($null -eq $owner -or -not $pids.ContainsKey($owner)) { continue }
+              $key = $file[1] + ' ' + ($file[2] -replace '^.*\\([^\\]+\\[^\\]+)$', '$1')
+              $byFile[$key] = 1 + [int]$byFile[$key]
+            }
+            Write-Host "file-events=$($files.Count)"
+            $byFile.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 40 |
+              ForEach-Object { Write-Host ("file {0} {1}" -f $_.Value, $_.Key) }
             $byName = @{}
             foreach ($entry in $bySpot.GetEnumerator()) {
               $module, $offsetText = $entry.Key -split '\+', 2
