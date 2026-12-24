@@ -117,6 +117,14 @@ fn run(args: Vec<OsString>) -> Result<i32, Box<dyn Error>> {
         println!("data_pack_mismatched={}", mismatched.len());
         return Ok(if mismatched.is_empty() { 0 } else { 4 });
     }
+    if args.len() == 4 && args[1] == "--set-changed-data-aside" {
+        let entries = data_pack::read_data_pack_list(&path_arg(&args[3]))?;
+        let open = data_pack::set_changed_data_aside(&path_arg(&args[2]), &entries)?;
+        for entry in &open {
+            println!("in_use={}", entry.path());
+        }
+        return Ok(if open.is_empty() { 0 } else { 5 });
+    }
     if (args.len() == 3 || args.len() == 4) && args[1] == "--complete-data-pack" {
         let root = path_arg(&args[2]);
         let entries = data_pack::read_data_pack_list(&root.join(data_pack::DATA_PACK_LIST_NAME))?;
@@ -183,7 +191,7 @@ fn run(args: Vec<OsString>) -> Result<i32, Box<dyn Error>> {
 
 fn usage() -> i32 {
     eprintln!(
-        "Usage:\n  fcitx5-updater --record-owner ROOT OWNER\n  fcitx5-updater --activate ARCHIVE ROOT TRANSACTION KEYRING CHANNEL\n  fcitx5-updater --health ROOT CHANNEL\n  fcitx5-updater --rollback ROOT CHANNEL CORE_PACKAGE_ID KEYRING\n  fcitx5-updater --cleanup-previous ROOT CHANNEL CORE_PACKAGE_ID\n  fcitx5-updater --install-tsf-dll REGISTERED_DLL NEW_DLL GENERATION\n  fcitx5-updater --cleanup-old-tsf-dlls TSF_ARCH_DIR\n  fcitx5-updater --cleanup-install ROOT\n  fcitx5-updater --activate-runtime-generation ROOT VERIFIED_PAYLOAD GENERATION BUILD_ID\n  fcitx5-updater --materialize-runtime-generation ROOT\n  fcitx5-updater --check-data-pack ROOT DATA_PACK_LIST\n  fcitx5-updater --complete-data-pack ROOT [EXTRACTED_DATA_PACK]\n  fcitx5-updater --publish-generation ROOT GENERATION BUILD_ID\n  fcitx5-updater --generation-status ROOT\n  fcitx5-updater --status ROOT CHANNEL"
+        "Usage:\n  fcitx5-updater --record-owner ROOT OWNER\n  fcitx5-updater --activate ARCHIVE ROOT TRANSACTION KEYRING CHANNEL\n  fcitx5-updater --health ROOT CHANNEL\n  fcitx5-updater --rollback ROOT CHANNEL CORE_PACKAGE_ID KEYRING\n  fcitx5-updater --cleanup-previous ROOT CHANNEL CORE_PACKAGE_ID\n  fcitx5-updater --install-tsf-dll REGISTERED_DLL NEW_DLL GENERATION\n  fcitx5-updater --cleanup-old-tsf-dlls TSF_ARCH_DIR\n  fcitx5-updater --cleanup-install ROOT\n  fcitx5-updater --activate-runtime-generation ROOT VERIFIED_PAYLOAD GENERATION BUILD_ID\n  fcitx5-updater --materialize-runtime-generation ROOT\n  fcitx5-updater --check-data-pack ROOT DATA_PACK_LIST\n  fcitx5-updater --set-changed-data-aside ROOT DATA_PACK_LIST\n  fcitx5-updater --complete-data-pack ROOT [EXTRACTED_DATA_PACK]\n  fcitx5-updater --publish-generation ROOT GENERATION BUILD_ID\n  fcitx5-updater --generation-status ROOT\n  fcitx5-updater --status ROOT CHANNEL"
     );
     1
 }

@@ -23,9 +23,6 @@ const STATE_FILE: &str = "app-update-state.txt";
 const UPDATE_DIRECTORY: &str = "updates";
 const LOCK_FILE: &str = ".lock";
 const INSTALL_LOG: &str = "install.log";
-/// An automatic install asks for administrator rights; do not ask again
-/// within this time if the user declined.
-const AUTOMATIC_INSTALL_RETRY_SECONDS: u64 = 20 * 60 * 60;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const ERROR_ELEVATION_REQUIRED: i32 = 740;
 
@@ -34,7 +31,7 @@ pub(crate) enum AppUpdateCommand {
     Set(AppUpdateSwitch, bool),
     Check,
     Install,
-    Auto { at_start: bool },
+    Auto,
 }
 
 #[derive(Clone, Copy)]
@@ -314,6 +311,19 @@ impl Context {
         }
     }
 
+    /// Settings shows the notification and installs the update when the user
+    /// clicks it.
+    fn show_reminder(&self, state: &AppUpdateState) -> std::io::Result<()> {
+        let version = state.available.as_deref().unwrap_or_default();
+        hidden(Command::new(self.tools.join("fcitx5-config.exe")))
+            .args(["--update-reminder", version])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
+    }
+
     fn lock(&self) -> Result<fs::File, String> {
         fs::create_dir_all(self.update_directory()).map_err(|error| error.to_string())?;
         let file = fs::OpenOptions::new()
@@ -437,7 +447,7 @@ pub(crate) fn run(data_root: &Path, command: AppUpdateCommand) -> Result<String,
             context.save_state(&state)?;
             result.map(|()| context.status_json())
         }
-        AppUpdateCommand::Auto { at_start } => {
+        AppUpdateCommand::Auto => {
             if context.unsupported_reason().is_some() || !context.settings().automatic {
                 return Ok(String::new());
             }
@@ -446,19 +456,19 @@ pub(crate) fn run(data_root: &Path, command: AppUpdateCommand) -> Result<String,
             };
             let mut state = context.state();
             let now = now_seconds();
-            let result = if at_start
-                && context.ready_installer(&state).is_some()
-                && (now < state.last_install_attempt
-                    || now - state.last_install_attempt >= AUTOMATIC_INSTALL_RETRY_SECONDS)
-            {
-                // Installed at the start of a session, so a running update
-                // never interrupts typing with an administrator prompt.
-                context.start_installer(&mut state)
-            } else if state.check_due(now) {
+            let result = if state.check_due(now) {
                 context.check_and_download(&mut state)
             } else {
                 Ok(())
             };
+            // Setup needs administrator rights. Windows would ask for them out
+            // of nowhere, so a notification offers the update instead.
+            if state.reminder_due(now)
+                && context.ready_installer(&state).is_some()
+                && context.show_reminder(&state).is_ok()
+            {
+                state.last_reminder = now;
+            }
             state.last_error = result.err();
             context.save_state(&state)?;
             Ok(String::new())

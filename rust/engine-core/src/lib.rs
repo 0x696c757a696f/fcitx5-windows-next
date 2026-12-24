@@ -782,13 +782,21 @@ pub fn accept_frame_sequence(request_id: u64, last_request_id: u64) -> bool {
 /// `FcitxRuntime::processKey` timeout policy in `handleRequest`): a cold
 /// context (revision 0) gets the widened first-context deadline, warm keys
 /// the tight input deadline, and a key that may switch to an input method that
-/// still has to load gets time for that. The warm deadline intentionally matches the IPC
+/// still has to load gets time for that. So does the key after it
+/// (`after_switch`): dictionaries are mapped files, read from disk when the
+/// first lookup touches them. The warm deadline intentionally matches the IPC
 /// client hot-path bound so the engine dispatcher does not drop a valid input
 /// request before the caller's bounded wait expires.
-pub fn key_request_timeout_ms(revision: u64, virtual_key: u32, key_flags: u32) -> u32 {
+pub fn key_request_timeout_ms(
+    revision: u64,
+    virtual_key: u32,
+    key_flags: u32,
+    after_switch: bool,
+) -> u32 {
     if revision == 0 {
         7500
-    } else if fcitx5_protocol_core::may_switch_input_method(virtual_key, key_flags) {
+    } else if after_switch || fcitx5_protocol_core::may_switch_input_method(virtual_key, key_flags)
+    {
         fcitx5_protocol_core::SWITCH_DEADLINE_MILLISECONDS
     } else {
         250
@@ -853,7 +861,13 @@ fn utf8_character_end(text: &[u8], offset: usize) -> usize {
 
 /// Canonical short label: two ASCII bytes when the text starts with two
 /// ASCII bytes, otherwise the first code point (mirrors `statusShortLabel`).
+/// A decoration before the name ("🌟晨星") is passed over: drawn in one
+/// colour it is a shape nobody can read.
 pub fn status_short_label(text: &[u8]) -> &[u8] {
+    let text = std::str::from_utf8(text)
+        .ok()
+        .and_then(|name| name.find(char::is_alphanumeric).map(|start| &text[start..]))
+        .unwrap_or(text);
     if text.is_empty() {
         return &[];
     }

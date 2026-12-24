@@ -159,6 +159,11 @@ fn picks_the_scheme_files_of_a_repository() {
         target("opencc/emoji.json"),
         Some(user.0.join("opencc").join("emoji.json"))
     );
+    assert_eq!(target("zh.ico"), Some(user.0.join("zh.ico")));
+    assert_eq!(
+        target("icons/en.ICO"),
+        Some(user.0.join("icons").join("en.ICO"))
+    );
     for skipped in [
         "README.md",
         "LICENSE",

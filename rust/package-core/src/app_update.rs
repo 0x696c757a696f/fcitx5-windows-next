@@ -20,6 +20,8 @@ pub const RELEASE_PRODUCT: &str = "fcitx5-windows-next";
 pub const MAX_LISTING_BYTES: usize = 1024 * 1024;
 /// How long to wait between automatic checks.
 pub const CHECK_INTERVAL_SECONDS: u64 = 24 * 60 * 60;
+/// How long to wait before mentioning a downloaded update again.
+pub const REMINDER_INTERVAL_SECONDS: u64 = 20 * 60 * 60;
 /// Largest installer accepted, the downloader's own limit.
 pub const MAX_INSTALLER_BYTES: u64 = 128 * 1024 * 1024;
 
@@ -446,6 +448,8 @@ pub struct AppUpdateState {
     pub last_error: Option<String>,
     /// Unix seconds of the last time an installer was started.
     pub last_install_attempt: u64,
+    /// Unix seconds of the last notification about `available`.
+    pub last_reminder: u64,
 }
 
 fn parse_lines(text: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -511,6 +515,7 @@ impl AppUpdateState {
             match key {
                 "last_check" => state.last_check = value.parse().unwrap_or(0),
                 "last_install_attempt" => state.last_install_attempt = value.parse().unwrap_or(0),
+                "last_reminder" => state.last_reminder = value.parse().unwrap_or(0),
                 "available" => state.available = ReleaseVersion::parse(value).map(|_| value.into()),
                 "ready_file" => {
                     state.ready_file = is_safe_artifact_name(value).then(|| value.to_owned())
@@ -528,8 +533,8 @@ impl AppUpdateState {
     #[must_use]
     pub fn format(&self) -> String {
         let mut text = format!(
-            "last_check={}\nlast_install_attempt={}\n",
-            self.last_check, self.last_install_attempt
+            "last_check={}\nlast_install_attempt={}\nlast_reminder={}\n",
+            self.last_check, self.last_install_attempt, self.last_reminder
         );
         for (key, value) in [
             ("available", &self.available),
@@ -549,6 +554,13 @@ impl AppUpdateState {
     pub fn check_due(&self, now: u64) -> bool {
         // A clock set back must not stop checks for good.
         now < self.last_check || now - self.last_check >= CHECK_INTERVAL_SECONDS
+    }
+
+    /// Whether it is time to mention the downloaded update. Not soon after
+    /// the user saw it or tried to install it.
+    pub fn reminder_due(&self, now: u64) -> bool {
+        let last = self.last_reminder.max(self.last_install_attempt);
+        now < last || now - last >= REMINDER_INTERVAL_SECONDS
     }
 }
 
@@ -699,6 +711,7 @@ mod tests {
             ready_sha256: Some("ab".repeat(32)),
             last_error: Some("network_error: offline".into()),
             last_install_attempt: 7,
+            last_reminder: 8,
         };
         assert_eq!(AppUpdateState::parse(&state.format()), state);
         let hostile = AppUpdateState::parse("ready_file=..\\evil.exe\navailable=latest\n");
@@ -707,6 +720,13 @@ mod tests {
         assert!(state.check_due(42 + CHECK_INTERVAL_SECONDS));
         assert!(!state.check_due(43));
         assert!(state.check_due(41));
+        assert!(!state.reminder_due(9));
+        assert!(state.reminder_due(8 + REMINDER_INTERVAL_SECONDS));
+        let declined = AppUpdateState {
+            last_install_attempt: 100,
+            ..state
+        };
+        assert!(!declined.reminder_due(8 + REMINDER_INTERVAL_SECONDS));
     }
 
     #[cfg(windows)]

@@ -117,8 +117,15 @@ jobs:
           foreach ($registration in $registrations) {
             if (-not (Test-Path -LiteralPath $registration)) { throw "Not registered before uninstalling: $registration" }
           }
-          $uninstall = Start-Process C:\Fcitx5\unins000.exe -Wait -PassThru `
-            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $log = "$env:RUNNER_TEMP\uninstall.log"
+          $uninstall = Start-Process C:\Fcitx5\unins000.exe -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log"
+          if (-not $uninstall.WaitForExit(120000)) {
+            Get-CimInstance Win32_Process | Where-Object CreationDate -gt $uninstall.StartTime.AddSeconds(-1) |
+              Select-Object ProcessId, ParentProcessId, CreationDate, CommandLine | Format-List | Out-Host
+            Get-Content -LiteralPath $log -Tail 40 | Out-Host
+            throw 'The uninstaller did not finish within two minutes.'
+          }
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstall.ExitCode)." }
           foreach ($registration in $registrations) {
             if (Test-Path -LiteralPath $registration) { throw "Uninstalling left $registration." }
@@ -127,7 +134,12 @@ jobs:
           if ($run -and $null -ne $run.GetValue('Fcitx5-Stable', $null)) { throw 'Uninstalling left the sign-in entry.' }
           $running = @(Get-Process fcitx5-* -ErrorAction SilentlyContinue)
           if ($running) { throw "Still running after uninstalling: $($running.Name -join ', ')" }
-          $left = @(Get-ChildItem C:\Fcitx5 -Recurse -File -Force -ErrorAction SilentlyContinue)
+          # The uninstaller removes its own program just after it exits.
+          for ($second = 0; $second -lt 30 -and (Test-Path C:\Fcitx5\unins000.exe); $second++) {
+            Start-Sleep -Seconds 1
+          }
+          # With -Recurse, a folder that is gone would be searched for on the whole drive.
+          $left = @(if (Test-Path C:\Fcitx5) { Get-ChildItem C:\Fcitx5 -Recurse -File -Force })
           if ($left) {
             $left | Select-Object -First 40 | ForEach-Object { Write-Host "$($_.Length) $($_.FullName)" }
             throw "Uninstalling left $($left.Count) files."

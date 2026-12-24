@@ -150,7 +150,7 @@ Label styles are `plain`, `dot`, `paren`, `bracket` and `circled`. They change t
 
 ## 🖥️ Taskbar indicator and switch hint
 
-- **The taskbar indicator** follows the convention of Windows input methods: 中 while typing Chinese, 英 while typing English, and the input method's own label for other scripts. Left-click switches between Chinese and English, right-click opens the menu (Rime's scheme switch, redeploy and sync are there), and hovering shows the name of the input method and scheme.
+- **The taskbar indicator** shows the first character of the scheme or input method name (白 for 白霜拼音, 拼 for Pinyin, あ, 한) and A while typing English. Left-click switches between Chinese and English, right-click opens the menu (Rime's scheme switch, redeploy and sync are there), and hovering shows the name of the input method and scheme.
 - **Icons that schemes and input methods bring along.** When a Rime scheme sets `icon` / `ascii_icon` under `schema` (the same keys Weasel uses), the indicator and the hint show that `.ico`; other plugins use the Fcitx icon they already bring, or can ship `status-icons/<input method id>.ico`. Without an icon the glyph is used.
 - **Switch hint.** After you switch between Chinese and English or change the scheme, the current state appears next to the caret for about a second without taking focus. Turn it off under **Settings → General → Switch hint** if you do not want it.
 - **High-DPI displays.** The candidate window, Settings, the indicator and the hint are all drawn at the scale of the monitor they are on, so each stays sharp when monitors use different scales.
@@ -241,7 +241,7 @@ The current pre-releases have no Authenticode signature yet, so SmartScreen warn
 <details>
 <summary><b>Does it update itself?</b></summary>
 
-An installed copy checks once a day, downloads the new version in the background, verifies its signatures and installs it at the next sign-in. Turn this off in **Settings → General → Updates**. Portable and preview builds do not update themselves.
+An installed copy checks once a day, downloads the new version in the background, verifies its signatures and shows a notification; click it to update. Turn this off in **Settings → General → Updates**. Portable and preview builds do not update themselves.
 
 </details>
 
@@ -267,20 +267,22 @@ These pages are also published to this repository's [Wiki](https://github.com/0x
 
 ```mermaid
 flowchart TB
-    apps["🖥️ Windows apps"]
-    tsf["<b>fcitx5-tsf.dll</b><br/>TSF / composition boundary"]
-    launcher["<b>fcitx5-launcher.exe</b><br/>process supervisor"]
-    ui["<b>fcitx5-ui.exe</b><br/>candidate window"]
-    engine["<b>fcitx5-engine.exe</b><br/>Fcitx5 Core + addons"]
-    apps --> tsf --> launcher
-    launcher --> ui
-    launcher --> engine
+    apps["Windows apps"]
+    tsf["fcitx5-tsf.dll<br/>TSF text service"]
+    engine["fcitx5-engine.exe<br/>Fcitx5 Core and addons"]
+    ui["fcitx5-ui.exe<br/>candidate window"]
+    launcher["fcitx5-launcher.exe<br/>process supervisor"]
+    apps --> tsf
+    tsf -- named pipe --> engine
+    engine -- named pipe --> ui
+    launcher -. starts and supervises .-> engine
+    launcher -. starts and supervises .-> ui
 
     subgraph offpath["Outside the typing path"]
         direction LR
-        settings["⚙️ Settings"]
-        pkg["📦 Packages / plugins"]
-        update["🔄 Updates and downloads"]
+        settings["Settings"]
+        pkg["Packages and plugins"]
+        update["Updates and downloads"]
     end
 ```
 

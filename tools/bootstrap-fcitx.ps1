@@ -52,6 +52,10 @@ $sourcePins = @(
   @{ Name = 'librime-lua'; Url = 'https://github.com/hchunhui/librime-lua.git'; Commit = 'e4f42df4b6fe12c448926cf6d0a46fe594d92d9f' },
   @{ Name = 'librime-octagram'; Url = 'https://github.com/lotem/librime-octagram.git'; Commit = '57d18b9f58e5284bd891d559f6bdd16cf60341e9' },
   @{ Name = 'librime-proto'; Url = 'https://github.com/lotem/librime-proto.git'; Commit = '657a923cd4c333e681dc943e6894e6f6d42d25b4' },
+  # Lua 5.4.8, the version of MSYS2's lua54 whose headers and import library
+  # the addons are built with; lua54.dll itself is built from this source. The
+  # extra key keeps sync-fcitx-pins.ps1 from moving the pin to Lua's head.
+  @{ Name = 'lua'; Url = 'https://github.com/lua/lua.git'; Commit = '6e22fedb74cf0c9b6656e9fce8b7331db847c605'; Fixed = $true },
   @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' },
   # The Rime data shipped with the program: 白霜拼音, whose default.yaml makes
   # it Rime's default scheme. Other schemes are downloaded from Settings.
@@ -73,6 +77,8 @@ $patchPins = @(
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-remember-switches.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
+  @{ Source = 'librime-lua'; File = 'librime-lua-script-gc.patch' }
+  @{ Source = 'lua'; File = 'lua-windows-direct-jumps.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-disable-test-frontend.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-static-linkage.patch' }
 )
@@ -387,6 +393,14 @@ Apply-PinnedPatch $lua `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-lua-windows-lua54.patch')
 Apply-PinnedPatch $librime `
   (Join-Path $repoRoot 'third_party/patches/librime-msys2-clang-windows.patch')
+# A scheme's script may ask Lua to collect on every key; that is honoured once
+# in two seconds, so typing does not pay for it key by key.
+Apply-PinnedPatch (Join-Path $sources 'librime-lua') `
+  (Join-Path $repoRoot 'third_party/patches/librime-lua-script-gc.patch')
+# Windows' longjmp unwinds the stack frame by frame, and Lua jumps on every
+# coroutine yield: a Rime scheme with Lua filters yields for each candidate.
+Apply-PinnedPatch (Join-Path $sources 'lua') `
+  (Join-Path $repoRoot 'third_party/patches/lua-windows-direct-jumps.patch')
 Apply-PinnedPatch $unikey `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-unikey-disable-test-frontend.patch')
 Apply-PinnedPatch $unikey `
@@ -414,6 +428,8 @@ foreach ($tool in @('libime_pinyindict', 'libime_tabledict', 'libime_slm_build_b
   }
 }
 Invoke-Msys "cmake -S '$msysSources/fcitx5-chinese-addons' -B '$msysBuild/fcitx5-chinese-addons' $common -DCMAKE_PREFIX_PATH='$msysStage' -DENABLE_TEST=OFF -DENABLE_GUI=OFF -DENABLE_BROWSER=OFF -DENABLE_CLOUDPINYIN=OFF -DENABLE_OPENCC=OFF; cmake --build '$msysBuild/fcitx5-chinese-addons' --parallel; cmake --install '$msysBuild/fcitx5-chinese-addons' --strip"
+# lua54.dll with the same exports as MSYS2's, which the addons link against.
+Invoke-Msys "cd '$msysSources/lua'; clang -O2 -s -shared -DLUA_COMPAT_5_3 -DLUA_BUILD_AS_DLL -o '$msysStage/bin/lua54.dll' `$(ls *.c | grep -v -E '^(lua|onelua|ltests)[.]c`$')"
 Invoke-Msys "cmake -S '$msysSources/librime' -B '$msysBuild/librime' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DCMAKE_DLL_NAME_WITH_SOVERSION=ON -DBUILD_TEST=OFF -DENABLE_LOGGING=OFF -DLUA_VERSION=lua5.4; cmake --build '$msysBuild/librime' --parallel; cmake --install '$msysBuild/librime' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-rime' -B '$msysBuild/fcitx5-rime' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DRIME_DATA_DIR='$msysStage/share/rime-data'; cmake --build '$msysBuild/fcitx5-rime' --parallel; cmake --install '$msysBuild/fcitx5-rime' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-lua' -B '$msysBuild/fcitx5-lua' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DUSE_DLOPEN=OFF -DENABLE_TEST=OFF; cmake --build '$msysBuild/fcitx5-lua' --parallel; cmake --install '$msysBuild/fcitx5-lua' --strip"
@@ -423,7 +439,7 @@ Invoke-Msys "cmake -S '$msysRepo/native-engine' -B '$msysBuild/native-engine' $c
 $runtimeDlls = @('libc++.dll', 'libzstd.dll', 'libdl.dll', 'libintl-8.dll',
   'libwinpthread-1.dll', 'libuv-1.dll', 'libiconv-2.dll',
   'libyaml-cpp.dll', 'libleveldb.dll', 'libmarisa-0.dll',
-  'libopencc-1.3.dll', 'lua54.dll', 'libcapnp.dll', 'libkj.dll', 'libunwind.dll')
+  'libopencc-1.3.dll', 'libcapnp.dll', 'libkj.dll', 'libunwind.dll')
 foreach ($dll in $runtimeDlls) {
   Copy-Item -LiteralPath (Join-Path $toolchain "clang64/bin/$dll") `
     -Destination (Join-Path $stage 'bin') -Force

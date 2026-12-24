@@ -14,6 +14,7 @@ use crate::{accept_frame_sequence, validate_engine_epoch};
 pub struct ConnectionSession {
     handshake_complete: bool,
     last_request_id: u64,
+    after_switch: bool,
 }
 
 impl Default for ConnectionSession {
@@ -28,6 +29,7 @@ impl ConnectionSession {
         Self {
             handshake_complete: false,
             last_request_id: 0,
+            after_switch: false,
         }
     }
 
@@ -78,6 +80,14 @@ impl ConnectionSession {
             && validate_engine_epoch(frame_epoch, engine_epoch)
             && frame_session_id == client_session_id
             && accept_frame_sequence(request_id, self.last_request_id)
+    }
+
+    /// How long the next key of this connection may take, see
+    /// [`crate::key_request_timeout_ms`].
+    pub fn key_timeout_ms(&mut self, revision: u64, virtual_key: u32, key_flags: u32) -> u32 {
+        let switch = fcitx5_protocol_core::may_switch_input_method(virtual_key, key_flags);
+        let after_switch = std::mem::replace(&mut self.after_switch, switch);
+        crate::key_request_timeout_ms(revision, virtual_key, key_flags, after_switch)
     }
 
     /// Records a successfully processed request id (mirrors

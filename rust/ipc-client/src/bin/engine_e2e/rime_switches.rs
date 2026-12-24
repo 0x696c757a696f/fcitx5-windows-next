@@ -62,6 +62,17 @@ fn change_switches(client: &mut EngineClient) -> Result<(), String> {
         return Err("Ctrl+Shift+4 did not change the characters".to_owned());
     }
     let area = wait_for_states(client, CONTEXT, "shortcut", &["半角", "繁体"])?;
+    let repeated = area
+        .items
+        .iter()
+        .filter(|item| item.text.contains("简体") && item.text.contains("繁体"))
+        .count();
+    if repeated != 1 {
+        return Err(format!(
+            "a switch with a second name shows {repeated} times: {:?}",
+            area.items
+        ));
+    }
     let width = area
         .items
         .iter()

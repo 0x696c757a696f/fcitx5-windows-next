@@ -309,6 +309,53 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
           Join-Path $fresh.Root 'Fcitx5/rime/build/rime_frost_double_pinyin_flypy.prism.bin'))) {
       throw 'Rime could not prepare a double pinyin scheme from the packaged table.'
     }
+    # Fast typing in the packaged scheme: what a key costs and whether memory
+    # grows. The profile that started from the packaged tables has the default
+    # scheme first.
+    $typingClient = Join-Path $repoRoot 'out/build/windows-x64-dev/Release/engine_e2e.exe'
+    if (-not (Test-Path -LiteralPath $typingClient -PathType Leaf)) {
+      throw "The typing cost check needs $typingClient."
+    }
+    $savedNamespace = [Environment]::GetEnvironmentVariable('FCITX5_TEST_NAMESPACE', 'Process')
+    try {
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $fresh.Root, 'Process')
+      [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE',
+        'typing-cost-' + [guid]::NewGuid().ToString('N'), 'Process')
+      & $typingClient $packagedEngine --rime-typing-cost
+      if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme is over budget.' }
+      # The same typing without the scheme's Lua scripts, to show their share.
+      $plain = Start-RimeInScratchProfile {
+        param($Profile)
+        [IO.File]::WriteAllText((Join-Path $Profile 'rime_frost.custom.yaml'), @'
+patch:
+  engine/processors:
+    - ascii_composer
+    - recognizer
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  engine/translators:
+    - punct_translator
+    - script_translator
+    - table_translator@custom_phrase
+    - table_translator@melt_eng
+    - table_translator@cn_en
+  engine/filters:
+    - simplifier@emoji
+    - simplifier@traditionalize
+    - uniquifier
+'@)
+      }
+      $scratchRoots += $plain.Root
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $plain.Root, 'Process')
+      & $typingClient $packagedEngine --rime-typing-cost-plain
+      if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme without scripts failed.' }
+    } finally {
+      [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE', $savedNamespace, 'Process')
+    }
     Write-Host ('rime-prebuilt-files={0} rime-prebuilt-kib={1} rime-compile-start-ms={2} rime-packaged-first-start-ms={3}' -f
       $compiled.Count, [int](($compiled | Measure-Object Length -Sum).Sum / 1024),
       $compile.Milliseconds, $fresh.Milliseconds)

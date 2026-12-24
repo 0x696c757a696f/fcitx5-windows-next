@@ -309,13 +309,8 @@ fn parse() -> Result<(PathBuf, Command), ()> {
                 index += 1;
             }
             Some("--app-update-auto") if command.is_none() => {
-                let at_start = arguments
-                    .get(index + 1)
-                    .is_some_and(|argument| argument == "--at-start");
-                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Auto {
-                    at_start,
-                }));
-                index += 1 + usize::from(at_start);
+                command = Some(Command::AppUpdate(app_update::AppUpdateCommand::Auto));
+                index += 1;
             }
             Some("--app-update-set") if command.is_none() => {
                 let switch =

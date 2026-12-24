@@ -356,18 +356,6 @@ pub extern "C" fn fcitx5_engine_core_accept_frame_sequence(
     }
 }
 
-/// Key-request dispatcher deadline in milliseconds (cold context revision 0
-/// gets 7500 ms, possible switch hotkeys 2000 ms, other warm keys 250 ms).
-#[unsafe(no_mangle)]
-pub extern "C" fn fcitx5_engine_core_key_request_timeout_ms(
-    revision: u64,
-    virtual_key: u32,
-    key_flags: u32,
-) -> u32 {
-    panic::catch_unwind(|| crate::key_request_timeout_ms(revision, virtual_key, key_flags))
-        .unwrap_or(250)
-}
-
 // ---------------------------------------------------------------------------
 // E5-1: snapshot/status canonicalization
 // ---------------------------------------------------------------------------

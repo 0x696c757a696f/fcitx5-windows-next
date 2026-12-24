@@ -52,6 +52,7 @@ fn stalled_engine_fails_open_after_the_cold_start_deadline() {
     let server_received = Arc::new(AtomicBool::new(false));
     let server_received_clone = Arc::clone(&server_received);
     let stalled_pipe_for_thread = stalled_pipe.clone();
+    let (serving_sender, serving) = std::sync::mpsc::channel();
     let server = std::thread::spawn(move || {
         // Create the security inside the thread: it is not Send.
         let identity = CurrentUserRuntimeIdentity::current().expect("identity");
@@ -59,6 +60,8 @@ fn stalled_engine_fails_open_after_the_cold_start_deadline() {
         let server_pipe =
             NamedPipeServer::create(stalled_pipe_for_thread.as_os_str(), &security, 4096)
                 .expect("create stalled server");
+        // The client fails at once while nobody serves the pipe.
+        serving_sender.send(()).expect("report the stalled server");
         let release = create_event(&release_name);
         let stop = create_event(&stop_name);
         if server_pipe.connect_until(deadline_after(10_000), &stop) {
@@ -75,6 +78,9 @@ fn stalled_engine_fails_open_after_the_cold_start_deadline() {
         }
     });
 
+    serving
+        .recv_timeout(Duration::from_secs(10))
+        .expect("stalled server started");
     let mut client = EngineClient::new(stalled_pipe, expected).expect("client");
     let started = Instant::now();
     let outcome = client.process_key(1, u32::from(b'A'), 0, 0);

@@ -361,8 +361,8 @@ std::vector<std::uint8_t> handleRequest(
         engine::RuntimeResult runtimeResult;
         if (!decodeMessage(frame, fcitx5_protocol_core_decode_key_request, request, requestStrings))
             return {};
-        const auto timeout = std::chrono::milliseconds(fcitx5_engine_core_key_request_timeout_ms(
-            frame.metadata.revision, request.virtualKey, request.keyFlags));
+        const auto timeout = std::chrono::milliseconds(fcitx5_engine_core_session_key_timeout_ms(
+            session, frame.metadata.revision, request.virtualKey, request.keyFlags));
         if (!dispatcher.processKey(engine::ClientContextKey{clientIdentity.processId, connectionId,
                                                             request.metadata.contextId},
                                    request, runtimeResult, timeout))

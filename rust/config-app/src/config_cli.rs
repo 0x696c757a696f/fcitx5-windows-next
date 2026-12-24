@@ -8,6 +8,7 @@ use super::*;
 pub(super) enum RunMode {
     Interactive,
     WindUiScreenshot,
+    UpdateReminder(String),
     ConfigCoreCli(ConfigCoreCli),
 }
 
@@ -48,6 +49,12 @@ pub(crate) fn main() {
                 std::process::exit(2);
             };
             set_run_mode(&mut mode, RunMode::WindUiScreenshot);
+        } else if arg == "--update-reminder" {
+            let Some(version) = args.next().and_then(|value| value.into_string().ok()) else {
+                eprintln!("--update-reminder requires a version");
+                std::process::exit(2);
+            };
+            set_run_mode(&mut mode, RunMode::UpdateReminder(version));
         } else if arg == "--locale-preview" {
             let Some(locale) = args.next().and_then(|value| value.into_string().ok()) else {
                 eprintln!("--locale-preview requires a supported locale tag");
@@ -121,6 +128,7 @@ pub(crate) fn main() {
     let result = match mode {
         RunMode::Interactive => run_default_interactive_window(),
         RunMode::WindUiScreenshot => run_windui_settings_window(true, locale_preview.as_deref()),
+        RunMode::UpdateReminder(version) => run_update_reminder(&version),
         RunMode::ConfigCoreCli(cli) => run_config_core_cli(cli),
     };
 

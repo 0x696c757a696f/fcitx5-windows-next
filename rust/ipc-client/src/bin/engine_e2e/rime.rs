@@ -4,7 +4,40 @@
 
 use super::*;
 
+/// A scheme's script that asks Lua to collect on every key must not make
+/// every key slow: five hundred requests in one key cost next to nothing.
+fn run_rime_lua_collection(client: &mut EngineClient) -> Result<(), String> {
+    const BUDGET_MS: u64 = 15;
+    let context = 0x1414_2139_u64;
+    let mut last = None;
+    for key in *b"ZZGC" {
+        last = client.process_key(context, u32::from(key), 0, 0);
+    }
+    let shown = last.ok_or("Rime collection probe transport failed")?;
+    let (spent, switches) = shown
+        .candidates
+        .iter()
+        .find_map(|candidate| {
+            utf8(&candidate.text_utf8)
+                .strip_prefix("gc-ms=")
+                .and_then(|value| value.parse::<u64>().ok())
+                .map(|spent| (spent, utf8(&candidate.comment_utf8)))
+        })
+        .ok_or("the Rime collection probe showed no candidate")?;
+    client
+        .process_key(context, VK_ESCAPE, 0, 0)
+        .ok_or("Rime collection probe cleanup failed")?;
+    println!("rime-lua-collection-requests=500 spent-ms={spent} {switches}");
+    if spent > BUDGET_MS {
+        return Err(format!(
+            "500 collection requests of a script took {spent} ms, over {BUDGET_MS} ms"
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
+    run_rime_lua_collection(client)?;
     let lua_context = 0x1414_2135_u64;
     let mut probe = None;
     for key in [

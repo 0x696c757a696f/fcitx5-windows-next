@@ -583,20 +583,26 @@ fn frame_sequence_accepts_strictly_newer_ids() {
 #[test]
 fn key_request_timeout_policy() {
     // Cold context (revision 0) gets the widened first-context deadline.
-    assert_eq!(key_request_timeout_ms(0, 0x41, 0), 7500);
+    assert_eq!(key_request_timeout_ms(0, 0x41, 0, false), 7500);
     // Warm keys get the tight input deadline shared with the IPC client.
-    assert_eq!(key_request_timeout_ms(1, 0x41, 0), 250);
+    assert_eq!(key_request_timeout_ms(1, 0x41, 0, false), 250);
     assert_eq!(
-        key_request_timeout_ms(42, 0x41, fcitx5_protocol_core::KEY_FLAG_SHIFT),
+        key_request_timeout_ms(42, 0x41, fcitx5_protocol_core::KEY_FLAG_SHIFT, false),
         250
     );
     // A switch hotkey may have to load the next input method first.
     let control = fcitx5_protocol_core::KEY_FLAG_CONTROL;
-    assert_eq!(key_request_timeout_ms(42, 0x10, 0), 2000);
-    assert_eq!(key_request_timeout_ms(42, 0x20, control), 2000);
+    assert_eq!(key_request_timeout_ms(42, 0x10, 0, false), 2000);
+    assert_eq!(key_request_timeout_ms(42, 0x20, control, false), 2000);
+    // So does the first key after it, and only that one.
+    let mut session = super::session::ConnectionSession::new();
+    assert_eq!(session.key_timeout_ms(42, 0x41, 0), 250);
+    assert_eq!(session.key_timeout_ms(42, 0x10, control), 2000);
+    assert_eq!(session.key_timeout_ms(43, 0x41, 0), 2000);
+    assert_eq!(session.key_timeout_ms(44, 0x41, 0), 250);
     // Space alone and shortcuts of the application are not switch hotkeys.
-    assert_eq!(key_request_timeout_ms(42, 0x20, 0), 250);
-    assert_eq!(key_request_timeout_ms(42, 0x43, control), 250);
+    assert_eq!(key_request_timeout_ms(42, 0x20, 0, false), 250);
+    assert_eq!(key_request_timeout_ms(42, 0x43, control, false), 250);
 }
 
 // ---------------------------------------------------------------------------
@@ -736,6 +742,9 @@ fn status_short_label_ascii_pair_or_first_code_point() {
     assert_eq!(status_short_label("中".as_bytes()), "中".as_bytes());
     // Overlong (invalid UTF-8) lead is still classified by the leading byte.
     assert_eq!(status_short_label(b"\xc0\x80"), b"\xc0\x80");
+    assert_eq!(status_short_label("🌟晨星".as_bytes()), "晨".as_bytes());
+    assert_eq!(status_short_label("★ ab".as_bytes()), b"ab");
+    assert_eq!(status_short_label("🌟".as_bytes()), "🌟".as_bytes());
 }
 
 // ---------------------------------------------------------------------------

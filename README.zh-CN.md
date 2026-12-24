@@ -150,7 +150,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 
 ## 🖥️ 任务栏指示与切换提示
 
-- **任务栏指示器**按 Windows 输入法的习惯显示：中文输入时是“中”，英文时是“英”，其他文字的输入法显示自己的标签。左键切换中英文，右键打开菜单（中州韵的切换方案、重新部署、同步都在这里），悬停能看到当前输入法和方案的名字。
+- **任务栏指示器**显示方案或输入法名字的第一个字（白霜拼音是“白”，拼音是“拼”，日文是“あ”），英文时是“A”。左键切换中英文，右键打开菜单（中州韵的切换方案、重新部署、同步都在这里），悬停能看到当前输入法和方案的名字。
 - **方案和输入法自带的图标。** 中州韵方案在 `schema` 里写了 `icon` / `ascii_icon`（与小狼毫相同的写法）时，指示器和提示显示这个 `.ico`；其他插件直接使用它们自带的 Fcitx 图标，也可以随包带上 `status-icons/<输入法 id>.ico`。没有图标时沿用字形。
 - **切换提示。** 切换中英文或方案后，光标旁会显示约一秒当前状态，不抢焦点；不需要时在 **设置 → 通用 → 切换提示** 关掉。
 - **高分屏。** 候选窗、设置窗口、指示器和提示都按所在显示器的缩放绘制，多屏不同缩放时各自清晰。
@@ -241,7 +241,7 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 <details>
 <summary><b>会自动更新吗</b></summary>
 
-安装版每天检查一次新版本，在后台下载并核对签名，下次登录时安装，可以在 **设置 → 通用 → 更新** 里关掉。便携版和预览构建不会自动更新。
+安装版每天检查一次新版本，在后台下载并核对签名，准备好后弹出通知，点一下就更新。可以在 **设置 → 通用 → 更新** 里关掉。便携版和预览构建不会自动更新。
 
 </details>
 
@@ -267,20 +267,22 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 
 ```mermaid
 flowchart TB
-    apps["🖥️ Windows 应用"]
-    tsf["<b>fcitx5-tsf.dll</b><br/>TSF / composition 边界"]
-    launcher["<b>fcitx5-launcher.exe</b><br/>进程监管"]
-    ui["<b>fcitx5-ui.exe</b><br/>候选窗"]
-    engine["<b>fcitx5-engine.exe</b><br/>Fcitx5 Core + addons"]
-    apps --> tsf --> launcher
-    launcher --> ui
-    launcher --> engine
+    apps["Windows 应用"]
+    tsf["fcitx5-tsf.dll<br/>TSF 文本服务"]
+    engine["fcitx5-engine.exe<br/>Fcitx5 Core 与插件"]
+    ui["fcitx5-ui.exe<br/>候选窗"]
+    launcher["fcitx5-launcher.exe<br/>进程监管"]
+    apps --> tsf
+    tsf -- 命名管道 --> engine
+    engine -- 命名管道 --> ui
+    launcher -. 启动并监管 .-> engine
+    launcher -. 启动并监管 .-> ui
 
     subgraph offpath["输入热路径之外"]
         direction LR
-        settings["⚙️ 设置"]
-        pkg["📦 软件包 / 插件"]
-        update["🔄 更新与下载"]
+        settings["设置"]
+        pkg["软件包与插件"]
+        update["更新与下载"]
     end
 ```
 

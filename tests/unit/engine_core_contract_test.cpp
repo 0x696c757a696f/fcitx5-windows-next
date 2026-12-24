@@ -358,11 +358,16 @@ int runCorpus() {
                                 fcitx5_engine_core_accept_frame_sequence(5, 5) == 0 &&
                                 fcitx5_engine_core_accept_frame_sequence(4, 5) == 0,
                             "request ordering must accept only strictly newer ids");
-        failures += !expect(fcitx5_engine_core_key_request_timeout_ms(0, 0x41, 0) == 7500 &&
-                                fcitx5_engine_core_key_request_timeout_ms(1, 0x41, 0) == 250 &&
-                                fcitx5_engine_core_key_request_timeout_ms(42, 0x10, 0) == 2000,
+        void* session = fcitx5_engine_core_session_create();
+        const auto timeout = [session](std::uint64_t revision, std::uint32_t key) {
+            return fcitx5_engine_core_session_key_timeout_ms(session, revision, key, 0);
+        };
+        failures += !expect(timeout(0, 0x41) == 7500 && timeout(1, 0x41) == 250 &&
+                                timeout(42, 0x10) == 2000 && timeout(43, 0x41) == 2000 &&
+                                timeout(44, 0x41) == 250,
                             "key request deadline policy must be 7500 ms cold, 250 ms warm and "
-                            "2000 ms for a switch key");
+                            "2000 ms for a switch key and the key after it");
+        fcitx5_engine_core_session_destroy(session);
     }
 
     // E5-1: snapshot/status canonicalization.

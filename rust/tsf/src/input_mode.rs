@@ -41,7 +41,8 @@ const MENU_TOGGLE: usize = 1;
 const MENU_SETTINGS: usize = 2;
 /// Menu command of the input method's first own entry.
 const MENU_STATUS_BASE: usize = 0x100;
-const KEYBOARD_GLYPH: &str = "英";
+/// Letters as typed. "A" needs no knowledge of Chinese and fits every Latin layout.
+const KEYBOARD_GLYPH: &str = "A";
 const CHINESE_GLYPH: &str = "中";
 /// Shown while the engine cannot be reached and keys pass through untouched.
 const UNAVAILABLE_GLYPH: &str = "!";
@@ -128,11 +129,10 @@ impl InputModeStatus {
         }
     }
 
-    /// One glyph for a 16-pixel icon, read the way Windows' own indicator
-    /// is: 英 for keyboard layouts and Latin modes, 中 for every input method
-    /// that writes Chinese characters. Which method or schema is active is in
-    /// the tooltip, the menu and the hint beside the caret, not in sixteen
-    /// pixels. Other scripts keep the engine's own short label (あ, 한).
+    /// One glyph for a 16-pixel icon: A for keyboard layouts and Latin
+    /// modes, otherwise the first character of the scheme or input method
+    /// name (晨, 白, 拼, あ, 한), or two letters of a Latin name. The whole
+    /// name is in the tooltip, the menu and the hint beside the caret.
     pub fn glyph(&self) -> String {
         if self.unavailable {
             return UNAVAILABLE_GLYPH.to_owned();
@@ -140,16 +140,20 @@ impl InputModeStatus {
         if self.latin || self.id.starts_with("keyboard-") {
             return KEYBOARD_GLYPH.to_owned();
         }
+        // A name may open with a decoration ("🌟晨星"); as a one-colour glyph
+        // that is a shape nobody can read, so the first letter decides.
         let label = self.short_label.trim();
+        let label = label
+            .find(char::is_alphanumeric)
+            .map_or("", |start| &label[start..]);
         match label.chars().next() {
             None => CHINESE_GLYPH.to_owned(),
-            Some(first) if is_han(first) => CHINESE_GLYPH.to_owned(),
             Some(_) if label.is_ascii() => label.chars().take(2).collect(),
             Some(first) => first.to_string(),
         }
     }
 
-    /// What the hint beside the caret says after a switch: 英 for letters,
+    /// What the hint beside the caret says after a switch: A for letters,
     /// else the schema or input method name.
     pub fn hint_text(&self) -> String {
         if self.unavailable || self.latin || self.id.starts_with("keyboard-") {
@@ -324,12 +328,6 @@ fn load_png_icon(path: &str, size: i32) -> Option<wam::HICON> {
     }
     .ok()
     .filter(|icon| !icon.is_invalid())
-}
-
-/// Whether a character is a Chinese character (CJK unified ideographs and
-/// their first extension).
-fn is_han(character: char) -> bool {
-    matches!(character, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
 }
 
 /// The glyph's pixel height in an icon `size` pixels wide. A character
@@ -840,15 +838,17 @@ mod tests {
     }
 
     #[test]
-    fn glyph_reads_keyboards_as_english_and_chinese_methods_as_chinese() {
-        assert_eq!(status("keyboard-us", "en").glyph(), "英");
-        assert_eq!(status("pinyin", "拼").glyph(), "中");
+    fn glyph_is_a_for_keyboards_and_the_first_character_of_a_name() {
+        assert_eq!(status("keyboard-us", "en").glyph(), "A");
+        assert_eq!(status("pinyin", "拼").glyph(), "拼");
         assert_eq!(status("rime", "中州韻").glyph(), "中");
-        assert_eq!(status("rime", "白").glyph(), "中");
+        assert_eq!(status("rime", "白").glyph(), "白");
         assert_eq!(status("mozc", "あ").glyph(), "あ");
         assert_eq!(status("hangul", "한").glyph(), "한");
         assert_eq!(status("hangul", "ko").glyph(), "ko");
         assert_eq!(status("", "").glyph(), "中");
+        assert_eq!(status("rime", "🌟晨").glyph(), "晨");
+        assert_eq!(status("rime", "🌟").glyph(), "中");
     }
 
     #[test]
@@ -920,18 +920,18 @@ mod tests {
         let mut rime = status("rime", "白");
         rime.native_name = "中州韻".to_owned();
         rime.sub_mode = "白霜拼音".to_owned();
-        assert_eq!(rime.glyph(), "中");
+        assert_eq!(rime.glyph(), "白");
         assert_eq!(rime.hint_text(), "白霜拼音");
         assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 白霜拼音");
         rime.latin = true;
         rime.sub_mode = "西文模式".to_owned();
-        assert_eq!(rime.glyph(), "英");
-        assert_eq!(rime.hint_text(), "英");
+        assert_eq!(rime.glyph(), "A");
+        assert_eq!(rime.hint_text(), "A");
         assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 西文模式");
         let mut pinyin = status("pinyin", "拼");
         pinyin.native_name = "拼音".to_owned();
         assert_eq!(pinyin.hint_text(), "拼音");
-        assert_eq!(status("keyboard-us", "en").hint_text(), "英");
+        assert_eq!(status("keyboard-us", "en").hint_text(), "A");
     }
 
     #[test]

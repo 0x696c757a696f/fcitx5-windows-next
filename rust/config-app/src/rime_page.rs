@@ -579,7 +579,7 @@ impl RimePage {
             ctx.request_pick_files(
                 PickDialog::new()
                     .title(title)
-                    .filter(filter, &["yaml", "txt", "zip", "lua", "gram"]),
+                    .filter(filter, &["yaml", "txt", "zip", "lua", "gram", "ico"]),
                 move |picked| {
                     if let Some(files) = picked.filter(|files| !files.is_empty()) {
                         self.import(files, &locale);

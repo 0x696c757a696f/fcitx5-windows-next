@@ -17,6 +17,11 @@ switches:
   - name: traditionalization
     reset: 0
     states: [简体, 繁体]
+  # The same switch under a second name, as schemes written for several
+  # front ends have it. The menu shows it once.
+  - name: transcription
+    reset: 0
+    states: [简体, 繁体]
 
 engine:
   processors:
@@ -38,6 +43,7 @@ engine:
     - punct_translator
     - script_translator
     - lua_translator@fcitx_windows_lua_probe
+    - lua_translator@fcitx_windows_gc_probe
 
 speller:
   alphabet: zyxwvutsrqponmlkjihgfedcba

@@ -26,6 +26,9 @@
 //!   as the profile's default input method, composes "gks" into 한
 //! * `--default-switch`       — a window switched to English by the Shift hotkey
 //!   takes the new default input method as soon as Settings changes it
+//! * `--rime-typing-cost`     — the profile's own Rime scheme typed fast for
+//!   thousands of keys: processor time per key and memory growth stay in budget
+//! * `--rime-typing-cost-plain` — the same typing, printed without a budget
 //! * `--rime-switches`        — Rime switches change by shortcut and menu, are
 //!   kept across schemes and a killed engine, and deploying is reported.
 //! * `--running-engine`       — types through an engine something else started:
@@ -81,6 +84,8 @@ struct Flags {
     first_run_rime: bool,
     rime_lua: bool,
     rime_default_schema: bool,
+    rime_typing_cost: bool,
+    rime_typing_cost_plain: bool,
     rime_switches: bool,
     rime_scroll: bool,
     typing_fuzz: bool,
@@ -113,6 +118,8 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--hangul" => flags.hangul = true,
             "--default-switch" => flags.default_switch = true,
             "--rime-default-schema" => flags.rime_default_schema = true,
+            "--rime-typing-cost" => flags.rime_typing_cost = true,
+            "--rime-typing-cost-plain" => flags.rime_typing_cost_plain = true,
             "--rime-switches" => flags.rime_switches = true,
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
@@ -578,6 +585,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.default_switch {
         return run_default_switch_main(engine_path);
     }
+    if flags.rime_typing_cost || flags.rime_typing_cost_plain {
+        return run_rime_typing_cost_main(engine_path, flags.rime_typing_cost);
+    }
     if flags.rime_default_schema {
         return run_rime_default_schema_main(engine_path);
     }
@@ -631,6 +641,10 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     }
     if flags.rime_scroll {
         run_rime_scroll(&mut client)?;
+    }
+    if flags.typing_fuzz || flags.rime_lua {
+        let scenario = if flags.rime_lua { "rime" } else { "pinyin" };
+        run_typing_cost(&mut client, process.child.id(), scenario, 5)?;
     }
     if flags.typing_fuzz {
         run_typing_fuzz_reconnect(&identity, engine_path)?;
@@ -747,11 +761,26 @@ fn run_chttrans(client: &mut EngineClient) -> Result<(), String> {
             utf8(&committed.commit)
         ));
     }
+    let shown = |client: &mut EngineClient| -> Result<Vec<String>, String> {
+        let area = client
+            .status_area(conversion_context)
+            .map_err(|step| format!("chttrans status: {step}"))?;
+        Ok(area.states.into_iter().map(|state| state.text).collect())
+    };
+    let traditional = shown(client)?;
     let restore = client
         .process_key(conversion_context, b'F' as u32, conversion_flags, 0)
         .ok_or("chttrans restore transport failed")?;
     if !restore.handled {
         return Err("chttrans restore hotkey was not handled".to_owned());
+    }
+    // The indicator names the script, the punctuation and the width, and
+    // follows the change.
+    let simplified = shown(client)?;
+    if traditional.len() != 3 || simplified.len() != 3 || traditional == simplified {
+        return Err(format!(
+            "the indicator shows {traditional:?}, then {simplified:?}"
+        ));
     }
     Ok(())
 }
