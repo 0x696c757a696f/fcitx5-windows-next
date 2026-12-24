@@ -50,8 +50,8 @@ Everything is on the **Appearance** page, and the preview at its top follows eac
 
 ## The taskbar icon
 
-The input area of the taskbar shows the current state: 中 for a Chinese input method, 英 for English, and the input method's own mark for Japanese, Korean and others. An input method or Rime scheme that brings its own icon shows that icon instead. The icon is drawn for the scaling of the display the taskbar is on.
+The input area of the taskbar shows the current state: 中 for a Chinese input method, A for English, and the input method's own mark for Japanese, Korean and others. An input method or Rime scheme that brings its own icon shows that icon instead. The icon is drawn for the scaling of the display the taskbar is on.
 
 - Click the icon to switch between Chinese and English. Right-click it to change the Rime scheme, redeploy, sync or open Settings.
 - Hover over it to see the name of the input method and scheme.
-- After you switch mode or scheme with a key or the menu, a small hint appears beside the caret for about a second, reading 英 or the scheme name. It does not appear when you switch windows. Turn it off under **Settings → General → Switch hint** if you do not want it.
+- After you switch mode or scheme with a key or the menu, a small hint appears beside the caret for about a second, reading A or the scheme name. It does not appear when you switch windows. Turn it off under **Settings → General → Switch hint** if you do not want it.

@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(after.change_text(&busy), None);
         let mut latin = after.clone();
         latin.latin = true;
-        assert_eq!(latin.change_text(&after).as_deref(), Some("英"));
+        assert_eq!(latin.change_text(&after).as_deref(), Some("A"));
         assert_eq!(latin.tooltip(), "Fcitx5 · 中州韻 · 白霜拼音");
     }
 
