@@ -28,6 +28,7 @@
 //!   takes the new default input method as soon as Settings changes it
 //! * `--rime-typing-cost`     — the profile's own Rime scheme typed fast for
 //!   thousands of keys: processor time per key and memory growth stay in budget
+//! * `--rime-typing-cost-plain` — the same typing, printed without a budget
 //! * `--rime-switches`        — Rime switches change by shortcut and menu, are
 //!   kept across schemes and a killed engine, and deploying is reported.
 //! * `--running-engine`       — types through an engine something else started:
@@ -84,6 +85,7 @@ struct Flags {
     rime_lua: bool,
     rime_default_schema: bool,
     rime_typing_cost: bool,
+    rime_typing_cost_plain: bool,
     rime_switches: bool,
     rime_scroll: bool,
     typing_fuzz: bool,
@@ -117,6 +119,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--default-switch" => flags.default_switch = true,
             "--rime-default-schema" => flags.rime_default_schema = true,
             "--rime-typing-cost" => flags.rime_typing_cost = true,
+            "--rime-typing-cost-plain" => flags.rime_typing_cost_plain = true,
             "--rime-switches" => flags.rime_switches = true,
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
@@ -582,8 +585,8 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.default_switch {
         return run_default_switch_main(engine_path);
     }
-    if flags.rime_typing_cost {
-        return run_rime_typing_cost_main(engine_path);
+    if flags.rime_typing_cost || flags.rime_typing_cost_plain {
+        return run_rime_typing_cost_main(engine_path, flags.rime_typing_cost);
     }
     if flags.rime_default_schema {
         return run_rime_default_schema_main(engine_path);

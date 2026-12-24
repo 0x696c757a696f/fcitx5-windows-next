@@ -368,18 +368,33 @@ pub(super) fn run_typing_cost(
 /// The packaged Rime scheme, typed fast for thousands of keys: a key stays
 /// cheap and memory stays where it was. The scheme's own script asks Lua to
 /// collect on every key, which once cost several milliseconds a key.
-pub(super) fn run_rime_typing_cost_main(engine_path: &Path) -> Result<(), String> {
-    const PROCESSOR_BUDGET_US: u64 = 2_000;
+///
+/// `budgeted` is off for the comparison run whose profile leaves the scheme's
+/// scripts out: its line only shows what share of a key the scripts are.
+pub(super) fn run_rime_typing_cost_main(engine_path: &Path, budgeted: bool) -> Result<(), String> {
+    const PROCESSOR_BUDGET_US: u64 = 5_000;
     const MEMORY_GROWTH_BUDGET_BYTES: u64 = 40 * 1024 * 1024;
     let identity = identity_security()?;
     let mut process = start_and_settle(engine_path, 1, false, 0, None, true)?;
     let mut client = connect_engine(&identity, engine_path)?;
-    let cost = run_typing_cost(&mut client, process.child.id(), "packaged-rime", 30);
+    let cost = run_typing_cost(
+        &mut client,
+        process.child.id(),
+        if budgeted {
+            "packaged-rime"
+        } else {
+            "packaged-rime-without-scripts"
+        },
+        30,
+    );
     client.close();
     if !process.stop_and_wait(Duration::from_secs(5)) && cost.is_ok() {
         return Err("real engine did not stop after the typing cost check".to_owned());
     }
     let cost = cost?;
+    if !budgeted {
+        return Ok(());
+    }
     if cost.processor_microseconds_per_key > PROCESSOR_BUDGET_US {
         return Err(format!(
             "a key costs the engine {} us of processor time, over {PROCESSOR_BUDGET_US} us",

@@ -322,6 +322,36 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
         'typing-cost-' + [guid]::NewGuid().ToString('N'), 'Process')
       & $typingClient $packagedEngine --rime-typing-cost
       if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme is over budget.' }
+      # The same typing without the scheme's Lua scripts, to show their share.
+      $plain = Start-RimeInScratchProfile {
+        param($Profile)
+        [IO.File]::WriteAllText((Join-Path $Profile 'rime_frost.custom.yaml'), @'
+patch:
+  engine/processors:
+    - ascii_composer
+    - recognizer
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  engine/translators:
+    - punct_translator
+    - script_translator
+    - table_translator@custom_phrase
+    - table_translator@melt_eng
+    - table_translator@cn_en
+  engine/filters:
+    - simplifier@emoji
+    - simplifier@traditionalize
+    - uniquifier
+'@)
+      }
+      $scratchRoots += $plain.Root
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $plain.Root, 'Process')
+      & $typingClient $packagedEngine --rime-typing-cost-plain
+      if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme without scripts failed.' }
     } finally {
       [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE', $savedNamespace, 'Process')
     }
