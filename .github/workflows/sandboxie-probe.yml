@@ -16,12 +16,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build client
-        run: |
-          ./tools/prepare-package-dependencies.ps1
-          $env:RUSTC_WRAPPER = ''
-          cargo build --release -p fcitx5-ipc-client --bin engine_e2e --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) { throw 'build' }
       - name: Install both
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,77 +32,29 @@ jobs:
           Start-Sleep 5
           Get-Service Sbie* | Format-Table -AutoSize
           Get-ChildItem 'C:\Program Files\Sandboxie*' | Select-Object Name | Out-Host
-      - name: Probe
+      - name: Type
         run: |
           $sbie = (Get-ChildItem 'C:\Program Files\Sandboxie*\Start.exe')[0].DirectoryName
-          $w = 'C:\probe'; New-Item -ItemType Directory $w, "$w\data" | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/engine_e2e.exe $w
-          $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe)[0].FullName
-          $env:FCITX_USER_DATA_ROOT = "$w\data"
-          $env:FCITX5_TEST_NAMESPACE = 'sbx'
-          $env:FCITX5_RELEASE_GENERATION = (Get-Item $engine).Directory.Parent.Name
-          $before = [IO.Directory]::GetFiles('\\.\pipe\')
-          $ep = Start-Process $engine -PassThru -WindowStyle Hidden -RedirectStandardError "$w\engine.log"
-          Start-Sleep 6
-          $new = [IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -notin $before -and $_ -match 'fcitx' }
-          $new | Out-Host
-          $pipe = ($new | Select-Object -First 1) -replace '^\\\\\.\\pipe\\', ''
-          & "$w\engine_e2e.exe" $engine --running-engine; Write-Host "outside: exit $LASTEXITCODE"
-          Set-Content "$w\in.ps1" -Encoding utf8BOM -Value @"
-          param([string] `$log)
-          `$ErrorActionPreference = 'Continue'
-          & {
-            whoami.exe /user /groups | Select-String 'S-1-5-21|S-1-5-7|S-1-16'
-            Write-Output "USER `$env:USERNAME env `$env:FCITX5_TEST_NAMESPACE"
-            try {
-              `$c = [IO.Pipes.NamedPipeClientStream]::new('.', '$pipe', 'InOut'); `$c.Connect(2000); 'pipe: connected'; `$c.Dispose()
-            } catch { "pipe: `$(`$_.Exception.InnerException.GetType().Name) `$(`$_.Exception.InnerException.Message)" }
-            try { "engine path: `$((Get-Process -Id $($ep.Id)).Path)" } catch { "engine: `$_" }
-            & '$w\engine_e2e.exe' '$engine' --running-engine 2>&1 | ForEach-Object { "`$_" }
-            "e2e exit `$LASTEXITCODE"
-          } *> `$log
-          Start-Sleep 6
-          "@
-          Add-Type -TypeDefinition @'
-          using System; using System.Runtime.InteropServices; using System.Security.Principal;
-          public static class Tok {
-            [DllImport("kernel32", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool b, uint p);
-            [DllImport("advapi32", SetLastError=true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
-            public static string Of(uint pid) {
-              IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "OpenProcess " + Marshal.GetLastWin32Error();
-              IntPtr t; if (!OpenProcessToken(p, 8, out t)) return "OpenProcessToken " + Marshal.GetLastWin32Error();
-              using (var i = new WindowsIdentity(t)) return i.User + " restricted? groups=" + i.Groups.Count;
-            }
-          }
-          '@
-          $np = '\Device\NamedPipe\' + $pipe
-          $boxes = [ordered]@{
-            H = @("OpenPipePath=$np", 'AnonymousLogon=n', 'NoUntrustedToken=y')
-            I = @("OpenPipePath=$np", 'AnonymousLogon=n', 'KeepTokenIntegrity=y')
-            J = @("OpenPipePath=$np", 'UnrestrictedToken=y')
-            K = @("OpenPipePath=$np", 'UnrestrictedToken=y', 'AnonymousLogon=n', 'KeepTokenIntegrity=y')
-            L = @("OpenPipePath=$np", 'AnonymousLogon=n', 'NoUntrustedToken=y', 'ReplicateToken=y')
-            F = @("OpenPipePath=$np", 'NoSecurityIsolation=y')
-          }
+          $pipe = 'OpenPipePath=\Device\NamedPipe\Fcitx5WindowsNext.stable.v2.*'
+          $boxes = [ordered]@{ None = @('UnrestrictedToken=y'); Plain = @($pipe); Typing = @($pipe, 'UnrestrictedToken=y') }
           $ini = @('[GlobalSettings]', 'FileRootPath=\??\C:\Sandbox\%SANDBOX%', '')
-          foreach ($b in $boxes.Keys) { $ini += "[$b]", 'Enabled=y', 'ConfigLevel=9', "OpenFilePath=$w\", 'BoxNameTitle=n'; $ini += $boxes[$b]; $ini += '' }
+          foreach ($b in $boxes.Keys) { $ini += "[$b]", 'Enabled=y', 'ConfigLevel=9', 'BoxNameTitle=n'; $ini += $boxes[$b]; $ini += '' }
           Set-Content C:\Windows\Sandboxie.ini -Value $ini -Encoding unicode
           & "$sbie\Start.exe" /reload; Start-Sleep 3
-          foreach ($b in $boxes.Keys) {
-            Write-Host "=== $b $($boxes[$b] -join ' | ')"
-            $log = "$w\$b.log"
-            $s = Start-Process "$sbie\Start.exe" -PassThru -ArgumentList "/box:$b", '/silent', '/hide_window', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$w\in.ps1", $log
-            $seen = $false
-            for ($i = 0; $i -lt 60; $i++) {
-              Start-Sleep 1
-              if (-not $seen) {
-                $q = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -like "*$b.log*"
-                if ($q) { $seen = $true; Write-Host "token seen from outside: $([Tok]::Of($q[0].ProcessId))" }
-              }
-              if ((Test-Path $log) -and (Get-Content $log -Raw) -match 'e2e exit') { break }
-            }
-            if (Test-Path $log) { Get-Content $log } else { Write-Host 'no log' }
-            & "$sbie\Start.exe" "/box:$b" /terminate
+          Set-Content "$env:RUNNER_TEMP/c.toml" -Encoding utf8NoBOM -Value "format_version = 1`n[input_methods]`nenabled = [`"pinyin`"]`ndefault = `"pinyin`""
+          & "C:\Fcitx5\bin\fcitx5-control.exe" --apply-config "$env:RUNNER_TEMP/c.toml"
+          Start-Process C:\Fcitx5\bin\fcitx5-launcher.exe -ArgumentList '--background'
+          Start-Sleep 10
+          & "C:\Fcitx5\bin\fcitx5-control.exe" --status
+          $source = Get-Content tools/test-app-typing.ps1 -Raw
+          foreach ($b in 'Typing', 'Plain') {
+            Write-Host "=== $b"
+            $text = $source.Replace('$start = New-Object Diagnostics.ProcessStartInfo `', "`$start = New-Object Diagnostics.ProcessStartInfo '$sbie\Start.exe', ('/box:$b /silent ' + (@(")
+            $text = $text.Replace('-File `"$windowScript`" $Kind"' + "`n", '-File `"$windowScript`" $Kind") -join '' ''))' + "`n")
+            $text = $text.Replace('Start-Process $path -ArgumentList @(', "Start-Process '$sbie\Start.exe' -ArgumentList @('/box:$b', '/silent', `"```"`$path```"`", ")
+            Set-Content tools/box-typing.ps1 $text -Encoding utf8BOM
+            Select-String -Path tools/box-typing.ps1 -Pattern 'Start.exe' -Context 0,4 | Out-Host
+            $only = if ($b -eq 'Typing') { 'WPF text box', 'Win32 text box', '32-bit text box', 'Chromium (chrome)' } else { 'WPF text box' }
+            try { ./tools/box-typing.ps1 -Browser 'C:\Program Files\Google\Chrome\Application\chrome.exe' -Only $only } catch { Write-Host "RESULT $b $_" }
+            & "$sbie\Start.exe" /box:$b /terminate
           }
-          Write-Host '=== engine'; Get-Content "$w\engine.log" -Tail 20
-          if (-not $ep.HasExited) { $ep.Kill() }
