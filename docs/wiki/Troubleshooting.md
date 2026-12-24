@@ -28,6 +28,20 @@ Some anti-cheat systems reject modules without an Authenticode signature. The ga
 **No candidate window in a fullscreen game.**
 Another process draws the candidate window and cannot draw over exclusive fullscreen. Switch the game to borderless windowed mode.
 
+## Sandboxie
+
+**No Chinese in a program that runs in a sandbox.**
+By default the sandbox keeps the program away from the input engine, which runs outside. Make a separate sandbox for programs you trust, open its settings in Sandboxie-Plus, choose **Edit ini Section** and add:
+
+```ini
+OpenPipePath=\Device\NamedPipe\Fcitx5WindowsNext.stable.v2.*
+UnrestrictedToken=y
+```
+
+Then close the programs in that sandbox and start them again. The first line opens only the connection to Fcitx5. The second keeps your Windows identity in the sandbox, because the engine only accepts the signed-in user; files and the registry stay redirected, but the sandbox protects less. Do not use it for programs you do not trust.
+
+Tested with Chrome in Sandboxie Classic. Choose candidates with the keyboard; choosing them with the mouse has not been tested in a sandbox.
+
 ## Plugins and Rime
 
 **The plugin list does not refresh, or a download fails.**
