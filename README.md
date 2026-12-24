@@ -267,20 +267,22 @@ These pages are also published to this repository's [Wiki](https://github.com/0x
 
 ```mermaid
 flowchart TB
-    apps["🖥️ Windows apps"]
-    tsf["<b>fcitx5-tsf.dll</b><br/>TSF / composition boundary"]
-    launcher["<b>fcitx5-launcher.exe</b><br/>process supervisor"]
-    ui["<b>fcitx5-ui.exe</b><br/>candidate window"]
-    engine["<b>fcitx5-engine.exe</b><br/>Fcitx5 Core + addons"]
-    apps --> tsf --> launcher
-    launcher --> ui
-    launcher --> engine
+    apps["Windows apps"]
+    tsf["fcitx5-tsf.dll<br/>TSF text service"]
+    engine["fcitx5-engine.exe<br/>Fcitx5 Core and addons"]
+    ui["fcitx5-ui.exe<br/>candidate window"]
+    launcher["fcitx5-launcher.exe<br/>process supervisor"]
+    apps --> tsf
+    tsf -- named pipe --> engine
+    engine -- named pipe --> ui
+    launcher -. starts and supervises .-> engine
+    launcher -. starts and supervises .-> ui
 
     subgraph offpath["Outside the typing path"]
         direction LR
-        settings["⚙️ Settings"]
-        pkg["📦 Packages / plugins"]
-        update["🔄 Updates and downloads"]
+        settings["Settings"]
+        pkg["Packages and plugins"]
+        update["Updates and downloads"]
     end
 ```
 

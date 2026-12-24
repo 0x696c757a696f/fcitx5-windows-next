@@ -267,20 +267,22 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 
 ```mermaid
 flowchart TB
-    apps["🖥️ Windows 应用"]
-    tsf["<b>fcitx5-tsf.dll</b><br/>TSF / composition 边界"]
-    launcher["<b>fcitx5-launcher.exe</b><br/>进程监管"]
-    ui["<b>fcitx5-ui.exe</b><br/>候选窗"]
-    engine["<b>fcitx5-engine.exe</b><br/>Fcitx5 Core + addons"]
-    apps --> tsf --> launcher
-    launcher --> ui
-    launcher --> engine
+    apps["Windows 应用"]
+    tsf["fcitx5-tsf.dll<br/>TSF 文本服务"]
+    engine["fcitx5-engine.exe<br/>Fcitx5 Core 与插件"]
+    ui["fcitx5-ui.exe<br/>候选窗"]
+    launcher["fcitx5-launcher.exe<br/>进程监管"]
+    apps --> tsf
+    tsf -- 命名管道 --> engine
+    engine -- 命名管道 --> ui
+    launcher -. 启动并监管 .-> engine
+    launcher -. 启动并监管 .-> ui
 
     subgraph offpath["输入热路径之外"]
         direction LR
-        settings["⚙️ 设置"]
-        pkg["📦 软件包 / 插件"]
-        update["🔄 更新与下载"]
+        settings["设置"]
+        pkg["软件包与插件"]
+        update["更新与下载"]
     end
 ```
 

@@ -9,9 +9,11 @@ flowchart TB
     launcher["fcitx5-launcher.exe<br/>process supervisor"]
     ui["fcitx5-ui.exe<br/>candidate window"]
     engine["fcitx5-engine.exe<br/>Fcitx5 Core + addons"]
-    apps --> tsf --> launcher
-    launcher --> ui
-    launcher --> engine
+    apps --> tsf
+    tsf -- named pipe --> engine
+    engine -- named pipe --> ui
+    launcher -. starts and supervises .-> engine
+    launcher -. starts and supervises .-> ui
 
     subgraph offpath["Outside the typing path"]
         direction LR
