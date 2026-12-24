@@ -28,6 +28,10 @@ pub(super) fn current_runtime_generation() -> String {
 }
 
 pub(super) fn process_image_path(process_id: u32) -> Option<String> {
+    process_image_path_as(process_id, 0)
+}
+
+pub(super) fn process_image_path_as(process_id: u32, flags: u32) -> Option<String> {
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 
     if process_id == 0 {
@@ -43,7 +47,7 @@ pub(super) fn process_image_path(process_id: u32) -> Option<String> {
     let mut length = path.len() as u32;
     // SAFETY: `handle` is valid and `path` is writable storage for `length`
     // UTF-16 code units. Windows updates `length` with the written count.
-    let ok = unsafe { QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut length) };
+    let ok = unsafe { QueryFullProcessImageNameW(handle, flags, path.as_mut_ptr(), &mut length) };
     // SAFETY: `handle` was returned by OpenProcess above.
     unsafe {
         CloseHandle(handle);

@@ -5,6 +5,10 @@
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
+fn process_image_path_native(process_id: u32) -> Option<String> {
+    process_image_path_as(process_id, 1)
+}
+
 fn note(step: String) {
     use std::io::Write;
     let error = std::io::Error::last_os_error();
@@ -62,6 +66,20 @@ pub(super) fn verify_pipe_server_peer(
     let mut server_user_sid = vec![0_u16; query.user_sid_len];
     let mut server_executable_path = vec![0_u16; query.executable_path_len];
     let mut server_final_path = vec![0_u16; query.executable_final_path_len];
+    let native = process_image_path_native(server_process_id);
+    note(format!(
+        "native {native:?} opens {:?}",
+        native.as_ref().map(|p| {
+            let wide: Vec<u16> = p.encode_utf16().collect();
+            executable_file_identity_owned(&wide).map(|(i, f)| {
+                (
+                    i.file_index_low,
+                    i.contains_reparse_point,
+                    String::from_utf16_lossy(&f),
+                )
+            })
+        })
+    ));
     note(format!(
         "query {} {} {} {} {}",
         query.status,

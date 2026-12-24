@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         folder: ['D:\\a\\fcitx5-windows-next\\fcitx5-windows-next\\out\\installer-upgrade\\Fcitx5']
         engine: [pinyin]
     runs-on: windows-2022
@@ -61,7 +61,7 @@ jobs:
           Get-Volume | Format-Table DriveLetter, FileSystem, DriveType, Size, UniqueId | Out-Host
           mountvol | Out-Host; subst | Out-Host
           $failed = 0
-          foreach ($n in 1..4) {
+          foreach ($n in 1..2) {
             try { ./tools/test-app-typing.ps1 -Only 'Store app' } catch { Write-Host "RESULT ${n}: $_"; $failed++ }
             Get-Content "$env:LOCALAPPDATA/Packages/Fcitx5.TextBoxTest*/LocalState/trace.txt" | Select-String 'peer |verify' | Select-Object -Last 12 | ForEach-Object { Write-Host "T $_" }
             Remove-Item "$env:LOCALAPPDATA/Packages/Fcitx5.TextBoxTest*/LocalState/trace.txt"
@@ -71,4 +71,4 @@ jobs:
               Start-Process '${{ matrix.folder }}\bin\fcitx5-launcher.exe' -ArgumentList '--background'; Start-Sleep 8
             }
           }
-          Write-Host "FAILED $failed of 4"
+          Write-Host "FAILED $failed of 2"
