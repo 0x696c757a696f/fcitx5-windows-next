@@ -90,7 +90,8 @@ function Get-StableRectangle([IntPtr] $window) {
 
 function Get-Capture([string] $mode, [hashtable] $layout, [Drawing.Color] $backdropColor,
     [string] $demo = '--demo') {
-  $config = "format_version = 1`n`n[appearance]`nmode = `"$mode`"`ntheme = `"builtin:default`"`n`n[candidate]`n$($layout.settings)`n"
+  $theme = if ($layout.ContainsKey('theme')) { $layout.theme } else { 'default' }
+  $config = "format_version = 1`n`n[appearance]`nmode = `"$mode`"`ntheme = `"builtin:$theme`"`n`n[candidate]`n$($layout.settings)`n"
   [IO.File]::WriteAllText((Join-Path $dataRoot 'config.toml'), $config, [Text.UTF8Encoding]::new($false))
 
   $backdrop = [Windows.Forms.Form]::new()
@@ -190,6 +191,9 @@ foreach ($mode in $modes.Keys) {
     $scroll = @{ name = "scroll-$direction"; settings = "layout_type = `"scroll`"`nscroll_direction = `"$direction`"" }
     (Get-Capture $mode $scroll $style.backdrop '--scroll-demo').Dispose()
   }
+  # A theme whose selection carries an accent bar, in the list layout it is made for.
+  $marked = @{ name = 'fluent'; theme = 'fluent'; settings = 'layout_type = "stacked"' }
+  (Get-Capture $mode $marked $style.backdrop).Dispose()
 }
 Remove-Item -LiteralPath (Join-Path $dataRoot 'config.toml') -Force
 Write-Host "README candidate images written to $output"

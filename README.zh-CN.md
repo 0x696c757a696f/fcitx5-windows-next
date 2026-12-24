@@ -79,7 +79,7 @@ Windows 只看到**一个**输入法，而不是每个 addon 一个。在哪个�
 <td valign="top">
 
 ### 🎨 原生候选窗
-DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自带 12 套主题，也可以自己写。
+DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自带 13 套主题，也可以自己写。
 
 </td>
 <td valign="top">
@@ -157,11 +157,11 @@ DirectWrite 渲染，按显示器 DPI 缩放，跟随系统浅色/深色。自�
 
 ## 🎨 主题
 
-自带 12 套主题，每套都有浅色和深色两个版本，在 **设置 → 外观** 里点一下就换。
+自带 13 套主题，每套都有浅色和深色两个版本，在 **设置 → 外观** 里点一下就换。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/themes-zh-dark.png">
-  <img src="docs/assets/themes-zh-light.png" alt="12 套内置主题：默认、墨韵、蔚蓝、樱花、北境、琥珀、石墨、青瓷、朱砂、靛蓝、薰衣草、晚霞" width="100%">
+  <img src="docs/assets/themes-zh-light.png" alt="13 套内置主题：默认、墨韵、蔚蓝、樱花、北境、琥珀、石墨、青瓷、朱砂、靛蓝、薰衣草、晚霞、流畅" width="100%">
 </picture>
 
 <sub>上图按各主题的 `theme.toml` 绘制的示意图，不是窗口截图。</sub>

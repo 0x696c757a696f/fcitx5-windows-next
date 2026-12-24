@@ -2,9 +2,9 @@
 
 ## Change the theme
 
-Open **Settings → Appearance → Theme**: each theme is a small picture, and clicking one applies it; the preview at the top of the page changes at once. Twelve are built in, each with a light and a dark variant that follows **Appearance mode** (Windows by default).
+Open **Settings → Appearance → Theme**: each theme is a small picture, and clicking one applies it; the preview at the top of the page changes at once. Thirteen are built in, each with a light and a dark variant that follows **Appearance mode** (Windows by default).
 
-![The twelve built-in themes](https://raw.githubusercontent.com/0x696c757a696f/fcitx5-windows-next/main/docs/assets/themes-en-light.png)
+![The thirteen built-in themes](https://raw.githubusercontent.com/0x696c757a696f/fcitx5-windows-next/main/docs/assets/themes-en-light.png)
 
 | Theme | Character |
 | :-- | :-- |
@@ -20,6 +20,7 @@ Open **Settings → Appearance → Theme**: each theme is a small picture, and c
 | Indigo | Deep blue highlight |
 | Lavender | Light purple, large corners |
 | Sunset | Orange-red |
+| Fluent | Gray selection with a blue accent bar, after the Windows 11 look |
 
 A theme sets colors and shape only. Layout, page size and font size are yours to set in Settings; a theme cannot change them.
 
@@ -33,13 +34,15 @@ The data folder is `%LOCALAPPDATA%\Fcitx5` for an installed copy and the `data` 
 
 A theme is data only: it cannot run code and cannot contain images, URLs or file paths, and the file may be at most 512 KiB.
 
-## Bring colors from Weasel or the Fcitx5 classic UI
+## Bring colors from Weasel, the Fcitx5 classic UI or Fcitx5 macOS
 
 ```powershell
-fcitx5-control --themes-convert <path to weasel.custom.yaml or theme.conf>
+fcitx5-control --themes-convert <path to weasel.custom.yaml, theme.conf or a Fcitx5 macOS theme>
 ```
 
 Each color scheme in the file becomes a theme of its own and shows up in the Appearance page.
+
+A Fcitx5 macOS theme (a `.conf` with `[LightMode]` and `[DarkMode]`, such as those in [fcitx5-theme-collection](https://github.com/fcitx-contrib/fcitx5-theme-collection)) keeps its light and dark colors, its corner radius and its accent bar, and is named after the file. Background images, blur and font sizes are not carried over.
 
 ## Write your own
 
