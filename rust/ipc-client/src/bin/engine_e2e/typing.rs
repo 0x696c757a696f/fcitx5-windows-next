@@ -294,3 +294,54 @@ pub(super) fn run_key_repeat(client: &mut EngineClient) -> Result<u64, String> {
     );
     Ok(last_epoch)
 }
+
+/// Types a hundred words at full speed and prints what a key costs the
+/// engine in processor time, which is what a fast typist pays for.
+pub(super) fn run_typing_cost(
+    client: &mut EngineClient,
+    engine_process_id: u32,
+    scenario: &str,
+) -> Result<(), String> {
+    const WORDS: [&str; 20] = [
+        "jintian", "tianqi", "zhende", "henhao", "women", "yiqi", "qu", "gongyuan", "sanbu",
+        "ranhou", "huijia", "chifan", "shurufa", "ceshi", "xingneng", "youhua", "zhongguo",
+        "renmin", "diannao", "chengxu",
+    ];
+    const ROUNDS: u32 = 5;
+    let context = 0x4350_5543_4F53_5400_u64;
+    let cpu = || {
+        process_cpu_time_100ns(engine_process_id)
+            .map(|(kernel, user)| (kernel + user) / 10)
+            .ok_or("engine processor time is unavailable")
+    };
+    let before = cpu()?;
+    let started = Instant::now();
+    let mut keys = 0_u64;
+    for _ in 0..ROUNDS {
+        for word in WORDS {
+            for letter in word.bytes() {
+                client
+                    .process_key(context, u32::from(letter.to_ascii_uppercase()), 0, 0)
+                    .ok_or_else(|| format!("typing cost: no answer while typing {word}"))?;
+                keys += 1;
+            }
+            let committed = client
+                .process_key(context, VK_SPACE, 0, 0)
+                .ok_or_else(|| format!("typing cost: no answer committing {word}"))?;
+            keys += 1;
+            if !committed.preedit.is_empty() {
+                client
+                    .process_key(context, VK_ESCAPE, 0, 0)
+                    .ok_or("typing cost: no answer to Escape")?;
+            }
+        }
+    }
+    let wall = started.elapsed().as_micros() as u64;
+    let spent = cpu()?.saturating_sub(before);
+    println!(
+        "typing-cost scenario={scenario} keys={keys} engine-cpu-us-per-key={} wall-us-per-key={}",
+        spent / keys,
+        wall / keys
+    );
+    Ok(())
+}
