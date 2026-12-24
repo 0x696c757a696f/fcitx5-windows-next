@@ -94,6 +94,47 @@ jobs:
             if ($text -match '^[0-9]+$') { return [uint64]$text }
             return $null
           }
+          function Get-Exports([string] $path) {
+            $bytes = [IO.File]::ReadAllBytes($path)
+            $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+            $sections = [BitConverter]::ToUInt16($bytes, $pe + 6)
+            $optional = [BitConverter]::ToUInt16($bytes, $pe + 20)
+            $table = $pe + 24 + $optional
+            $offsetOf = {
+              param([uint32] $rva)
+              for ($i = 0; $i -lt $sections; $i++) {
+                $at = $table + 40 * $i
+                $start = [BitConverter]::ToUInt32($bytes, $at + 12)
+                $size = [Math]::Max([BitConverter]::ToUInt32($bytes, $at + 8), [BitConverter]::ToUInt32($bytes, $at + 16))
+                if ($rva -ge $start -and $rva -lt $start + $size) {
+                  return [int]($rva - $start + [BitConverter]::ToUInt32($bytes, $at + 20))
+                }
+              }
+              return -1
+            }
+            $directory = & $offsetOf ([BitConverter]::ToUInt32($bytes, $pe + 24 + 112))
+            $result = [Collections.Generic.List[object]]::new()
+            if ($directory -lt 0) { return $result }
+            $count = [BitConverter]::ToUInt32($bytes, $directory + 24)
+            $functions = & $offsetOf ([BitConverter]::ToUInt32($bytes, $directory + 28))
+            $names = & $offsetOf ([BitConverter]::ToUInt32($bytes, $directory + 32))
+            $ordinals = & $offsetOf ([BitConverter]::ToUInt32($bytes, $directory + 36))
+            for ($i = 0; $i -lt $count; $i++) {
+              $nameAt = & $offsetOf ([BitConverter]::ToUInt32($bytes, $names + 4 * $i))
+              $end = [Array]::IndexOf($bytes, [byte]0, $nameAt)
+              $ordinal = [BitConverter]::ToUInt16($bytes, $ordinals + 2 * $i)
+              $result.Add([pscustomobject]@{
+                  Rva = [uint64][BitConverter]::ToUInt32($bytes, $functions + 4 * $ordinal)
+                  Name = [Text.Encoding]::ASCII.GetString($bytes, $nameAt, $end - $nameAt) })
+            }
+            return @($result | Sort-Object Rva)
+          }
+          $systemExports = @{
+            'ntdll.dll' = Get-Exports 'C:\Windows\System32\ntdll.dll'
+            'ntoskrnl.exe' = Get-Exports 'C:\Windows\System32\ntoskrnl.exe'
+            'ucrtbase.dll' = Get-Exports 'C:\Windows\System32\ucrtbase.dll'
+          }
+          Write-Host "exports ntdll=$($systemExports['ntdll.dll'].Count) ntoskrnl=$($systemExports['ntoskrnl.exe'].Count)"
           foreach ($case in @(@{ Name = 'scripts'; Patch = $scripts }, @{ Name = 'plain'; Patch = $plain })) {
             $root = Join-Path $env:RUNNER_TEMP ("profile-" + $case.Name)
             New-Item -ItemType Directory -Force -Path (Join-Path $root 'Fcitx5/rime') | Out-Null
@@ -185,6 +226,23 @@ jobs:
             Write-Host "case=$($case.Name) engine-samples=$total"
             $byModule.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 25 |
               ForEach-Object { Write-Host ("module {0} {1}" -f $_.Value, $_.Key) }
+            $byName = @{}
+            foreach ($entry in $bySpot.GetEnumerator()) {
+              $module, $offsetText = $entry.Key -split '\+', 2
+              $exports = $systemExports[$module]
+              if (-not $exports) { continue }
+              $offset = [Convert]::ToUInt64($offsetText, 16) + 32
+              $name = '?'
+              $low = 0; $high = $exports.Count - 1
+              while ($low -le $high) {
+                $middle = [int](($low + $high) / 2)
+                if ($exports[$middle].Rva -le $offset) { $name = $exports[$middle].Name; $low = $middle + 1 } else { $high = $middle - 1 }
+              }
+              $key = "$module!$name"
+              $byName[$key] = $entry.Value + [int]$byName[$key]
+            }
+            $byName.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 45 |
+              ForEach-Object { Write-Host ("system {0} {1}" -f $_.Value, $_.Key) }
             $bySpot.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 220 |
               ForEach-Object { Write-Host ("spot {0} {1}" -f $_.Value, $_.Key) }
           }
