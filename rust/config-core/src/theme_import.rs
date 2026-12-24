@@ -29,13 +29,16 @@ pub struct ImportedTheme {
     pub warnings: Vec<String>,
 }
 
-/// Converts the color schemes of a Rime/Weasel file (`preset_color_schemes`) or one Fcitx5
-/// classic UI `theme.conf`.
+/// Converts the color schemes of a Rime/Weasel file (`preset_color_schemes`), one Fcitx5
+/// classic UI `theme.conf`, or one Fcitx5 macOS theme (`[LightMode]` / `[DarkMode]`).
+///
+/// `source_name` names a theme whose file carries no name of its own, usually the file name
+/// without its extension.
 ///
 /// # Errors
 ///
 /// Returns why nothing could be converted.
-pub fn convert_color_schemes(text: &str) -> Result<Vec<ImportedTheme>, String> {
+pub fn convert_color_schemes(text: &str, source_name: &str) -> Result<Vec<ImportedTheme>, String> {
     if text.len() > MAX_THEME_IMPORT_BYTES {
         return Err("the file is larger than 1 MiB".to_owned());
     }
@@ -44,12 +47,15 @@ pub fn convert_color_schemes(text: &str) -> Result<Vec<ImportedTheme>, String> {
         .any(|line| line.trim().starts_with("[InputPanel"))
     {
         vec![classic_ui_theme(text)?]
+    } else if text.lines().any(|line| line.trim() == "[LightMode]") {
+        vec![macos_theme(text, source_name)?]
     } else {
         rime_themes(text)
     };
     if themes.is_empty() {
         return Err(
-            "no color scheme was found; expected Rime preset_color_schemes or a Fcitx5 theme.conf"
+            "no color scheme was found; expected Rime preset_color_schemes, a Fcitx5 theme.conf \
+             or a Fcitx5 macOS theme"
                 .to_owned(),
         );
     }
@@ -78,6 +84,10 @@ struct Scheme {
     source: &'static str,
     /// Our color name to `#RRGGBBAA`.
     colors: BTreeMap<&'static str, String>,
+    /// Colors for dark mode when the source has its own; otherwise `colors` serve both modes.
+    dark_colors: Option<BTreeMap<&'static str, String>>,
+    /// Window corner radius, when the source sets one.
+    corner_radius: Option<u8>,
 }
 
 impl Scheme {
@@ -101,10 +111,19 @@ impl Scheme {
         if !self.author.is_empty() {
             let _ = writeln!(text, "author = {}", toml_string(&self.author));
         }
-        // The source has one set of colors; it is used in both modes.
-        for mode in ["light", "dark"] {
+        if let Some(radius) = self.corner_radius {
+            let _ = writeln!(
+                text,
+                "\n[common.candidate.geometry]\ncorner_radius_dip = {radius}.0"
+            );
+        }
+        // A source with one set of colors uses it in both modes.
+        for (mode, colors) in [
+            ("light", &self.colors),
+            ("dark", self.dark_colors.as_ref().unwrap_or(&self.colors)),
+        ] {
             let _ = writeln!(text, "\n[{mode}.candidate.colors]");
-            for (key, value) in &self.colors {
+            for (key, value) in colors {
                 let _ = writeln!(text, "{key} = \"{value}\"");
             }
         }
@@ -266,6 +285,8 @@ fn rime_scheme(key: &str, values: &BTreeMap<String, String>) -> Option<Scheme> {
             .unwrap_or_default(),
         source: "Rime",
         colors,
+        dark_colors: None,
+        corner_radius: None,
     })
 }
 
@@ -300,7 +321,8 @@ fn rime_color(value: &str, format: &str) -> Option<String> {
     Some(format!("#{red:02X}{green:02X}{blue:02X}{alpha:02X}"))
 }
 
-fn classic_ui_theme(text: &str) -> Result<Scheme, String> {
+/// Reads `[Section]` / `Key=Value` text into `Section/Key` entries.
+fn ini_values(text: &str) -> BTreeMap<String, String> {
     let mut values: BTreeMap<String, String> = BTreeMap::new();
     let mut section = String::new();
     for line in text.lines().filter(|line| line.len() <= MAX_LINE_BYTES) {
@@ -316,6 +338,92 @@ fn classic_ui_theme(text: &str) -> Result<Scheme, String> {
             }
         }
     }
+    values
+}
+
+fn macos_colors(
+    values: &BTreeMap<String, String>,
+    section: &str,
+) -> Result<BTreeMap<&'static str, String>, String> {
+    let color = |key: &str| {
+        values
+            .get(&format!("{section}/{key}"))
+            .and_then(|value| css_color(value))
+    };
+    let missing = |key: &str| format!("the theme has no [{section}] {key}");
+    let background = color("PanelColor").ok_or_else(|| missing("PanelColor"))?;
+    let text = color("TextColor").ok_or_else(|| missing("TextColor"))?;
+    let selected_background = color("HighlightColor").ok_or_else(|| missing("HighlightColor"))?;
+    let selected_text = color("HighlightTextColor").unwrap_or_else(|| text.clone());
+    let mut colors = BTreeMap::new();
+    // A fully transparent border is how these themes say "no border".
+    colors.insert(
+        "border",
+        color("BorderColor")
+            .filter(|border| !border.ends_with("00"))
+            .unwrap_or_else(|| background.clone()),
+    );
+    colors.insert(
+        "label_text",
+        color("LabelColor").unwrap_or_else(|| text.clone()),
+    );
+    colors.insert(
+        "comment_text",
+        color("CommentColor").unwrap_or_else(|| text.clone()),
+    );
+    colors.insert(
+        "preedit_text",
+        color("PreeditColorPreCaret").unwrap_or_else(|| text.clone()),
+    );
+    colors.insert(
+        "selected_label_text",
+        color("HighlightLabelColor").unwrap_or_else(|| selected_text.clone()),
+    );
+    colors.insert(
+        "selected_comment_text",
+        color("HighlightCommentColor").unwrap_or_else(|| selected_text.clone()),
+    );
+    colors.insert("background", background);
+    colors.insert("candidate_text", text);
+    colors.insert("selected_background", selected_background);
+    colors.insert("selected_candidate_text", selected_text);
+    Ok(colors)
+}
+
+fn macos_theme(text: &str, source_name: &str) -> Result<Scheme, String> {
+    let values = ini_values(text);
+    let colors = macos_colors(&values, "LightMode")?;
+    let same = values
+        .get("DarkMode/SameWithLightMode")
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"));
+    let dark_colors = if same {
+        None
+    } else {
+        // A dark section that only keeps the defaults has no colors of its own.
+        macos_colors(&values, "DarkMode").ok()
+    };
+    let corner_radius = values
+        .get("Size/BorderRadius")
+        .and_then(|value| value.parse::<u8>().ok())
+        .map(|radius| radius.min(24));
+    let name = plain_text(source_name);
+    Ok(Scheme {
+        id: theme_id("macos-", if name.is_empty() { "theme" } else { &name }),
+        name: if name.is_empty() {
+            "Fcitx5 macOS theme".to_owned()
+        } else {
+            name
+        },
+        author: String::new(),
+        source: "Fcitx5 macOS",
+        colors,
+        dark_colors,
+        corner_radius,
+    })
+}
+
+fn classic_ui_theme(text: &str) -> Result<Scheme, String> {
+    let values = ini_values(text);
     let color = |keys: &[&str]| first(&values, keys).and_then(|value| css_color(value));
     let Some(background) = color(&["InputPanel/Background/Color"]) else {
         return Err(
@@ -372,6 +480,8 @@ fn classic_ui_theme(text: &str) -> Result<Scheme, String> {
             .unwrap_or_default(),
         source: "Fcitx5 classic UI",
         colors,
+        dark_colors: None,
+        corner_radius: None,
     })
 }
 
@@ -417,7 +527,7 @@ preset_color_schemes:
 
     #[test]
     fn rime_schemes_become_loadable_themes() {
-        let themes = convert_color_schemes(WEASEL).expect("two schemes convert");
+        let themes = convert_color_schemes(WEASEL, "").expect("two schemes convert");
         assert_eq!(themes.len(), 2);
         let aqua = &themes[0];
         assert_eq!(
@@ -442,7 +552,7 @@ preset_color_schemes:
     fn rime_patch_files_are_read_too() {
         let patch = "patch:\n  \"preset_color_schemes/my_dark\":\n    back_color: 0x000000\n    \
                      text_color: 0xffffff\n    hilited_candidate_back_color: 0x808080\n";
-        let themes = convert_color_schemes(patch).expect("patch scheme converts");
+        let themes = convert_color_schemes(patch, "").expect("patch scheme converts");
         assert_eq!(themes[0].id, "rime-my-dark");
     }
 
@@ -452,12 +562,53 @@ preset_color_schemes:
                     NormalColor=#ffffff\nHighlightCandidateColor=#000000\n\n\
                     [InputPanel/Background]\nColor=#202020\nBorderColor=#404040\n\n\
                     [InputPanel/Highlight]\nColor=#3daee9\n";
-        let themes = convert_color_schemes(conf).expect("theme converts");
+        let themes = convert_color_schemes(conf, "").expect("theme converts");
         assert_eq!(themes[0].id, "fcitx-plasma-dark");
         assert!(themes[0].toml.contains("background = \"#202020FF\""));
         assert!(themes[0]
             .toml
             .contains("selected_background = \"#3DAEE9FF\""));
+    }
+
+    #[test]
+    fn a_macos_theme_converts_both_modes() {
+        let conf = "[LightMode]\nOverrideDefault=True\nHighlightColor=#ebe8e3\n\
+                    HighlightTextColor=#000000\nHighlightLabelColor=#c0392b\n\
+                    PanelColor=#fbf9f4\nTextColor=#2b2b2b\nLabelColor=#999999\n\
+                    BorderColor=#e8e6e1\n\n[DarkMode]\nSameWithLightMode=False\n\
+                    HighlightColor=#333333\nHighlightTextColor=#d4af37\n\
+                    PanelColor=#1a1a1a\nTextColor=#cccccc\nBorderColor=#00000000\n\n\
+                    [Background]\nImageUrl=https://example.org/a.png\n\n\
+                    [Size]\nBorderRadius=10\n";
+        let themes = convert_color_schemes(conf, "Ink").expect("theme converts");
+        let theme = &themes[0];
+        assert_eq!(
+            (theme.id.as_str(), theme.name.as_str()),
+            ("macos-ink", "Ink")
+        );
+        let (light, dark) = theme
+            .toml
+            .split_once("[dark.candidate.colors]")
+            .expect("both modes are written");
+        assert!(light.contains("corner_radius_dip = 10.0"));
+        assert!(light.contains("background = \"#FBF9F4FF\""));
+        assert!(light.contains("selected_label_text = \"#C0392BFF\""));
+        assert!(dark.contains("background = \"#1A1A1AFF\""));
+        // The transparent border becomes the panel color.
+        assert!(dark.contains("border = \"#1A1A1AFF\""));
+        assert!(!theme.toml.contains("example.org"));
+        assert!(check_theme_text(&theme.toml, Some(&theme.id)).is_usable());
+
+        let single = "[LightMode]\nHighlightColor=#89b4fa\nPanelColor=#313244\n\
+                      TextColor=#cdd6f4\n\n[DarkMode]\nSameWithLightMode=True\n";
+        let themes = convert_color_schemes(single, "").expect("theme converts");
+        assert_eq!(themes[0].id, "macos-theme");
+        let (light, dark) = themes[0]
+            .toml
+            .split_once("[dark.candidate.colors]")
+            .expect("both modes are written");
+        assert!(light.contains("background = \"#313244FF\""));
+        assert!(dark.contains("background = \"#313244FF\""));
     }
 
     #[test]
@@ -469,9 +620,9 @@ preset_color_schemes:
                 "image",
             ),
         ] {
-            let error = convert_color_schemes(source).expect_err("must not convert");
+            let error = convert_color_schemes(source, "").expect_err("must not convert");
             assert!(error.contains(expected), "{error}");
         }
-        assert!(convert_color_schemes(&"x".repeat(MAX_THEME_IMPORT_BYTES + 1)).is_err());
+        assert!(convert_color_schemes(&"x".repeat(MAX_THEME_IMPORT_BYTES + 1), "").is_err());
     }
 }

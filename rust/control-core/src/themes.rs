@@ -161,8 +161,8 @@ pub fn control_theme_check(source: &std::path::Path) -> Result<(String, bool), &
     Ok((report, check.is_usable()))
 }
 
-/// Converts the color schemes in a Rime/Weasel file or a Fcitx5 classic UI `theme.conf` and
-/// installs each as a user theme. Returns one line per scheme.
+/// Converts the color schemes in a Rime/Weasel file, a Fcitx5 classic UI `theme.conf` or a
+/// Fcitx5 macOS theme and installs each as a user theme. Returns one line per scheme.
 ///
 /// # Errors
 ///
@@ -177,7 +177,11 @@ pub fn control_theme_convert(
     )
     .map_err(|_| "color scheme file must be a readable file of at most 1 MiB")?;
     let text = String::from_utf8(bytes).map_err(|_| "color scheme file is not UTF-8 text")?;
-    let themes = match fcitx5_config_core::convert_color_schemes(&text) {
+    let source_name = source
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let themes = match fcitx5_config_core::convert_color_schemes(&text, source_name) {
         Ok(themes) => themes,
         Err(reason) => return Ok(format!("error: {reason}\n")),
     };
