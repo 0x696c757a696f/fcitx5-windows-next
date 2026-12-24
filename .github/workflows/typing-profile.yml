@@ -143,6 +143,24 @@ jobs:
                 if ($null -ne $ip -and $null -ne $thread) { $samples.Add(@($ip, $thread)) }
               }
             }
+            $xml = Join-Path $env:RUNNER_TEMP ($case.Name + '.xml')
+            tracerpt $etl -o $xml -of XML -y | Select-Object -Last 2
+            Write-Host "xml-bytes=$((Get-Item $xml).Length)"
+            $chunk = [Text.StringBuilder]::new()
+            $shown = 0
+            foreach ($line in [IO.File]::ReadLines($xml)) {
+              [void]$chunk.Append($line)
+              if ($line -notmatch '</Event>') { continue }
+              $event = $chunk.ToString()
+              [void]$chunk.Clear()
+              if ($event -notmatch 'ce1dbfb4') { continue }
+              if ($shown -lt 2) { $shown++; Write-Host ("rawxml " + $event.Substring(0, [Math]::Min(900, $event.Length))) }
+              if ($event -match '>\s*([0-9A-Fa-f]{32})\s*<') {
+                $hex = $Matches[1]
+                $bytes = [Convert]::FromHexString($hex)
+                $samples.Add(@([BitConverter]::ToUInt64($bytes, 0), [uint64][BitConverter]::ToUInt32($bytes, 8)))
+              }
+            }
             Write-Host ("case=$($case.Name) kinds: " + (($kinds.GetEnumerator() | Sort-Object Value -Descending |
                   Select-Object -First 14 | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
             Write-Host "engine-pids=$($pids.Keys -join ',') threads=$($threads.Count) images=$($images.Count) samples=$($samples.Count)"
