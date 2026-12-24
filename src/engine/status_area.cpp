@@ -96,19 +96,18 @@ bool startsBackgroundTask(const Action& action) {
     return action.name() == "fcitx-rime-deploy" || action.name() == "fcitx-rime-sync";
 }
 
-// Whether Rime is deploying or syncing, or did so in vain the last time.
-std::string schemaTask(InputContext& context, std::string_view subMode) {
-    // fcitx5-rime shows an hourglass while Rime is busy.
-    if (subMode == "\xe2\x8c\x9b")
-        return "task\trunning\n";
+// Whether Rime is deploying or syncing, or did so in vain the last time. The
+// long text of its deploy action says so.
+std::string schemaTask(InputContext& context) {
     for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
         if (!action || !action->menu())
             continue;
         for (Action* child : action->menu()->actions()) {
-            if (child && child->name() == "fcitx-rime-deploy" &&
-                child->longText(&context) == "failed") {
-                return "task\tfailed\n";
-            }
+            if (!child || child->name() != "fcitx-rime-deploy")
+                continue;
+            const std::string state = child->longText(&context);
+            if (state == "running" || state == "failed")
+                return "task\t" + state + '\n';
         }
     }
     return {};
@@ -216,7 +215,7 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
     if (!modeHint)
         payload += "hint\t0\n";
     if (status.id == "rime")
-        payload += schemaStates(context) + schemaTask(context, subMode);
+        payload += schemaStates(context) + schemaTask(context);
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;

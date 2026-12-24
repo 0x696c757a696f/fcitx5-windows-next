@@ -211,7 +211,7 @@ index 50f5c33..61c6509 100644
      std::vector<std::string> options_;
      std::vector<std::string> texts_;
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index 4ef9b04..8fce71f 100644
+index 4ef9b04..5f7c47d 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -92,6 +92,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
@@ -269,7 +269,18 @@ index 4ef9b04..8fce71f 100644
      allowNotification("failure");
      reloadConfig();
      constructed_ = true;
-@@ -510,6 +551,10 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
+@@ -342,7 +383,9 @@ void RimeEngine::rimeStart(bool fullcheck) {
+     }
+     api_->initialize(&fcitx_rime_traits);
+     api_->set_notification_handler(&rimeNotificationHandler, this);
+-    api_->start_maintenance(fullcheck);
++    if (api_->start_maintenance(fullcheck)) {
++        deployAction_.setLongText("running");
++    }
+ 
+     if (!api_->is_maintenance_mode()) {
+         updateAppOptions();
+@@ -510,6 +553,10 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
              event.filterAndAccept();
              return;
          }
@@ -280,7 +291,7 @@ index 4ef9b04..8fce71f 100644
      }
      auto *state = this->state(inputContext);
      currentKeyEventState_ = state;
-@@ -528,6 +573,93 @@ void RimeEngine::reset(const InputMethodEntry & /*entry*/,
+@@ -528,6 +575,93 @@ void RimeEngine::reset(const InputMethodEntry & /*entry*/,
      inputContext->updateUserInterface(UserInterfaceComponent::InputPanel);
  }
  
@@ -374,25 +385,43 @@ index 4ef9b04..8fce71f 100644
  void RimeEngine::allowNotification(std::string type) {
      allowNotificationUntil_ = now(CLOCK_MONOTONIC) + NotificationTimeout;
      allowNotificationType_ = std::move(type);
-@@ -575,6 +707,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -572,12 +706,16 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+     const int timeout = 3000;
+     bool blockMessage = false;
+     if (messageType == "deploy") {
++        // The Windows indicator reads the progress from the long text, as there
++        // are no desktop notifications and no session answers meanwhile.
          tipId = "fcitx-rime-deploy";
          icon = "fcitx_rime_deploy";
          if (messageValue == "start") {
-+            deployAction_.setLongText("");
++            deployAction_.setLongText("running");
              message = _("Rime is under maintenance. It may take a few "
                          "seconds. Please wait until it is finished...");
          } else if (messageValue == "success") {
-@@ -591,6 +724,9 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
++            deployAction_.setLongText("");
+             message = _("Rime is ready.");
+             if (!api_->is_maintenance_mode()) {
+                 if (needRefreshAppOption_) {
+@@ -591,6 +729,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
              blockMessage = true;
          } else if (messageValue == "failure") {
              needRefreshAppOption_ = false;
-+            // The Windows indicator tells the user, as there are no desktop
-+            // notifications.
 +            deployAction_.setLongText("failed");
              message = _("Rime has encountered an error. "
                          "See log for details.");
              blockMessage = true;
-@@ -785,6 +921,15 @@ void RimeEngine::updateSchemaMenu() {
+@@ -707,7 +846,9 @@ void RimeEngine::sync(bool userTriggered) {
+     if (userTriggered) {
+         allowNotification();
+     }
+-    api_->sync_user_data();
++    if (api_->sync_user_data()) {
++        deployAction_.setLongText("running");
++    }
+ }
+ 
+ void RimeEngine::updateActionsForSchema(const std::string &schema) {
+@@ -785,6 +926,15 @@ void RimeEngine::updateSchemaMenu() {
          }
          api_->free_schema_list(&list);
      }
