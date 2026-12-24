@@ -231,6 +231,12 @@ impl Host {
             FrameUpdateOutcome::Proceed(outputs) => outputs,
         };
         self.item_rects = outputs.item_rects;
+        if !outputs.horizontal
+            && !self.visual_config.scroll_mode
+            && matches!(self.visual_config.writing, FrameWriting::Horizontal)
+        {
+            widen_list_rows(&mut self.item_rects, outputs.window_width);
+        }
         self.visible_indices = outputs.visible_indices;
         self.has_scrollbar = outputs.has_scrollbar;
         self.font_dpi_scale = outputs.font_scale;
@@ -637,6 +643,22 @@ impl Host {
             // SAFETY: dc is the live DC the caller asked to print into.
             unsafe { render_frame_to_dc(frame, dc, client.right, client.bottom) }
         });
+    }
+}
+
+/// Makes every row of a one-column list as wide as the window allows, mirroring its left
+/// margin, so the selection and the pointer target span the row instead of hugging each
+/// candidate's own text. Rows that do not share a left edge are not a list and stay as they are.
+pub(super) fn widen_list_rows(rects: &mut [FRect], window_width: f32) {
+    let Some(left) = rects.first().map(|rect| rect.left) else {
+        return;
+    };
+    if rects.iter().any(|rect| (rect.left - left).abs() > 0.5) {
+        return;
+    }
+    let right = window_width - left;
+    for rect in rects {
+        rect.right = rect.right.max(right);
     }
 }
 

@@ -855,15 +855,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn list_rows_span_the_window_and_other_layouts_keep_their_rects() {
+        let rect = |left: f32, right: f32, top: f32| FRect {
+            left,
+            top,
+            right,
+            bottom: top + 20.0,
+        };
+        let mut list = vec![rect(16.0, 120.0, 8.0), rect(16.0, 60.0, 30.0)];
+        host::widen_list_rows(&mut list, 200.0);
+        assert_eq!((list[0].right, list[1].right), (184.0, 184.0));
+        assert_eq!(hit_test_candidate(&list, 150.0, 35.0), Some(1));
+
+        let mut row = vec![rect(16.0, 60.0, 8.0), rect(70.0, 120.0, 8.0)];
+        host::widen_list_rows(&mut row, 200.0);
+        assert_eq!((row[0].right, row[1].right), (60.0, 120.0));
+    }
+
+    #[test]
     fn corner_radius_scales_with_the_paddings() {
-        // Default geometry: radius 12, window padding 4 + item padding 4,
-        // selection inflated by half the item padding. At every DPI the
-        // selection keeps the same nested radius in DIP as at 100%.
+        // Default geometry: radius 12 and a selection that stops 4 DIP from the window edge.
+        // At every DPI the selection keeps the same nested radius in DIP as at 100%.
         for scale in [1.0_f32, 1.25, 1.5, 2.0, 2.5, 3.0] {
             let radius = device_corner_radius(12.0, scale);
-            let inset = (4.0 + 4.0 - 4.0 * 0.5) * scale;
+            let inset = 4.0 * scale;
             assert_eq!(radius, 12.0 * scale);
-            assert!(radius - inset >= 6.0 * scale - 1e-3, "scale {scale}");
+            assert!(radius - inset >= 8.0 * scale - 1e-3, "scale {scale}");
         }
         assert_eq!(device_corner_radius(-1.0, 2.0), 0.0);
     }

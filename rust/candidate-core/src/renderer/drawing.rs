@@ -121,8 +121,10 @@ pub(super) fn selection_corner_radius(
 ) -> f32 {
     let geometry = input.geometry;
     let theme = input.theme;
-    let inset_x = geometry.window_padding_x + geometry.item_padding_x - theme.selection_inflate_x;
-    let inset_y = geometry.window_padding_y + geometry.item_padding_y - theme.selection_inflate_y;
+    // An item's rect already includes its own padding, so the selection stops this far from
+    // the window edge.
+    let inset_x = geometry.window_padding_x - theme.selection_inflate_x;
+    let inset_y = geometry.window_padding_y - theme.selection_inflate_y;
     nested_corner_radius(theme.corner_radius, inset_x.min(inset_y)).min(width.min(height) / 2.0)
 }
 
