@@ -126,7 +126,6 @@ jobs:
             Get-Content -LiteralPath $log -Tail 40 | Out-Host
             throw 'The uninstaller did not finish within two minutes.'
           }
-          Write-Host "$(Get-Date -Format o) The uninstaller finished."
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstall.ExitCode)." }
           foreach ($registration in $registrations) {
             if (Test-Path -LiteralPath $registration) { throw "Uninstalling left $registration." }
@@ -139,9 +138,10 @@ jobs:
           for ($second = 0; $second -lt 30 -and (Test-Path C:\Fcitx5\unins000.exe); $second++) {
             Start-Sleep -Seconds 1
           }
-          $left = @(Get-ChildItem C:\Fcitx5 -Recurse -File -Force -ErrorAction SilentlyContinue)
+          # With -Recurse, a folder that is gone would be searched for on the whole drive.
+          $left = @(if (Test-Path C:\Fcitx5) { Get-ChildItem C:\Fcitx5 -Recurse -File -Force })
           if ($left) {
             $left | Select-Object -First 40 | ForEach-Object { Write-Host "$($_.Length) $($_.FullName)" }
             throw "Uninstalling left $($left.Count) files."
           }
-          Write-Host "$(Get-Date -Format o) Uninstalled cleanly."
+          Write-Host 'Uninstalled cleanly.'

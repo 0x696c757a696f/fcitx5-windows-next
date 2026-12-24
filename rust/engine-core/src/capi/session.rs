@@ -121,6 +121,31 @@ pub unsafe extern "C" fn fcitx5_engine_core_session_accept_frame(
     }
 }
 
+/// Key-request dispatcher deadline in milliseconds (cold context revision 0
+/// gets 7500 ms, possible switch hotkeys and the key after one 2000 ms, other
+/// warm keys 250 ms).
+///
+/// # Safety
+/// `session` is null or came from `session_create` and is not used elsewhere
+/// during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fcitx5_engine_core_session_key_timeout_ms(
+    session: *mut c_void,
+    revision: u64,
+    virtual_key: u32,
+    key_flags: u32,
+) -> u32 {
+    if session.is_null() {
+        return 250;
+    }
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: caller guarantees the handle came from `session_create`.
+        let session = unsafe { &mut *(session as *mut crate::session::ConnectionSession) };
+        session.key_timeout_ms(revision, virtual_key, key_flags)
+    }))
+    .unwrap_or(250)
+}
+
 /// Records a successfully processed request id through the Rust session.
 /// Returns 1 when recorded, 0 for a null session.
 ///

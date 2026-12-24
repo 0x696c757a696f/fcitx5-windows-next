@@ -22,6 +22,9 @@ pub(super) struct EngineClient {
     pub(super) retry_at: u64,
     pub(super) last_used: u64,
     pub(super) mode_retry_at: u64,
+    /// Whether the last key may have switched the input method. The first key
+    /// after a switch reads dictionaries from disk and gets as long.
+    pub(super) after_switch: bool,
     /// The caret of the last key sent for a context, where the mode hint
     /// appears after a switch.
     pub(super) last_caret: Option<(u64, protocol::CaretRect)>,
@@ -537,8 +540,10 @@ impl EngineClient {
                 .map(|state| state.revision)
                 .unwrap_or_default()
         );
+        let switch = protocol::may_switch_input_method(virtual_key, key_flags);
+        let after_switch = std::mem::replace(&mut self.after_switch, switch);
         let mut deadline = self.begin_request(new_context)?;
-        if !new_context && protocol::may_switch_input_method(virtual_key, key_flags) {
+        if !new_context && (switch || after_switch) {
             deadline =
                 common::engine_client::deadline_after_milliseconds(SWITCH_DEADLINE_MILLISECONDS);
         }

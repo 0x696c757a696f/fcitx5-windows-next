@@ -86,6 +86,8 @@ pub struct EngineClient {
     compositions: HashMap<u64, u64>,
     /// context_id -> revision
     revisions: HashMap<u64, u64>,
+    /// Whether the last key may have switched the input method.
+    after_switch: bool,
 }
 
 impl EngineClient {
@@ -106,6 +108,7 @@ impl EngineClient {
             engine_epoch: 0,
             compositions: HashMap::new(),
             revisions: HashMap::new(),
+            after_switch: false,
         })
     }
 
@@ -128,6 +131,9 @@ impl EngineClient {
         self.pipe = None;
         self.handshake_complete = false;
         self.engine_epoch = 0;
+        // The engine starts every context of a new connection empty.
+        self.compositions.clear();
+        self.revisions.clear();
     }
 
     fn transact(&mut self, request: Vec<u8>, timeout: Duration) -> Option<Vec<u8>> {
@@ -199,9 +205,11 @@ impl EngineClient {
         scan_code: u32,
     ) -> Option<KeyOutcome> {
         let new_context = !self.revisions.contains_key(&context_id);
+        let switch = protocol::may_switch_input_method(virtual_key, key_flags);
+        let after_switch = std::mem::replace(&mut self.after_switch, switch);
         let deadline_ms = if new_context {
             COLD_START_DEADLINE_MS
-        } else if protocol::may_switch_input_method(virtual_key, key_flags) {
+        } else if switch || after_switch {
             protocol::SWITCH_DEADLINE_MILLISECONDS + INPUT_DEADLINE_MS
         } else {
             INPUT_DEADLINE_MS
