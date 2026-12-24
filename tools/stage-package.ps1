@@ -309,6 +309,22 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
           Join-Path $fresh.Root 'Fcitx5/rime/build/rime_frost_double_pinyin_flypy.prism.bin'))) {
       throw 'Rime could not prepare a double pinyin scheme from the packaged table.'
     }
+    # Fast typing in the packaged scheme: what a key costs and whether memory
+    # grows. The profile that compiled the tables has the default scheme.
+    $typingClient = Join-Path $repoRoot 'out/build/windows-x64-dev/Release/engine_e2e.exe'
+    if (-not (Test-Path -LiteralPath $typingClient -PathType Leaf)) {
+      throw "The typing cost check needs $typingClient."
+    }
+    $savedNamespace = [Environment]::GetEnvironmentVariable('FCITX5_TEST_NAMESPACE', 'Process')
+    try {
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $compile.Root, 'Process')
+      [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE',
+        'typing-cost-' + [guid]::NewGuid().ToString('N'), 'Process')
+      & $typingClient $packagedEngine --rime-typing-cost
+      if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme is over budget.' }
+    } finally {
+      [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE', $savedNamespace, 'Process')
+    }
     Write-Host ('rime-prebuilt-files={0} rime-prebuilt-kib={1} rime-compile-start-ms={2} rime-packaged-first-start-ms={3}' -f
       $compiled.Count, [int](($compiled | Measure-Object Length -Sum).Sum / 1024),
       $compile.Milliseconds, $fresh.Milliseconds)

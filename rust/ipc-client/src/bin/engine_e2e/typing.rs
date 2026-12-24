@@ -295,53 +295,103 @@ pub(super) fn run_key_repeat(client: &mut EngineClient) -> Result<u64, String> {
     Ok(last_epoch)
 }
 
-/// Types a hundred words at full speed and prints what a key costs the
-/// engine in processor time, which is what a fast typist pays for.
+/// What typing cost the engine.
+pub(super) struct TypingCost {
+    pub(super) processor_microseconds_per_key: u64,
+    /// Private memory at the end over what it was after the first round.
+    pub(super) memory_growth_bytes: u64,
+}
+
+/// Types twenty words at full speed, `rounds` times, and prints what a key
+/// costs the engine in processor time, which is what a fast typist pays for.
 pub(super) fn run_typing_cost(
     client: &mut EngineClient,
     engine_process_id: u32,
     scenario: &str,
-) -> Result<(), String> {
+    rounds: u32,
+) -> Result<TypingCost, String> {
     const WORDS: [&str; 20] = [
         "jintian", "tianqi", "zhende", "henhao", "women", "yiqi", "qu", "gongyuan", "sanbu",
         "ranhou", "huijia", "chifan", "shurufa", "ceshi", "xingneng", "youhua", "zhongguo",
         "renmin", "diannao", "chengxu",
     ];
-    const ROUNDS: u32 = 5;
     let context = 0x4350_5543_4F53_5400_u64;
     let cpu = || {
         process_cpu_time_100ns(engine_process_id)
             .map(|(kernel, user)| (kernel + user) / 10)
             .ok_or("engine processor time is unavailable")
     };
-    let before = cpu()?;
-    let started = Instant::now();
-    let mut keys = 0_u64;
-    for _ in 0..ROUNDS {
+    let memory = || process_private_usage_bytes(engine_process_id).unwrap_or(0);
+    let mut type_round = |keys: &mut u64| -> Result<(), String> {
         for word in WORDS {
             for letter in word.bytes() {
                 client
                     .process_key(context, u32::from(letter.to_ascii_uppercase()), 0, 0)
                     .ok_or_else(|| format!("typing cost: no answer while typing {word}"))?;
-                keys += 1;
+                *keys += 1;
             }
             let committed = client
                 .process_key(context, VK_SPACE, 0, 0)
                 .ok_or_else(|| format!("typing cost: no answer committing {word}"))?;
-            keys += 1;
+            *keys += 1;
             if !committed.preedit.is_empty() {
                 client
                     .process_key(context, VK_ESCAPE, 0, 0)
                     .ok_or("typing cost: no answer to Escape")?;
             }
         }
+        Ok(())
+    };
+    // The first round loads what typing needs; it is not counted.
+    type_round(&mut 0)?;
+    let memory_before = memory();
+    let before = cpu()?;
+    let started = Instant::now();
+    let mut keys = 0_u64;
+    for _ in 0..rounds {
+        type_round(&mut keys)?;
     }
     let wall = started.elapsed().as_micros() as u64;
-    let spent = cpu()?.saturating_sub(before);
+    let cost = TypingCost {
+        processor_microseconds_per_key: cpu()?.saturating_sub(before) / keys,
+        memory_growth_bytes: memory().saturating_sub(memory_before),
+    };
     println!(
-        "typing-cost scenario={scenario} keys={keys} engine-cpu-us-per-key={} wall-us-per-key={}",
-        spent / keys,
-        wall / keys
+        "typing-cost scenario={scenario} keys={keys} engine-cpu-us-per-key={} wall-us-per-key={} memory-growth-kib={}",
+        cost.processor_microseconds_per_key,
+        wall / keys,
+        cost.memory_growth_bytes / 1024
     );
+    Ok(cost)
+}
+
+/// The packaged Rime scheme, typed fast for thousands of keys: a key stays
+/// cheap and memory stays where it was. The scheme's own script asks Lua to
+/// collect on every key, which once cost several milliseconds a key.
+pub(super) fn run_rime_typing_cost_main(engine_path: &Path) -> Result<(), String> {
+    const PROCESSOR_BUDGET_US: u64 = 2_000;
+    const MEMORY_GROWTH_BUDGET_BYTES: u64 = 40 * 1024 * 1024;
+    let identity = identity_security()?;
+    let mut process = start_and_settle(engine_path, 1, false, 0, None, true)?;
+    let mut client = connect_engine(&identity, engine_path)?;
+    let cost = run_typing_cost(&mut client, process.child.id(), "packaged-rime", 30);
+    client.close();
+    if !process.stop_and_wait(Duration::from_secs(5)) && cost.is_ok() {
+        return Err("real engine did not stop after the typing cost check".to_owned());
+    }
+    let cost = cost?;
+    if cost.processor_microseconds_per_key > PROCESSOR_BUDGET_US {
+        return Err(format!(
+            "a key costs the engine {} us of processor time, over {PROCESSOR_BUDGET_US} us",
+            cost.processor_microseconds_per_key
+        ));
+    }
+    if cost.memory_growth_bytes > MEMORY_GROWTH_BUDGET_BYTES {
+        return Err(format!(
+            "typing grew the engine by {} KiB, over {} KiB",
+            cost.memory_growth_bytes / 1024,
+            MEMORY_GROWTH_BUDGET_BYTES / 1024
+        ));
+    }
     Ok(())
 }
