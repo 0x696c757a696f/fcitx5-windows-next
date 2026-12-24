@@ -226,15 +226,20 @@ target_include_directories(
   fcitx5_release_identity
   INTERFACE "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>")
 
+# The Rust libraries linked into the C++ programs follow the configuration:
+# the engine runs their code on every key, and unoptimized it costs several
+# times more.
+set(FCITX_RUST_STATICLIB_DIRECTORY "$<IF:$<CONFIG:Debug>,debug,release>")
+set(FCITX_RUST_STATICLIB_PROFILE "$<IF:$<CONFIG:Debug>,dev,release>")
 set(FCITX_RUST_WINDOWS_COMMON_STATICLIB
-    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_windows_common_core.lib")
+    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/${FCITX_RUST_STATICLIB_DIRECTORY}/fcitx5_windows_common_core.lib")
 add_custom_command(
   OUTPUT "${FCITX_RUST_WINDOWS_COMMON_STATICLIB}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-windows-common-core --lib --target
-    "${FCITX_RUST_TARGET}"
+    "${FCITX_RUST_TARGET}" --profile "${FCITX_RUST_STATICLIB_PROFILE}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -259,8 +264,12 @@ add_custom_target(fcitx5_windows_common_rustlib
                   DEPENDS "${FCITX_RUST_WINDOWS_COMMON_STATICLIB}")
 add_library(fcitx5_windows_common STATIC IMPORTED GLOBAL)
 add_library(fcitx5::windows_common ALIAS fcitx5_windows_common)
-set_target_properties(fcitx5_windows_common PROPERTIES
-                      IMPORTED_LOCATION "${FCITX_RUST_WINDOWS_COMMON_STATICLIB}")
+set_target_properties(
+  fcitx5_windows_common
+  PROPERTIES IMPORTED_LOCATION
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/release/fcitx5_windows_common_core.lib"
+             IMPORTED_LOCATION_DEBUG
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_windows_common_core.lib")
 add_dependencies(fcitx5_windows_common fcitx5_windows_common_rustlib)
 target_include_directories(
   fcitx5_windows_common
@@ -304,14 +313,14 @@ add_custom_target(
   COMMENT "Building Rust fcitx5-launcher.exe")
 
 set(FCITX_RUST_CONFIG_CORE_STATICLIB
-    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_config_core.lib")
+    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/${FCITX_RUST_STATICLIB_DIRECTORY}/fcitx5_config_core.lib")
 add_custom_command(
   OUTPUT "${FCITX_RUST_CONFIG_CORE_STATICLIB}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-config-core --lib --target
-    "${FCITX_RUST_TARGET}"
+    "${FCITX_RUST_TARGET}" --profile "${FCITX_RUST_STATICLIB_PROFILE}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -329,21 +338,25 @@ add_custom_command(
 add_custom_target(fcitx5_config_core_rustlib
                   DEPENDS "${FCITX_RUST_CONFIG_CORE_STATICLIB}")
 add_library(fcitx5_config_core_rust STATIC IMPORTED GLOBAL)
-set_target_properties(fcitx5_config_core_rust
-                      PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_CONFIG_CORE_STATICLIB}")
+set_target_properties(
+  fcitx5_config_core_rust
+  PROPERTIES IMPORTED_LOCATION
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/release/fcitx5_config_core.lib"
+             IMPORTED_LOCATION_DEBUG
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_config_core.lib")
 add_dependencies(fcitx5_config_core_rust fcitx5_config_core_rustlib)
 target_link_libraries(fcitx5_config_core_rust
                       INTERFACE advapi32 bcrypt ntdll userenv ws2_32 synchronization)
 
 set(FCITX_RUST_PROTOCOL_CORE_STATICLIB
-    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_protocol_core.lib")
+    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/${FCITX_RUST_STATICLIB_DIRECTORY}/fcitx5_protocol_core.lib")
 add_custom_command(
   OUTPUT "${FCITX_RUST_PROTOCOL_CORE_STATICLIB}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-protocol-core --lib --target
-    "${FCITX_RUST_TARGET}"
+    "${FCITX_RUST_TARGET}" --profile "${FCITX_RUST_STATICLIB_PROFILE}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -363,8 +376,12 @@ add_custom_command(
 add_custom_target(fcitx5_protocol_core_rustlib
                   DEPENDS "${FCITX_RUST_PROTOCOL_CORE_STATICLIB}")
 add_library(fcitx5_protocol_core_rust STATIC IMPORTED GLOBAL)
-set_target_properties(fcitx5_protocol_core_rust
-                      PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_PROTOCOL_CORE_STATICLIB}")
+set_target_properties(
+  fcitx5_protocol_core_rust
+  PROPERTIES IMPORTED_LOCATION
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/release/fcitx5_protocol_core.lib"
+             IMPORTED_LOCATION_DEBUG
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_protocol_core.lib")
 add_dependencies(fcitx5_protocol_core_rust fcitx5_protocol_core_rustlib)
 target_link_libraries(fcitx5_protocol_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
@@ -372,14 +389,14 @@ target_link_libraries(fcitx5_protocol_core_rust INTERFACE ws2_32 userenv ntdll s
 # authoritative in `fcitx5-engine-core`; `src/engine/fcitx_runtime.cpp` is not
 # cut over yet (see docs/engine-boundary.md migration order).
 set(FCITX_RUST_ENGINE_CORE_STATICLIB
-    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_engine_core.lib")
+    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/${FCITX_RUST_STATICLIB_DIRECTORY}/fcitx5_engine_core.lib")
 add_custom_command(
   OUTPUT "${FCITX_RUST_ENGINE_CORE_STATICLIB}"
   COMMAND
     "${CMAKE_COMMAND}" -E env ${FCITX_RUST_BUILD_ENV}
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-engine-core --lib --target
-    "${FCITX_RUST_TARGET}"
+    "${FCITX_RUST_TARGET}" --profile "${FCITX_RUST_STATICLIB_PROFILE}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -400,8 +417,12 @@ add_custom_command(
 add_custom_target(fcitx5_engine_core_rustlib
                   DEPENDS "${FCITX_RUST_ENGINE_CORE_STATICLIB}")
 add_library(fcitx5_engine_core_rust STATIC IMPORTED GLOBAL)
-set_target_properties(fcitx5_engine_core_rust
-                      PROPERTIES IMPORTED_LOCATION "${FCITX_RUST_ENGINE_CORE_STATICLIB}")
+set_target_properties(
+  fcitx5_engine_core_rust
+  PROPERTIES IMPORTED_LOCATION
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/release/fcitx5_engine_core.lib"
+             IMPORTED_LOCATION_DEBUG
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_engine_core.lib")
 add_dependencies(fcitx5_engine_core_rust fcitx5_engine_core_rustlib)
 target_link_libraries(fcitx5_engine_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
@@ -866,7 +887,7 @@ add_custom_target(
   COMMENT "Building Rust fcitx5-package CLI")
 
 set(FCITX_RUST_PACKAGE_CORE_STATICLIB
-    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_package_core.lib")
+    "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/${FCITX_RUST_STATICLIB_DIRECTORY}/fcitx5_package_core.lib")
 add_custom_command(
   OUTPUT "${FCITX_RUST_PACKAGE_CORE_STATICLIB}"
   COMMAND
@@ -875,7 +896,7 @@ add_custom_command(
     "FCITX_MINIZ_SOURCE_DIR=${FCITX_MINIZ_SOURCE_DIR}"
     "${FCITX_CARGO_EXECUTABLE}" build --locked --manifest-path
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" -p fcitx5-package-core --lib --target
-    "${FCITX_RUST_TARGET}"
+    "${FCITX_RUST_TARGET}" --profile "${FCITX_RUST_STATICLIB_PROFILE}"
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
@@ -915,8 +936,12 @@ add_custom_command(
 add_custom_target(fcitx5_package_core_rustlib
                   DEPENDS "${FCITX_RUST_PACKAGE_CORE_STATICLIB}")
 add_library(fcitx5_package_core_rust STATIC IMPORTED GLOBAL)
-set_target_properties(fcitx5_package_core_rust PROPERTIES
-                      IMPORTED_LOCATION "${FCITX_RUST_PACKAGE_CORE_STATICLIB}")
+set_target_properties(
+  fcitx5_package_core_rust
+  PROPERTIES IMPORTED_LOCATION
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/release/fcitx5_package_core.lib"
+             IMPORTED_LOCATION_DEBUG
+             "${FCITX_CARGO_TARGET_DIR}/${FCITX_RUST_TARGET}/debug/fcitx5_package_core.lib")
 add_dependencies(fcitx5_package_core_rust fcitx5_package_core_rustlib)
 target_link_libraries(fcitx5_package_core_rust INTERFACE ws2_32 userenv ntdll synchronization)
 
