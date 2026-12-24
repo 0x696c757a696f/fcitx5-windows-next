@@ -758,3 +758,15 @@ fn path_reparse_policy_fails_closed_like_cpp_contract() {
 }
 
 mod pipes;
+
+#[test]
+fn a_device_path_opens_the_same_program() {
+    let wide = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let device = r"\Device\HarddiskVolume5\Fcitx5\bin\fcitx5-engine.exe";
+    assert_eq!(
+        openable_path(&wide(device)),
+        wide(&format!(r"\\?\GLOBALROOT{device}"))
+    );
+    let dos = r"D:\Fcitx5\bin\fcitx5-engine.exe";
+    assert_eq!(openable_path(&wide(dos)), wide(dos));
+}

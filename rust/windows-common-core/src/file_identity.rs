@@ -80,7 +80,7 @@ pub(super) fn basic_file_identity(path: &[u16]) -> Fcitx5WindowsCommonBasicFileI
 /// An AppContainer on some machines gets the image path of a process as
 /// `\Device\HarddiskVolume5\...`, without a drive letter. Files open by such a
 /// path only below `\\?\GLOBALROOT`.
-fn openable_path(path: &[u16]) -> Vec<u16> {
+pub(super) fn openable_path(path: &[u16]) -> Vec<u16> {
     let device: Vec<u16> = r"\Device\".encode_utf16().collect();
     if path.starts_with(&device) {
         r"\\?\GLOBALROOT"
@@ -105,7 +105,6 @@ pub(super) fn executable_file_identity(
     const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
     const NORMALIZED_DOS_PATH: u32 = 0;
     const NORMALIZED_NT_PATH: u32 = 0x2;
-    const OPENED_NT_PATH: u32 = 0x2 | 0x8;
 
     if path.is_empty()
         || path.len() >= 32_768
@@ -168,14 +167,12 @@ pub(super) fn executable_file_identity(
         )
     };
     // Drive letters come from the mount manager, which an AppContainer may not
-    // ask, and long names come from the parent directories, which it may not
-    // list. The path as opened names the same file, and both sides of a
-    // comparison are read by the same process.
-    let final_path_len = [NORMALIZED_DOS_PATH, NORMALIZED_NT_PATH, OPENED_NT_PATH]
-        .into_iter()
-        .map(final_path)
-        .find(|length| *length != 0)
-        .unwrap_or(0);
+    // ask. The device path names the same file, and both sides of a comparison
+    // are read by the same process.
+    let mut final_path_len = final_path(NORMALIZED_DOS_PATH);
+    if final_path_len == 0 {
+        final_path_len = final_path(NORMALIZED_NT_PATH);
+    }
     // SAFETY: `handle` was returned by CreateFileW above.
     unsafe {
         CloseHandle(handle);

@@ -5,25 +5,6 @@
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
-fn process_image_path_native(process_id: u32) -> Option<String> {
-    process_image_path_as(process_id, 1)
-}
-
-fn note(step: String) {
-    use std::io::Write;
-    let error = std::io::Error::last_os_error();
-    let Some(path) = std::env::var_os("FCITX5_TSF_TRACE_PATH") else {
-        return;
-    };
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)
-    {
-        let _ = writeln!(file, "peer {step}: {error}");
-    }
-}
-
 pub(super) fn verify_pipe_server_peer(
     pipe: *mut c_void,
     current_service_account: bool,
@@ -43,11 +24,9 @@ pub(super) fn verify_pipe_server_peer(
         current_secure_desktop,
         current_user_sid,
     ) {
-        note(format!("stop 1"));
         return false;
     }
     let Some(server_process_id) = pipe_server_process_id(pipe) else {
-        note(format!("stop 2"));
         return false;
     };
     let query = process_identity_with_executable_file(
@@ -60,34 +39,11 @@ pub(super) fn verify_pipe_server_peer(
         0,
     );
     if query.status == 0 || query.user_sid_len == 0 || query.executable_path_len == 0 {
-        note(format!("stop 3"));
         return false;
     }
     let mut server_user_sid = vec![0_u16; query.user_sid_len];
     let mut server_executable_path = vec![0_u16; query.executable_path_len];
     let mut server_final_path = vec![0_u16; query.executable_final_path_len];
-    let native = process_image_path_native(server_process_id);
-    note(format!(
-        "native {native:?} opens {:?}",
-        native.as_ref().map(|p| {
-            let wide: Vec<u16> = p.encode_utf16().collect();
-            executable_file_identity_owned(&wide).map(|(i, f)| {
-                (
-                    i.file_index_low,
-                    i.contains_reparse_point,
-                    String::from_utf16_lossy(&f),
-                )
-            })
-        })
-    ));
-    note(format!(
-        "query {} {} {} {} {}",
-        query.status,
-        query.executable_path_len,
-        query.executable_file_status,
-        query.executable_final_path_len,
-        query.user_sid_len
-    ));
     let filled = process_identity_with_executable_file(
         server_process_id,
         server_user_sid.as_mut_ptr(),
@@ -105,11 +61,9 @@ pub(super) fn verify_pipe_server_peer(
         || filled.user_sid_len != server_user_sid.len()
         || filled.executable_path_len != server_executable_path.len()
     {
-        note(format!("stop 4"));
         return false;
     }
     let Ok(server_user_sid) = String::from_utf16(&server_user_sid) else {
-        note(format!("stop 5"));
         return false;
     };
     if !same_principal_and_session(
@@ -119,7 +73,6 @@ pub(super) fn verify_pipe_server_peer(
         current_session_id,
         current_user_sid,
     ) {
-        note(format!("stop 6"));
         return false;
     }
     if policy_mode == POLICY_DEVELOPMENT_SAME_USER_SESSION {
@@ -131,30 +84,20 @@ pub(super) fn verify_pipe_server_peer(
         || filled.executable_final_path_len == 0
         || filled.executable_final_path_len > server_final_path.len()
     {
-        note(format!("stop 7"));
         return false;
     }
     server_final_path.truncate(filled.executable_final_path_len);
     let Ok(server_final_path) = String::from_utf16(&server_final_path) else {
-        note(format!("stop 8"));
         return false;
     };
     let Some((expected, expected_final_path)) =
         executable_file_identity_owned(expected_executable_path)
     else {
-        note(format!("stop 9"));
         return false;
     };
     let Ok(expected_final_path) = String::from_utf16(&expected_final_path) else {
-        note(format!("stop 10"));
         return false;
     };
-    note(format!("server {} {} {} links {} reparse {} {server_final_path} from {} | expected {} {} {} links {} reparse {} {expected_final_path} from {}",
-        filled.executable_file_volume_serial_number, filled.executable_file_index_high, filled.executable_file_index_low,
-        filled.executable_file_number_of_links, filled.executable_file_contains_reparse_point,
-        String::from_utf16_lossy(&server_executable_path),
-        expected.volume_serial_number, expected.file_index_high, expected.file_index_low, expected.number_of_links, expected.contains_reparse_point,
-        String::from_utf16_lossy(expected_executable_path)));
     executable_files_match(
         filled.executable_file_volume_serial_number,
         filled.executable_file_index_high,
