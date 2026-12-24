@@ -1,0 +1,32 @@
+diff --git a/src/lib/lua.cc b/src/lib/lua.cc
+index cb3dac9..bf07e13 100644
+--- a/src/lib/lua.cc
++++ b/src/lib/lua.cc
+@@ -199,6 +199,27 @@ namespace LuaImpl {
+ 
+   static int pmain(lua_State *L) {
+     luaL_openlibs(L);
++    // Schemes call collectgarbage() or collectgarbage("step") on every key to
++    // keep memory low. With the tables a scheme loads, one such call costs
++    // milliseconds, far more than the key itself. Every LuaTranslation
++    // already steps the collector when it goes away, so a script's request
++    // is honoured once in two seconds and answered at once otherwise.
++    luaL_dostring(L,
++                  "do\n"
++                  "  local gc, time = collectgarbage, os.time\n"
++                  "  local last = time()\n"
++                  "  collectgarbage = function(opt, ...)\n"
++                  "    if opt == nil or opt == 'collect' or opt == 'step' then\n"
++                  "      local now = time()\n"
++                  "      if now - last < 2 then\n"
++                  "        if opt == 'step' then return false end\n"
++                  "        return 0\n"
++                  "      end\n"
++                  "      last = now\n"
++                  "    end\n"
++                  "    return gc(opt, ...)\n"
++                  "  end\n"
++                  "end\n");
+     xluaopen_utf8(L);
+     lua_register(L, "yield", yield);
+     export_set(L);

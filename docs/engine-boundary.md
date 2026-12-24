@@ -202,6 +202,7 @@ The repository keeps upstream Fcitx/addon changes as an explicit small patch que
 - `fcitx5-lua-windows-lua54.patch`
 - `fcitx5-rime-windows-paths.patch`
 - `librime-msys2-clang-windows.patch`
+- `librime-lua-script-gc.patch`
 
 These patches are integration patches for upstream consumption/build behavior. They are not authority to fork Fcitx core semantics, rewrite upstream addons in Windows-private Rust, or bind the full Fcitx C++ object model into Rust.
 

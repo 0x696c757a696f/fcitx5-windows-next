@@ -73,6 +73,7 @@ $patchPins = @(
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-remember-switches.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
+  @{ Source = 'librime-lua'; File = 'librime-lua-script-gc.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-disable-test-frontend.patch' }
   @{ Source = 'fcitx5-unikey'; File = 'fcitx5-unikey-static-linkage.patch' }
 )
@@ -387,6 +388,10 @@ Apply-PinnedPatch $lua `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-lua-windows-lua54.patch')
 Apply-PinnedPatch $librime `
   (Join-Path $repoRoot 'third_party/patches/librime-msys2-clang-windows.patch')
+# A scheme's script may ask Lua to collect on every key; that is honoured once
+# in two seconds, so typing does not pay for it key by key.
+Apply-PinnedPatch (Join-Path $sources 'librime-lua') `
+  (Join-Path $repoRoot 'third_party/patches/librime-lua-script-gc.patch')
 Apply-PinnedPatch $unikey `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-unikey-disable-test-frontend.patch')
 Apply-PinnedPatch $unikey `

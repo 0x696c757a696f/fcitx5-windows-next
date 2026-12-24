@@ -33,6 +33,7 @@ The retained Windows behavior is now an explicit patch queue:
 | `fcitx5-rime-windows-paths.patch` | APPLY-CLEAN | Preserves Windows UTF-8 filesystem path conversion. |
 | `fcitx5-lua-windows-lua54.patch` | APPLY-CLEAN | Pins Lua discovery to the packaged Lua 5.4 provider and closes the Lua table. |
 | `librime-msys2-clang-windows.patch` | APPLY-CLEAN | Preserves MinGW/Clang resource and DLL install layout. |
+| `librime-lua-script-gc.patch` | APPLY-CLEAN | Honours a script's `collectgarbage()` once in two seconds; a per-key request cost about 7 ms a key with rime-frost. |
 
 The bootstrap script applies the core portability patch before the user-data
 patch and fails closed when any patch is neither forward- nor reverse-applicable.
