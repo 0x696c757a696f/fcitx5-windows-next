@@ -259,6 +259,12 @@ impl VerifiedPipeClient {
             return None;
         }
 
+        // The pipe comes first: while nobody serves it, an attempt costs one
+        // failed open and does not read this process's own executable.
+        let pipe = open_pipe_client(&pipe_name, deadline, true);
+        if pipe.is_null() || pipe == invalid_handle_value() {
+            return None;
+        }
         let identity = current_identity_with_executable_file(
             std::ptr::null_mut(),
             0,
@@ -268,6 +274,7 @@ impl VerifiedPipeClient {
             0,
         );
         if identity.status == 0 || identity.user_sid_len == 0 {
+            close_pipe_client(pipe);
             return None;
         }
         let mut user_sid = vec![0_u16; identity.user_sid_len];
@@ -280,16 +287,14 @@ impl VerifiedPipeClient {
             0,
         );
         if identity.status == 0 || identity.user_sid_len != user_sid.len() {
+            close_pipe_client(pipe);
             return None;
         }
         let Ok(user_sid) = String::from_utf16(&user_sid) else {
+            close_pipe_client(pipe);
             return None;
         };
 
-        let pipe = open_pipe_client(&pipe_name, deadline, true);
-        if pipe.is_null() || pipe == invalid_handle_value() {
-            return None;
-        }
         if !verify_pipe_server_peer(
             pipe,
             identity.service_account != 0,
