@@ -632,12 +632,8 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.rime_scroll {
         run_rime_scroll(&mut client)?;
     }
-    if !flags.safe_mode {
-        let scenario = if flags.first_run_rime {
-            "rime"
-        } else {
-            "pinyin"
-        };
+    if flags.typing_fuzz || flags.rime_lua {
+        let scenario = if flags.rime_lua { "rime" } else { "pinyin" };
         run_typing_cost(&mut client, process.child.id(), scenario)?;
     }
     if flags.typing_fuzz {
