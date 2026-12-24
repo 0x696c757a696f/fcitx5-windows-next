@@ -3,13 +3,15 @@ name: Wiki
 # Copies docs/wiki to the GitHub wiki, so the wiki is reviewed and versioned
 # with the code. GitHub creates the wiki's git repository only when its first
 # page is saved in the web interface; until then this run reports that and
-# publishes nothing.
+# publishes nothing. Saving that page (gollum) starts it again, and it replaces
+# whatever was written there.
 on:
   push:
     branches: [main]
     paths:
       - docs/wiki/**
       - .github/workflows/wiki.yml
+  gollum:
   workflow_dispatch:
 
 permissions:
@@ -41,7 +43,7 @@ jobs:
           wiki="$RUNNER_TEMP/wiki"
           remote="https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.wiki.git"
           if ! git clone --quiet --depth 1 "$remote" "$wiki" 2>/dev/null; then
-            echo "::warning::The wiki has no git repository yet. Open https://github.com/${REPOSITORY}/wiki, save a first page, then run this workflow again."
+            echo "::warning::The wiki has no git repository yet. Open https://github.com/${REPOSITORY}/wiki, save a first page with any text; the pages follow by themselves."
             exit 0
           fi
 
