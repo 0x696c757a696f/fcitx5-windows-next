@@ -32,8 +32,28 @@ function fcitx_windows_gc_probe(input, segment)
     started = os.clock()
     for _ = 1, rounds do pcall(error, "probe") end
     local error_ns = math.floor((os.clock() - started) * 1e9 / rounds)
+    -- The interpreter alone, a small table, a library call, and the objects
+    -- Rime hands to a script.
+    local function each_ns(work)
+      local began = os.clock()
+      for i = 1, rounds do work(i) end
+      return math.floor((os.clock() - began) * 1e9 / rounds)
+    end
+    local sum = 0
+    local loop_ns = each_ns(function(i) sum = sum + i % 7 end)
+    local table_ns = each_ns(function(i) local t = { i, i + 1 }; sum = sum + #t end)
+    local string_ns = each_ns(function(i) sum = sum + #("k" .. i) end)
+    local library_ns = each_ns(function(i) sum = sum + math.floor(i / 3) end)
+    local field_ns = each_ns(function() sum = sum + segment.start end)
+    local candidate_ns = each_ns(function()
+      local made = Candidate("probe", segment.start, segment._end, "text", "")
+      sum = sum + #made.text
+    end)
     yield(Candidate("fcitx_windows_test", segment.start, segment._end,
                     "gc-ms=" .. spent,
-                    "yield-ns=" .. yield_ns .. " error-ns=" .. error_ns))
+                    "yield-ns=" .. yield_ns .. " error-ns=" .. error_ns ..
+                    " loop-ns=" .. loop_ns .. " table-ns=" .. table_ns ..
+                    " string-ns=" .. string_ns .. " library-ns=" .. library_ns ..
+                    " field-ns=" .. field_ns .. " candidate-ns=" .. candidate_ns))
   end
 end
