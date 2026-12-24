@@ -310,14 +310,15 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
       throw 'Rime could not prepare a double pinyin scheme from the packaged table.'
     }
     # Fast typing in the packaged scheme: what a key costs and whether memory
-    # grows. The profile that compiled the tables has the default scheme.
+    # grows. The profile that started from the packaged tables has the default
+    # scheme first.
     $typingClient = Join-Path $repoRoot 'out/build/windows-x64-dev/Release/engine_e2e.exe'
     if (-not (Test-Path -LiteralPath $typingClient -PathType Leaf)) {
       throw "The typing cost check needs $typingClient."
     }
     $savedNamespace = [Environment]::GetEnvironmentVariable('FCITX5_TEST_NAMESPACE', 'Process')
     try {
-      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $compile.Root, 'Process')
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $fresh.Root, 'Process')
       [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE',
         'typing-cost-' + [guid]::NewGuid().ToString('N'), 'Process')
       & $typingClient $packagedEngine --rime-typing-cost

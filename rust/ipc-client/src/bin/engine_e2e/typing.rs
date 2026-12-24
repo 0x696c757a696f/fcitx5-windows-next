@@ -322,18 +322,19 @@ pub(super) fn run_typing_cost(
             .ok_or("engine processor time is unavailable")
     };
     let memory = || process_private_usage_bytes(engine_process_id).unwrap_or(0);
-    let mut type_round = |keys: &mut u64| -> Result<(), String> {
+    let mut type_round = |letters: &mut Vec<u64>| -> Result<(), String> {
         for word in WORDS {
             for letter in word.bytes() {
+                let pressed = Instant::now();
                 client
                     .process_key(context, u32::from(letter.to_ascii_uppercase()), 0, 0)
                     .ok_or_else(|| format!("typing cost: no answer while typing {word}"))?;
-                *keys += 1;
+                letters.push(pressed.elapsed().as_micros() as u64);
             }
             let committed = client
                 .process_key(context, VK_SPACE, 0, 0)
                 .ok_or_else(|| format!("typing cost: no answer committing {word}"))?;
-            *keys += 1;
+            letters.push(0);
             if !committed.preedit.is_empty() {
                 client
                     .process_key(context, VK_ESCAPE, 0, 0)
@@ -343,24 +344,35 @@ pub(super) fn run_typing_cost(
         Ok(())
     };
     // The first round loads what typing needs; it is not counted.
-    type_round(&mut 0)?;
+    type_round(&mut Vec::new())?;
     let memory_before = memory();
     let before = cpu()?;
     let started = Instant::now();
-    let mut keys = 0_u64;
+    // A letter's answer time; the committing key is counted with zero.
+    let mut answers = Vec::new();
     for _ in 0..rounds {
-        type_round(&mut keys)?;
+        type_round(&mut answers)?;
     }
+    let keys = answers.len() as u64;
     let wall = started.elapsed().as_micros() as u64;
     let cost = TypingCost {
         processor_microseconds_per_key: cpu()?.saturating_sub(before) / keys,
         memory_growth_bytes: memory().saturating_sub(memory_before),
     };
+    answers.retain(|answer| *answer > 0);
+    answers.sort_unstable();
+    let at = |percent: usize| answers[(answers.len() * percent / 100).min(answers.len() - 1)];
+    let slow: u64 = answers.iter().filter(|answer| **answer > 4 * at(50)).sum();
     println!(
-        "typing-cost scenario={scenario} keys={keys} engine-cpu-us-per-key={} wall-us-per-key={} memory-growth-kib={}",
+        "typing-cost scenario={scenario} keys={keys} engine-cpu-us-per-key={} wall-us-per-key={} memory-growth-kib={} letter-p50-us={} p90-us={} p99-us={} max-us={} slow-letters-share-percent={}",
         cost.processor_microseconds_per_key,
         wall / keys,
-        cost.memory_growth_bytes / 1024
+        cost.memory_growth_bytes / 1024,
+        at(50),
+        at(90),
+        at(99),
+        answers[answers.len() - 1],
+        slow * 100 / answers.iter().sum::<u64>().max(1)
     );
     Ok(cost)
 }
