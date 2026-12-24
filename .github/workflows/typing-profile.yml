@@ -1,0 +1,172 @@
+name: Typing Profile
+
+# Temporary: samples the engine while it types in the packaged Rime scheme.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/typing-profile.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  profile:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Build the engine acceptance client
+        run: |
+          ./tools/prepare-package-dependencies.ps1
+          $env:RUSTC_WRAPPER = ''
+          cargo build --release -p fcitx5-ipc-client --bin engine_e2e --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'engine_e2e build failed.' }
+
+      - name: Install the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh release list -R $env:GITHUB_REPOSITORY --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName'
+          $version = $tag.Substring(1)
+          gh release download $tag -R $env:GITHUB_REPOSITORY -p "fcitx5-windows-$version-setup.exe" -D $env:RUNNER_TEMP
+          $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-$version-setup.exe" -Wait -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/DIR=C:\Fcitx5'
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)." }
+          Write-Host "Installed $tag"
+
+      - name: Sample the engine while typing
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = (Get-ChildItem C:\Fcitx5\runtime -Recurse -Filter fcitx5-engine.exe | Select-Object -First 1).FullName
+          $generation = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $engine))
+          $env:FCITX5_RELEASE_GENERATION = $generation
+          $client = (Resolve-Path target/x86_64-pc-windows-msvc/release/engine_e2e.exe).Path
+          Write-Host "engine=$engine generation=$generation"
+          $scripts = @'
+          patch:
+            engine/translators:
+              - punct_translator
+              - table_translator@frost_aux
+              - script_translator
+              - lua_translator@*date_translator
+              - lua_translator@*lunar
+              - table_translator@custom_phrase
+              - table_translator@melt_eng
+              - table_translator@cn_en
+              - table_translator@radical_lookup
+              - lua_translator@*unicode
+              - lua_translator@*number_translator
+              - lua_translator@*calculator
+          '@
+          $plain = @'
+          patch:
+            engine/processors:
+              - ascii_composer
+              - recognizer
+              - key_binder
+              - speller
+              - punctuator
+              - selector
+              - navigator
+              - express_editor
+            engine/translators:
+              - punct_translator
+              - script_translator
+              - table_translator@custom_phrase
+              - table_translator@melt_eng
+              - table_translator@cn_en
+            engine/filters:
+              - simplifier@emoji
+              - simplifier@traditionalize
+              - uniquifier
+          '@
+          function Get-Number([string] $text) {
+            $text = $text.Trim().Trim('"')
+            if ($text -match '^0[xX]([0-9A-Fa-f]+)$') { return [Convert]::ToUInt64($Matches[1], 16) }
+            if ($text -match '^[0-9]+$') { return [uint64]$text }
+            return $null
+          }
+          foreach ($case in @(@{ Name = 'scripts'; Patch = $scripts }, @{ Name = 'plain'; Patch = $plain })) {
+            $root = Join-Path $env:RUNNER_TEMP ("profile-" + $case.Name)
+            New-Item -ItemType Directory -Force -Path (Join-Path $root 'Fcitx5/rime') | Out-Null
+            [IO.File]::WriteAllText((Join-Path $root 'Fcitx5/config.toml'),
+              "format_version = 1`n`n[input_methods]`nenabled = [`"rime`"]`ndefault = `"rime`"`n",
+              [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText((Join-Path $root 'Fcitx5/rime/rime_frost.custom.yaml'), $case.Patch,
+              [Text.UTF8Encoding]::new($false))
+            $env:FCITX_USER_DATA_ROOT = $root
+            & $engine --set-input-method rime | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'The engine could not deploy Rime.' }
+            $etl = Join-Path $env:RUNNER_TEMP ($case.Name + '.etl')
+            $csv = Join-Path $env:RUNNER_TEMP ($case.Name + '.csv')
+            $env:FCITX5_TEST_NAMESPACE = 'profile-' + [guid]::NewGuid().ToString('N')
+            logman start 'NT Kernel Logger' -p 'Windows Kernel Trace' '(process,thread,img,profile)' -o $etl -ets
+            & $client $engine --rime-typing-cost-plain 2>&1 | Select-String 'typing-cost' | ForEach-Object { Write-Host $_ }
+            logman stop 'NT Kernel Logger' -ets
+            tracerpt $etl -o $csv -of CSV -y | Select-Object -Last 3
+            Write-Host "csv-bytes=$((Get-Item $csv).Length)"
+            $kinds = @{}
+            $pids = @{}
+            $threads = @{}
+            $images = [Collections.Generic.List[object]]::new()
+            $samples = [Collections.Generic.List[object]]::new()
+            foreach ($line in [IO.File]::ReadLines($csv)) {
+              $cells = $line.Split(',')
+              if ($cells.Count -lt 20) { continue }
+              $kind = $cells[0].Trim() + '/' + $cells[1].Trim()
+              if (-not $kinds.ContainsKey($kind)) { $kinds[$kind] = 0 }
+              $kinds[$kind]++
+              if ($kinds[$kind] -le 2) { Write-Host ("raw " + $line.Substring(0, [Math]::Min(420, $line.Length))) }
+              $name = $cells[0].Trim()
+              if ($name -eq 'Process' -and $line -match 'fcitx5-engine\.exe') {
+                $id = Get-Number $cells[20]
+                if ($null -ne $id) { $pids[$id] = $true }
+              } elseif ($name -eq 'Thread') {
+                $owner = Get-Number $cells[19]; $thread = Get-Number $cells[20]
+                if ($null -ne $owner -and $null -ne $thread) { $threads[$thread] = $owner }
+              } elseif ($name -eq 'Image') {
+                $base = Get-Number $cells[19]; $size = Get-Number $cells[20]; $owner = Get-Number $cells[21]
+                if ($null -ne $base -and $null -ne $size) {
+                  $images.Add([pscustomobject]@{ Base = $base; End = $base + $size; Owner = $owner
+                      File = ($cells[$cells.Count - 1].Trim().Trim('"') -replace '^.*\\', '') })
+                }
+              } elseif ($name -eq 'PerfInfo') {
+                $ip = Get-Number $cells[19]; $thread = Get-Number $cells[20]
+                if ($null -ne $ip -and $null -ne $thread) { $samples.Add(@($ip, $thread)) }
+              }
+            }
+            Write-Host ("case=$($case.Name) kinds: " + (($kinds.GetEnumerator() | Sort-Object Value -Descending |
+                  Select-Object -First 14 | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
+            Write-Host "engine-pids=$($pids.Keys -join ',') threads=$($threads.Count) images=$($images.Count) samples=$($samples.Count)"
+            $mine = @($images | Where-Object { $pids.ContainsKey($_.Owner) -or $_.Owner -eq 0 } | Sort-Object Base)
+            $byModule = @{}
+            $bySpot = @{}
+            $total = 0
+            foreach ($sample in $samples) {
+              $owner = $threads[$sample[1]]
+              if ($null -eq $owner -or -not $pids.ContainsKey($owner)) { continue }
+              $total++
+              $ip = $sample[0]
+              $module = 'unknown'
+              $offset = [uint64]0
+              foreach ($image in $mine) {
+                if ($ip -ge $image.Base -and $ip -lt $image.End) { $module = $image.File; $offset = $ip - $image.Base; break }
+              }
+              $byModule[$module] = 1 + [int]$byModule[$module]
+              $spot = '{0}+{1:x}' -f $module, ($offset -band 0xFFFFFFFFFFFFFFC0)
+              $bySpot[$spot] = 1 + [int]$bySpot[$spot]
+            }
+            Write-Host "case=$($case.Name) engine-samples=$total"
+            $byModule.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 25 |
+              ForEach-Object { Write-Host ("module {0} {1}" -f $_.Value, $_.Key) }
+            $bySpot.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 220 |
+              ForEach-Object { Write-Host ("spot {0} {1}" -f $_.Value, $_.Key) }
+          }
