@@ -241,7 +241,10 @@ impl EngineClient {
             &self.expected_engine_path,
             development_exception_enabled,
         ) {
-            trace_event("engine_client_verify_peer_failed");
+            trace_format!(
+                "engine_client_verify_peer_failed error={}",
+                std::io::Error::last_os_error()
+            );
             return false;
         }
         self.pipe = Some(pipe);
@@ -280,7 +283,10 @@ impl EngineClient {
             &self.expected_launcher_path,
             development_exception_enabled,
         ) {
-            trace_event("engine_client_verify_launcher_peer_failed");
+            trace_format!(
+                "engine_client_verify_launcher_peer_failed error={}",
+                std::io::Error::last_os_error()
+            );
             return false;
         }
         let request_id = common::next_launcher_request_id();

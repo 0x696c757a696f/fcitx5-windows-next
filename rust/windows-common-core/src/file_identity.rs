@@ -89,7 +89,8 @@ pub(super) fn executable_file_identity(
     const OPEN_EXISTING: u32 = 3;
     const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
     const NORMALIZED_DOS_PATH: u32 = 0;
-    const NORMALIZED_NT_PATH: u32 = 2;
+    const NORMALIZED_NT_PATH: u32 = 0x2;
+    const OPENED_NT_PATH: u32 = 0x2 | 0x8;
 
     if path.is_empty()
         || path.len() >= 32_768
@@ -150,13 +151,15 @@ pub(super) fn executable_file_identity(
             name_type,
         )
     };
-    let mut final_path_len = final_path(NORMALIZED_DOS_PATH);
-    if final_path_len == 0 {
-        // Drive letters come from the mount manager, which an AppContainer may
-        // not ask. The device path names the same file, and both sides of a
-        // comparison are read by the same process.
-        final_path_len = final_path(NORMALIZED_NT_PATH);
-    }
+    // Drive letters come from the mount manager, which an AppContainer may not
+    // ask, and long names come from the parent directories, which it may not
+    // list. The path as opened names the same file, and both sides of a
+    // comparison are read by the same process.
+    let final_path_len = [NORMALIZED_DOS_PATH, NORMALIZED_NT_PATH, OPENED_NT_PATH]
+        .into_iter()
+        .map(final_path)
+        .find(|length| *length != 0)
+        .unwrap_or(0);
     // SAFETY: `handle` was returned by CreateFileW above.
     unsafe {
         CloseHandle(handle);
