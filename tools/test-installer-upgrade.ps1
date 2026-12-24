@@ -210,6 +210,33 @@ try {
   Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe' |
       Where-Object ExecutablePath -eq $launcherB).Count -eq 1 } 20000 `
     'The input method did not start after the data pack repair.'
+  # The full installer also updates while programs have data files mapped, as the
+  # engine does with its dictionaries: it leaves unchanged files alone and moves
+  # changed ones out of the way.
+  $unchanged = Join-Path $installRoot 'share/rime-data/zh-moqi.gram'
+  $changed = Join-Path $installRoot 'share/rime-data/symbols.yaml'
+  [IO.File]::AppendAllText($changed, "# changed`n", $utf8)
+  $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+  $mapped = foreach ($path in @($unchanged, $changed)) {
+    $stream = [IO.File]::Open($path, 'Open', 'Read', $share)
+    $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, $null, 0,
+      'Read', 'None', $false)
+    $mapping.CreateViewAccessor(0, 0, 'Read')
+    $mapping
+    $stream
+  }
+  try {
+    Invoke-Setup $installerA (Join-Path $work 'install-mapped.log')
+  } finally {
+    foreach ($item in $mapped) { $item.Dispose() }
+  }
+  & (Join-Path $installRoot 'bin/fcitx5-updater.exe') --check-data-pack $installRoot `
+    (Join-Path $installRoot 'data-pack.txt')
+  if ($LASTEXITCODE -ne 0) { throw 'The full installer left changed data behind.' }
+  Assert-SharedData $generationA
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe' |
+      Where-Object ExecutablePath -eq $launcherA).Count -eq 1 } 20000 `
+    'The input method did not start after the update with mapped data.'
   Write-Host "Installer upgraded $generationA to $generationB while the input method was running."
 } finally {
   if ($config -and -not $config.HasExited) { Stop-Process -Id $config.Id -Force }

@@ -87,7 +87,7 @@ const CONTROL_USAGE_TEXT: &str = concat!(
     "--packages-install ID|--packages-update ID|",
     "--packages-state ID enabled|disabled|--packages-remove ID|",
     "--packages-repair|--app-update-status|--app-update-check|--app-update-install|",
-    "--app-update-auto [--at-start]|--app-update-set automatic|prereleases on|off|",
+    "--app-update-auto|--app-update-set automatic|prereleases on|off|",
     "--get-tsf-guard|--reset-tsf-guard|--schema|--version\n"
 );
 const CONTROL_FILE_READ_INVALID_FILE: i32 = 1;

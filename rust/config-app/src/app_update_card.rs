@@ -288,6 +288,9 @@ mod tests {
                 "update.section",
                 "update.automatic_hint",
                 "update.status.ready",
+                "update.later",
+                "update.reminder.title",
+                "update.reminder.body",
                 "update.unsupported.managed",
             ] {
                 assert_ne!(locale.text(key), key, "{tag} {key}");

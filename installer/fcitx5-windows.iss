@@ -81,6 +81,9 @@ Type: filesandordirs; Name: "{app}\share\rime-data\cn_dicts"
 Type: filesandordirs; Name: "{app}\share\rime-data\cn_dicts_cell"
 
 [Files]
+; First, because Setup reads them before it installs anything.
+Source: "{#RuntimeStageDir}\bin\fcitx5-updater.exe"; Flags: dontcopy
+Source: "{#StageDir}\data-pack.txt"; Flags: dontcopy
 ; Programs and libraries exist twice, at the top level and in the runtime
 ; generation, so an update can replace one while the other runs. Both copies
 ; are sourced from the runtime tree, so Setup stores each once. The data files
@@ -95,8 +98,8 @@ Source: "{#RuntimeStageDir}\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion r
 ; The data files come from the installed copy or the data pack.
 Source: "{#RuntimeStageDir}\lib\*.dll"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
 #else
-Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#RuntimeStageDir}\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: DataFileNeeded
+Source: "{#RuntimeStageDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: DataFileNeeded
 #endif
 Source: "{#StageDir}\tsf\x64\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x64"; Flags: deleteafterinstall
 Source: "{#StageDir}\tsf\x86\fcitx5-tsf.dll"; DestDir: "{tmp}\Fcitx5Tsf\x86"; Flags: deleteafterinstall
@@ -145,25 +148,71 @@ Type: filesandordirs; Name: "{app}\runtime"
 ; And two records of what the installer owns, written after the files.
 Type: files; Name: "{app}\install-ownership.json"
 Type: files; Name: "{app}\update-owner.json"
-#ifdef OnlineInstaller
-; Here the data pack step writes the top-level data files as well.
+; The data pack step can write the top-level data files as well.
 Type: filesandordirs; Name: "{app}\share"
 Type: filesandordirs; Name: "{app}\lib"
-#endif
 
 [Code]
 var
   UpgradingExistingInstall: Boolean;
+  ChangedDataAside: Boolean;
 
 function UpgradingExistingInstallCheck: Boolean;
 begin
   Result := UpgradingExistingInstall;
 end;
 
+{ The data files that stay installed are the ones this version needs once the
+  changed ones are out of the way, so only missing ones are written. }
+function DataFileNeeded: Boolean;
+var
+  Path: String;
+begin
+  Path := ExpandConstant(CurrentFilename);
+  Result := (not ChangedDataAside) or (Lowercase(ExtractFileExt(Path)) = '.dll') or
+    (not FileExists(Path));
+end;
+
+{ The running input method maps the larger data files into memory, and Windows
+  does not let a mapped file be replaced. Unchanged files stay as they are, and
+  changed ones are renamed out of the way. Some cannot be renamed while the
+  input method uses them; only then it is stopped, and it starts again at the
+  end of Setup. }
+function SetChangedDataAside: Boolean;
+var
+  Parameters: String;
+  Attempt, ResultCode: Integer;
+begin
+  ExtractTemporaryFile('fcitx5-updater.exe');
+  ExtractTemporaryFile('data-pack.txt');
+  Parameters := '--set-changed-data-aside "' + RemoveBackslashUnlessRoot(WizardDirValue) +
+    '" "' + ExpandConstant('{tmp}\data-pack.txt') + '"';
+  Result := False;
+  for Attempt := 1 to 5 do
+  begin
+    if not Exec(ExpandConstant('{tmp}\fcitx5-updater.exe'), Parameters, '', SW_HIDE,
+        ewWaitUntilTerminated, ResultCode) then
+      Exit;
+    Result := ResultCode = 0;
+    if Result or (ResultCode <> 5) then
+      Exit;
+    Log('Changed data is in use; stopping the input method.');
+    ExecAsOriginalUser(ExpandConstant('{app}\bin\fcitx5-control.exe'), '--shutdown', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(1000);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   UpgradingExistingInstall := FileExists(ExpandConstant('{app}\bin\fcitx5-control.exe'));
+  if UpgradingExistingInstall then
+  begin
+    ChangedDataAside := SetChangedDataAside;
+    if not ChangedDataAside then
+      Log('Changed data could not be set aside; all data files are written again.');
+  end;
 end;
 
 { Windows lets a running program or a loaded library be renamed, but not

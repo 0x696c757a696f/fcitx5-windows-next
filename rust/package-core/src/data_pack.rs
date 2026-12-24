@@ -9,6 +9,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::update::PENDING_DELETE_DIRECTORY;
 use crate::{is_safe_relative_package_path, path_contains_reparse_component, sha256_digest};
 
 /// Name of the list at the installation root.
@@ -147,6 +148,54 @@ pub fn mismatched_data_pack_entries<'a>(
         .collect())
 }
 
+/// Moves `target` below the pending-delete folder of `root`. A running engine
+/// maps the larger data files into memory; Windows neither overwrites nor
+/// deletes such a file, but it can be renamed.
+fn set_aside(root: &Path, target: &Path) -> std::io::Result<()> {
+    let relative = target
+        .strip_prefix(root)
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    let pending = root.join(PENDING_DELETE_DIRECTORY);
+    for number in 0..100 {
+        let aside = pending
+            .join(format!("data-{}-{number}", std::process::id()))
+            .join(relative);
+        if fs::symlink_metadata(&aside).is_ok() {
+            continue;
+        }
+        if let Some(parent) = aside.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        return fs::rename(target, &aside);
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+/// Renames `temporary` to `target`, moving a target that is in use aside.
+fn replace_data_file(root: &Path, temporary: &Path, target: &Path) -> std::io::Result<()> {
+    fs::rename(temporary, target).or_else(|_| {
+        set_aside(root, target)?;
+        fs::rename(temporary, target)
+    })
+}
+
+/// Moves every installed file that differs from the list aside, so that Setup
+/// writes only the files that are gone and never touches one the running input
+/// method may hold. Returns the files that could not be moved because a
+/// program has them open.
+pub fn set_changed_data_aside<'a>(
+    root: &Path,
+    entries: &'a [DataPackEntry],
+) -> Result<Vec<&'a DataPackEntry>, String> {
+    Ok(mismatched_data_pack_entries(root, entries)?
+        .into_iter()
+        .filter(|entry| {
+            let target = entry_path(root, entry);
+            fs::symlink_metadata(&target).is_ok() && set_aside(root, &target).is_err()
+        })
+        .collect())
+}
+
 /// Copies every listed file that is missing or damaged below `root` from
 /// `source`, a directory the data pack archive was extracted to. Each source
 /// file is checked against the list before it replaces anything, and is
@@ -178,7 +227,7 @@ pub fn install_data_pack_files(
         temporary_name.push(format!(".data-pack.{}", std::process::id()));
         let temporary = PathBuf::from(temporary_name);
         let written = fs::write(&temporary, &bytes)
-            .and_then(|()| fs::rename(&temporary, &target))
+            .and_then(|()| replace_data_file(root, &temporary, &target))
             .map_err(|_| format!("cannot write {}", entry.path));
         if written.is_err() {
             let _ = fs::remove_file(&temporary);
@@ -211,7 +260,7 @@ pub fn link_data_pack_files(
         let temporary = PathBuf::from(temporary_name);
         let added = fs::create_dir_all(parent)
             .and_then(|()| link_or_copy(&entry_path(root, entry), &temporary))
-            .and_then(|()| fs::rename(&temporary, &target))
+            .and_then(|()| replace_data_file(root, &temporary, &target))
             .map_err(|_| format!("cannot write {}", entry.path));
         if added.is_err() {
             let _ = fs::remove_file(&temporary);
@@ -290,6 +339,47 @@ mod tests {
         assert!(link_data_pack_files(&root, &root, &entries).is_err());
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&updated);
+    }
+
+    #[test]
+    fn only_changed_data_is_moved_aside() {
+        let root = temporary_root("aside");
+        write(&root, "share/same.txt", b"same");
+        write(&root, "share/changed.txt", b"before");
+        let text = list(&[
+            ("share/changed.txt", b"after"),
+            ("share/new.txt", b"new"),
+            ("share/same.txt", b"same"),
+        ]);
+        let entries = parse_data_pack_list(&text).unwrap();
+        assert!(set_changed_data_aside(&root, &entries).unwrap().is_empty());
+        assert!(root.join("share/same.txt").exists());
+        assert!(!root.join("share/changed.txt").exists());
+        let aside = root
+            .join(PENDING_DELETE_DIRECTORY)
+            .join(format!("data-{}-0", std::process::id()))
+            .join("share/changed.txt");
+        assert_eq!(fs::read(aside).unwrap(), b"before");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_cannot_be_moved_is_reported() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const SHARE_READ: u32 = 1;
+        let root = temporary_root("aside-open");
+        write(&root, "share/a.txt", b"before");
+        let entries = parse_data_pack_list(&list(&[("share/a.txt", b"after")])).unwrap();
+        let open = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_READ)
+            .open(root.join("share/a.txt"))
+            .unwrap();
+        assert_eq!(set_changed_data_aside(&root, &entries).unwrap().len(), 1);
+        drop(open);
+        assert!(set_changed_data_aside(&root, &entries).unwrap().is_empty());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

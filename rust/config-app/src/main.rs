@@ -10,6 +10,8 @@ mod plugin_names;
 mod rime_page;
 mod rime_schemes;
 mod settings_locale;
+#[cfg(windows)]
+mod update_reminder;
 use design::{
     FORM_ROW_HEIGHT, NAV_ITEM_HEIGHT, RADIUS_LG, RADIUS_MD, RADIUS_XL, SPACE_2XS, SPACE_LG,
     SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS, TITLEBAR_HEIGHT,
@@ -42,6 +44,8 @@ use fcitx_config::{addon_uri, input_method_uri, AddonEntry, GLOBAL_URI};
 use fcitx_config_page::FcitxConfigPages;
 use rime_page::{RimePage, RIME_ADDON};
 use serde::Deserialize;
+#[cfg(windows)]
+use update_reminder::run_update_reminder;
 use windui::core::EventCtx as WindUiEventCtx;
 use windui::icon::WindowIcon as WindUiWindowIcon;
 use windui::prelude::{
@@ -888,6 +892,11 @@ fn windui_plugin_manager(
 #[cfg(windows)]
 fn run_default_interactive_window() -> Result<String, String> {
     run_windui_settings_window(false, None)
+}
+
+#[cfg(not(windows))]
+fn run_update_reminder(_version: &str) -> Result<String, String> {
+    Err("The update notification requires Windows".to_owned())
 }
 
 #[cfg(not(windows))]

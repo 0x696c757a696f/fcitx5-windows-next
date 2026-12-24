@@ -107,7 +107,6 @@ pub(super) const APP_UPDATE_INTERVAL_MS: u64 = 6 * 60 * 60 * 1000;
 pub(super) struct AppUpdateTimer {
     pub(super) control: PathBuf,
     pub(super) next_run: u64,
-    pub(super) first: bool,
     pub(super) running: Option<Child>,
 }
 
@@ -116,7 +115,6 @@ impl AppUpdateTimer {
         Self {
             control: directory.join("fcitx5-control.exe"),
             next_run: now.saturating_add(APP_UPDATE_FIRST_RUN_MS),
-            first: true,
             running: None,
         }
     }
@@ -142,9 +140,6 @@ impl AppUpdateTimer {
         }
         let mut command = background(&self.control);
         command.arg("--app-update-auto");
-        if std::mem::take(&mut self.first) {
-            command.arg("--at-start");
-        }
         // Not in the launcher's job: an installer it starts retires this
         // launcher, and must not be killed with it.
         self.running = command.spawn().ok();

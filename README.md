@@ -241,7 +241,7 @@ The current pre-releases have no Authenticode signature yet, so SmartScreen warn
 <details>
 <summary><b>Does it update itself?</b></summary>
 
-An installed copy checks once a day, downloads the new version in the background, verifies its signatures and installs it at the next sign-in. Turn this off in **Settings → General → Updates**. Portable and preview builds do not update themselves.
+An installed copy checks once a day, downloads the new version in the background, verifies its signatures and shows a notification; click it to update. Turn this off in **Settings → General → Updates**. Portable and preview builds do not update themselves.
 
 </details>
 

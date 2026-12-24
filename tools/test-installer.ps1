@@ -233,9 +233,29 @@ try {
     if ($LASTEXITCODE -ne 0 -or $status.automatic) {
       throw 'fcitx5-control --app-update-set automatic off did not stick.'
     }
-    & $control --data-root $updateData --app-update-auto --at-start | Out-Null
+    & $control --data-root $updateData --app-update-auto | Out-Null
     if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath (Join-Path $updateData 'app-update-state.txt'))) {
       throw 'An automatic update run must do nothing while automatic updates are off.'
+    }
+    if ($status.supported) {
+      # A downloaded update is offered in a notification, once, and not installed unasked.
+      & $control --data-root $updateData --app-update-set automatic on | Out-Null
+      $download = Join-Path $updateData 'updates/fcitx5-windows-99.0.0-setup.exe'
+      New-Item -ItemType Directory -Force (Split-Path -Parent $download) | Out-Null
+      Set-Content -LiteralPath $download -Value 'not an installer' -NoNewline
+      $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+      Set-Content -LiteralPath (Join-Path $updateData 'app-update-state.txt') -Value @(
+        "last_check=$now", 'available=99.0.0', 'ready_file=fcitx5-windows-99.0.0-setup.exe',
+        "ready_sha256=$((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant())")
+      $reminders = { @(Get-CimInstance Win32_Process -Filter "Name = 'fcitx5-config.exe'" |
+          Where-Object { $_.CommandLine -like '*--update-reminder*99.0.0*' }) }
+      & $control --data-root $updateData --app-update-auto | Out-Null
+      Start-Sleep -Seconds 5
+      $shown = @(& $reminders)
+      if ($shown.Count -ne 1) { throw "Expected one update notification, found $($shown.Count)." }
+      & $control --data-root $updateData --app-update-auto | Out-Null
+      if (@(& $reminders).Count -ne 1) { throw 'The update notification was repeated at once.' }
+      Stop-Process -Id $shown[0].ProcessId -Force
     }
   } finally {
     Remove-Item -LiteralPath $updateData -Recurse -Force -ErrorAction SilentlyContinue
