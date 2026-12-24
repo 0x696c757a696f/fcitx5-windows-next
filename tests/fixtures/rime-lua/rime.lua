@@ -20,7 +20,20 @@ function fcitx_windows_gc_probe(input, segment)
       collectgarbage("step")
     end
     local spent = math.floor((os.clock() - started) * 1000)
+    -- A translator hands over each candidate with a yield, and a script that
+    -- probes for a value does so with a caught error: what one of each costs.
+    local rounds = 20000
+    local hand_over = coroutine.wrap(function()
+      while true do coroutine.yield(1) end
+    end)
+    started = os.clock()
+    for _ = 1, rounds do hand_over() end
+    local yield_ns = math.floor((os.clock() - started) * 1e9 / rounds)
+    started = os.clock()
+    for _ = 1, rounds do pcall(error, "probe") end
+    local error_ns = math.floor((os.clock() - started) * 1e9 / rounds)
     yield(Candidate("fcitx_windows_test", segment.start, segment._end,
-                    "gc-ms=" .. spent, #kept .. " kept"))
+                    "gc-ms=" .. spent,
+                    "yield-ns=" .. yield_ns .. " error-ns=" .. error_ns))
   end
 end

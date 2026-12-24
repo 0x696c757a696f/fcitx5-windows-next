@@ -14,19 +14,20 @@ fn run_rime_lua_collection(client: &mut EngineClient) -> Result<(), String> {
         last = client.process_key(context, u32::from(key), 0, 0);
     }
     let shown = last.ok_or("Rime collection probe transport failed")?;
-    let spent = shown
+    let (spent, switches) = shown
         .candidates
         .iter()
         .find_map(|candidate| {
             utf8(&candidate.text_utf8)
                 .strip_prefix("gc-ms=")
                 .and_then(|value| value.parse::<u64>().ok())
+                .map(|spent| (spent, utf8(&candidate.comment_utf8)))
         })
         .ok_or("the Rime collection probe showed no candidate")?;
     client
         .process_key(context, VK_ESCAPE, 0, 0)
         .ok_or("Rime collection probe cleanup failed")?;
-    println!("rime-lua-collection-requests=500 spent-ms={spent}");
+    println!("rime-lua-collection-requests=500 spent-ms={spent} {switches}");
     if spent > BUDGET_MS {
         return Err(format!(
             "500 collection requests of a script took {spent} ms, over {BUDGET_MS} ms"
