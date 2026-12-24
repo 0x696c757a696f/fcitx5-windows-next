@@ -109,11 +109,13 @@ Copy-Item -LiteralPath (Join-Path $core 'lib') -Destination $root -Recurse
 Copy-Item -LiteralPath (Join-Path $core 'share') -Destination $root -Recurse
 # Drop build-time leftovers of the native install: CMake/pkg-config metadata,
 # import libraries, Linux desktop integration files, shell scripts and the
-# libime/Sogou dictionary build tools, none of which the Windows runtime loads.
+# libime, Sogou, spelling and Rime dictionary tools, none of which the Windows runtime loads.
 foreach ($relative in @('lib/cmake', 'lib/pkgconfig', 'share/cmake', 'share/metainfo',
                          'share/applications', 'share/fcitx5/testing',
                          'bin/fcitx5-configtool', 'bin/fcitx5-diagnose',
-                         'bin/scel2org5.exe', 'lib/fcitx5/libexec')) {
+                         'bin/scel2org5.exe', 'bin/fcitx5-comp-spell-dict.exe',
+                         'bin/rime_deployer.exe', 'bin/rime_dict_manager.exe',
+                         'bin/rime_patch.exe', 'lib/fcitx5/libexec')) {
   $path = Join-Path $root $relative
   if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
@@ -209,6 +211,16 @@ Copy-Item -LiteralPath (Join-Path $x64 'fcitx5-tsf.dll') `
   "$Generation`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $root 'tsf/x86/fcitx5-tsf.generation'),
   "$Generation`n", [Text.UTF8Encoding]::new($false))
+# A program without version information looks anonymous to users and suspicious
+# to antivirus software.
+Get-ChildItem -LiteralPath $root -Recurse -File |
+  Where-Object { $_.Extension -in '.exe', '.dll' -and $_.Name -match 'fcitx5' -and
+    $_.FullName -notlike '*\tsf\arm64\fcitx5-tsf.dll' -and $_.Name -notlike 'lib*' } |
+  ForEach-Object {
+    if (-not $_.VersionInfo.FileDescription -or -not $_.VersionInfo.FileVersion) {
+      throw "$($_.FullName) has no version information."
+    }
+  }
 Copy-Item -Path (Join-Path $repoRoot 'locales/*') -Destination (Join-Path $bin 'locales')
 Copy-Item -Path (Join-Path $repoRoot 'resources/themes/*') `
   -Destination (Join-Path $root 'themes') -Recurse
@@ -244,12 +256,13 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
     $savedRimeEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
   }
   $scratchRoots = @()
-  function Start-RimeInScratchProfile {
+  function Start-RimeInScratchProfile([scriptblock] $Prepare) {
     $scratch = Join-Path ([IO.Path]::GetTempPath()) ('fcitx-rime-prebuild-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'Fcitx5/rime') | Out-Null
     [IO.File]::WriteAllText((Join-Path $scratch 'Fcitx5/config.toml'),
       "format_version = 1`n`n[input_methods]`nenabled = [`"rime`"]`ndefault = `"rime`"`n",
       [Text.UTF8Encoding]::new($false))
+    if ($Prepare) { & $Prepare (Join-Path $scratch 'Fcitx5/rime') }
     [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $scratch, 'Process')
     $watch = [Diagnostics.Stopwatch]::StartNew()
     & $packagedEngine --set-input-method rime | Out-Null
@@ -269,13 +282,32 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
       $prebuilt = Join-Path $sharedRoot 'build'
       New-Item -ItemType Directory -Force -Path $prebuilt | Out-Null
       $compiled | Copy-Item -Destination $prebuilt -Force
+      # The word lists behind rime_frost.table.bin are 65 MB of text that Rime
+      # would only read again to compare checksums. Without them it uses the
+      # compiled table, also for the double pinyin schemes. Who builds a word
+      # list on top of them imports the full scheme on the Rime page.
+      foreach ($source in 'cn_dicts', 'cn_dicts_cell', 'rime_frost.dict.yaml') {
+        Remove-Item -LiteralPath (Join-Path $sharedRoot $source) -Recurse -Force
+      }
     }
-    $fresh = Start-RimeInScratchProfile
+    # A double pinyin scheme compiles its own spellings from the table, and a
+    # table left in the profile by an older version gives way to the packaged one.
+    $fresh = Start-RimeInScratchProfile {
+      param($Profile)
+      New-Item -ItemType Directory -Path (Join-Path $Profile 'build') | Out-Null
+      [IO.File]::WriteAllText((Join-Path $Profile 'build/rime_frost.table.bin'), 'outdated')
+      [IO.File]::WriteAllText((Join-Path $Profile 'default.custom.yaml'),
+        "patch:`n  schema_list:`n    - schema: rime_frost`n    - schema: rime_frost_double_pinyin_flypy`n")
+    }
     $scratchRoots += $fresh.Root
     $recompiled = @(Get-ChildItem -LiteralPath (Join-Path $fresh.Root 'Fcitx5/rime/build') -File `
       -Filter '*.table.bin' -ErrorAction SilentlyContinue)
     if ($recompiled.Count -gt 0) {
       throw "Rime compiled $($recompiled.Name -join ', ') again although the package carries them prebuilt."
+    }
+    if (-not (Test-Path -LiteralPath (
+          Join-Path $fresh.Root 'Fcitx5/rime/build/rime_frost_double_pinyin_flypy.prism.bin'))) {
+      throw 'Rime could not prepare a double pinyin scheme from the packaged table.'
     }
     Write-Host ('rime-prebuilt-files={0} rime-prebuilt-kib={1} rime-compile-start-ms={2} rime-packaged-first-start-ms={3}' -f
       $compiled.Count, [int](($compiled | Measure-Object Length -Sum).Sum / 1024),

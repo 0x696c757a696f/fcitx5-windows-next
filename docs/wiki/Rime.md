@@ -28,6 +28,8 @@ Your choice is saved at once and kept after a restart, a redeployment or a chang
 
 **Get schemes** downloads Rime Ice, Wanxiang and other schemes in one click. The files go into your Rime user folder; the data shipped with the program is not touched.
 
+The Frost scheme that ships with the program has its dictionary compiled, without the source word lists. To write a dictionary that imports `cn_dicts` from Frost, download the ZIP from [its GitHub page](https://github.com/gaboolic/rime-frost) and bring it in with **Import from this computer** below.
+
 ## Grammar models
 
 A grammar model makes whole sentences more accurate. Download one under **Grammar models** and choose **Use**: Frost, Rime Ice and Wanxiang switch to it and Rime redeploys. **Turn off** restores each scheme's own setting.

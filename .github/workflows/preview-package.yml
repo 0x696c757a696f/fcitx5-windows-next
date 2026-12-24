@@ -201,6 +201,10 @@ jobs:
           "### Idle footprint`n`n``````json`n$(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'footprint.json') -Raw)`n``````" |
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 
+      - name: Scan the packages with Microsoft Defender
+        timeout-minutes: 10
+        run: ./tools/scan-packages.ps1 -Path out/package/artifacts
+
       - name: Update the installed input method while it runs
         timeout-minutes: 20
         run: ./tools/test-installer-upgrade.ps1 -Version 0.1.0 -Channel nightly

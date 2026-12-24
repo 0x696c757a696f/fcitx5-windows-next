@@ -341,6 +341,10 @@ foreach ($app in $apps.Keys) {
     Write-Host "$app`: $_"
     if (Test-Path -LiteralPath $trace) {
       Get-Content -LiteralPath $trace -Tail 40 | ForEach-Object { Write-Host "    $_" }
+      # Store apps depend on what they may read.
+      Select-String -LiteralPath $trace -Pattern 'expected_\w+=(.+)$' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -Unique |
+        ForEach-Object { & icacls.exe $_ | Out-Host; & icacls.exe (Split-Path $_) | Out-Host }
     }
     $failures += "$app ($_)"
   } finally {

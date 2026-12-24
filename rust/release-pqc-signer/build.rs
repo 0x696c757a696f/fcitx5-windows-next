@@ -19,7 +19,6 @@ fn main() {
         &resources.join("app.rc"),
         &resources,
         &[icon.as_path()],
-        "fcitx5-release-pqc-signer.res",
         &["fcitx5-release-pqc-signer"],
     );
     let mldsa_root = env::var_os("FCITX_MLDSA_NATIVE_SOURCE_DIR")
