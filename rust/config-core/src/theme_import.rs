@@ -383,6 +383,13 @@ fn macos_colors(
         "selected_comment_text",
         color("HighlightCommentColor").unwrap_or_else(|| selected_text.clone()),
     );
+    // The mark is drawn only when the theme turns it on.
+    let marked = values
+        .get("Highlight/MarkStyle")
+        .is_some_and(|style| !style.eq_ignore_ascii_case("none"));
+    if let Some(mark) = color("HighlightMarkColor").filter(|_| marked) {
+        colors.insert("selected_mark", mark);
+    }
     colors.insert("background", background);
     colors.insert("candidate_text", text);
     colors.insert("selected_background", selected_background);
@@ -574,11 +581,13 @@ preset_color_schemes:
     fn a_macos_theme_converts_both_modes() {
         let conf = "[LightMode]\nOverrideDefault=True\nHighlightColor=#ebe8e3\n\
                     HighlightTextColor=#000000\nHighlightLabelColor=#c0392b\n\
+                    HighlightMarkColor=#c0392b\n\
                     PanelColor=#fbf9f4\nTextColor=#2b2b2b\nLabelColor=#999999\n\
                     BorderColor=#e8e6e1\n\n[DarkMode]\nSameWithLightMode=False\n\
                     HighlightColor=#333333\nHighlightTextColor=#d4af37\n\
                     PanelColor=#1a1a1a\nTextColor=#cccccc\nBorderColor=#00000000\n\n\
                     [Background]\nImageUrl=https://example.org/a.png\n\n\
+                    [Highlight]\nMarkStyle=Bar\n\n\
                     [Size]\nBorderRadius=10\n";
         let themes = convert_color_schemes(conf, "Ink").expect("theme converts");
         let theme = &themes[0];
@@ -593,6 +602,9 @@ preset_color_schemes:
         assert!(light.contains("corner_radius_dip = 10.0"));
         assert!(light.contains("background = \"#FBF9F4FF\""));
         assert!(light.contains("selected_label_text = \"#C0392BFF\""));
+        assert!(light.contains("selected_mark = \"#C0392BFF\""));
+        // The dark section names no mark color.
+        assert!(!dark.contains("selected_mark"));
         assert!(dark.contains("background = \"#1A1A1AFF\""));
         // The transparent border becomes the panel color.
         assert!(dark.contains("border = \"#1A1A1AFF\""));
