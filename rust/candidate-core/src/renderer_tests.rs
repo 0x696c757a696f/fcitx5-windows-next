@@ -940,7 +940,8 @@ fn a_theme_mark_is_drawn_at_the_leading_edge_of_the_selection() {
         })
     };
     let rect = &axis.items[1].rect;
-    let x = ((rect.left - axis.window.left) + 1.0) as u32;
+    // The selection reaches two pixels left of the item, and the mark starts at its edge.
+    let x = ((rect.left - axis.window.left) - 1.0) as u32;
     let middle = ((rect.top - axis.window.top + rect.bottom - axis.window.top) / 2.0) as u32;
     let top = (rect.top - axis.window.top + 1.0) as u32;
     let marked = render(Some(RenderColor::rgba(0, 120, 212, 255)));
