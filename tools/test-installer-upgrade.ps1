@@ -227,7 +227,7 @@ try {
   $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
   $mapped = foreach ($path in @($unchanged, $changed)) {
     $stream = [IO.File]::Open($path, 'Open', 'Read', $share)
-    $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, $null, 0,
+    $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0,
       'Read', 'None', $false)
     $mapping.CreateViewAccessor(0, 0, 'Read')
     $mapping
