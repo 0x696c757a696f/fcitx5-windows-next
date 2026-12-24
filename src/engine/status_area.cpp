@@ -115,6 +115,23 @@ std::string schemaStates(InputContext& context) {
     return lines;
 }
 
+// Fcitx's own switches that the input method put in its status area:
+// simplified or traditional, punctuation and character width. Each names its
+// current choice.
+std::string sharedStates(InputContext& context) {
+    std::string lines;
+    for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
+        if (!action || action->isSeparator())
+            continue;
+        const std::string_view name = action->name();
+        if (name != "chttrans" && name != "punctuation" && name != "fullwidth")
+            continue;
+        if (const auto text = action->shortText(&context); !text.empty())
+            lines += "state\t" + statusAreaField(text) + "\t1\n";
+    }
+    return lines;
+}
+
 // Deploying and syncing Rime go on in the background.
 bool startsBackgroundTask(const Action& action) {
     return action.name() == "fcitx-rime-deploy" || action.name() == "fcitx-rime-sync";
@@ -245,6 +262,8 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
         payload += "hint\t0\n";
     if (status.id == "rime")
         payload += schemaStates(context) + schemaTask(context);
+    else
+        payload += sharedStates(context);
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;

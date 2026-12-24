@@ -141,7 +141,12 @@ impl InputModeStatus {
         if self.latin || self.id.starts_with("keyboard-") {
             return KEYBOARD_GLYPH.to_owned();
         }
+        // A name may open with a decoration ("🌟晨星"); as a one-colour glyph
+        // that is an outline nobody can read, so the first letter decides.
         let label = self.short_label.trim();
+        let label = label
+            .find(char::is_alphanumeric)
+            .map_or("", |start| &label[start..]);
         match label.chars().next() {
             None => CHINESE_GLYPH.to_owned(),
             Some(first) if is_han(first) => CHINESE_GLYPH.to_owned(),
@@ -850,6 +855,8 @@ mod tests {
         assert_eq!(status("hangul", "한").glyph(), "한");
         assert_eq!(status("hangul", "ko").glyph(), "ko");
         assert_eq!(status("", "").glyph(), "中");
+        assert_eq!(status("rime", "🌟晨").glyph(), "中");
+        assert_eq!(status("rime", "🌟").glyph(), "中");
     }
 
     #[test]

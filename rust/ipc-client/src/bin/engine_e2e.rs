@@ -747,11 +747,26 @@ fn run_chttrans(client: &mut EngineClient) -> Result<(), String> {
             utf8(&committed.commit)
         ));
     }
+    let shown = |client: &mut EngineClient| -> Result<Vec<String>, String> {
+        let area = client
+            .status_area(conversion_context)
+            .map_err(|step| format!("chttrans status: {step}"))?;
+        Ok(area.states.into_iter().map(|state| state.text).collect())
+    };
+    let traditional = shown(client)?;
     let restore = client
         .process_key(conversion_context, b'F' as u32, conversion_flags, 0)
         .ok_or("chttrans restore transport failed")?;
     if !restore.handled {
         return Err("chttrans restore hotkey was not handled".to_owned());
+    }
+    // The indicator names the script, the punctuation and the width, and
+    // follows the change.
+    let simplified = shown(client)?;
+    if traditional.len() != 3 || simplified.len() != 3 || traditional == simplified {
+        return Err(format!(
+            "the indicator shows {traditional:?}, then {simplified:?}"
+        ));
     }
     Ok(())
 }
