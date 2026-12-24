@@ -21,10 +21,5 @@ fn main() {
         icons.join("fcitx5-error.ico"),
     ];
     let watched_icons = icon_paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
-    windows_resource::compile_for_bins(
-        &script,
-        &resources,
-        &watched_icons,
-        &["fcitx5-launcher"],
-    );
+    windows_resource::compile_for_bins(&script, &resources, &watched_icons, &["fcitx5-launcher"]);
 }
