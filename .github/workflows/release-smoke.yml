@@ -126,6 +126,7 @@ jobs:
             Get-Content -LiteralPath $log -Tail 40 | Out-Host
             throw 'The uninstaller did not finish within two minutes.'
           }
+          Write-Host "$(Get-Date -Format o) The uninstaller finished."
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstall.ExitCode)." }
           foreach ($registration in $registrations) {
             if (Test-Path -LiteralPath $registration) { throw "Uninstalling left $registration." }
@@ -143,4 +144,4 @@ jobs:
             $left | Select-Object -First 40 | ForEach-Object { Write-Host "$($_.Length) $($_.FullName)" }
             throw "Uninstalling left $($left.Count) files."
           }
-          Write-Host 'Uninstalled cleanly.'
+          Write-Host "$(Get-Date -Format o) Uninstalled cleanly."

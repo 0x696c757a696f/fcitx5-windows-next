@@ -186,25 +186,14 @@ try {
   if (Test-Path -LiteralPath (Join-Path $installRoot 'pending-delete')) {
     throw 'Files moved aside were not removed after they were closed.'
   }
-  # A downloaded update is offered in one notification, not installed unasked.
-  $control = Join-Path $installRoot 'bin/fcitx5-control.exe'
-  $updateData = Join-Path $work 'update-data'
-  $download = Join-Path $updateData 'updates/fcitx5-windows-99.0.0-setup.exe'
-  New-Item -ItemType Directory -Force (Split-Path -Parent $download) | Out-Null
-  [IO.File]::WriteAllText($download, 'not an installer', $utf8)
-  $hash = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
-  [IO.File]::WriteAllLines((Join-Path $updateData 'app-update-state.txt'), [string[]]@(
-      "last_check=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())", 'available=99.0.0',
-      'ready_file=fcitx5-windows-99.0.0-setup.exe', "ready_sha256=$hash"), $utf8)
-  $reminders = { @(Get-RootProcesses 'fcitx5-config.exe' |
-      Where-Object CommandLine -like '*--update-reminder*99.0.0*') }
-  & $control --data-root $updateData --app-update-auto | Out-Null
-  Start-Sleep -Seconds 5
-  $shown = @(& $reminders)
-  if ($shown.Count -ne 1) { throw "Expected one update notification, found $($shown.Count)." }
-  & $control --data-root $updateData --app-update-auto | Out-Null
-  if (@(& $reminders).Count -ne 1) { throw 'The update notification was repeated at once.' }
-  Stop-Process -Id $shown[0].ProcessId -Force
+  # The notification about a downloaded update stays on the taskbar for a while.
+  # test-installer.ps1 covers when it is shown: nightly builds do not update themselves.
+  $reminder = Start-Process -FilePath (Join-Path $installRoot 'bin/fcitx5-config.exe') `
+    -ArgumentList '--update-reminder', '99.0.0' -PassThru
+  if ($reminder.WaitForExit(5000)) {
+    throw "The update notification ended at once with exit code $($reminder.ExitCode)."
+  }
+  Stop-Process -Id $reminder.Id -Force
   & (Join-Path $PSScriptRoot 'test-app-typing.ps1')
   # Damaged data is replaced from the data pack; /DATAPACK takes a local copy.
   # The input method is stopped first, then must start again from the repair.
