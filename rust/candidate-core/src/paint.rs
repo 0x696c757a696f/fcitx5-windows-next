@@ -56,6 +56,8 @@ fn render_theme(theme: &Fcitx5CandidateRenderThemeInput) -> renderer::RenderThem
         ),
         hover_background: (theme.hover_a != 0)
             .then(|| RenderColor::rgba(theme.hover_r, theme.hover_g, theme.hover_b, theme.hover_a)),
+        selected_mark: (theme.mark_a != 0)
+            .then(|| RenderColor::rgba(theme.mark_r, theme.mark_g, theme.mark_b, theme.mark_a)),
         selection_inflate_x: theme.selection_inflate_x,
         selection_inflate_y: theme.selection_inflate_y,
         corner_radius: theme.corner_radius,
@@ -109,6 +111,11 @@ pub struct Fcitx5CandidateRenderThemeInput {
     pub hover_g: u8,
     pub hover_b: u8,
     pub hover_a: u8,
+    /// Accent bar at the leading edge of the selection; an alpha of zero draws none.
+    pub mark_r: u8,
+    pub mark_g: u8,
+    pub mark_b: u8,
+    pub mark_a: u8,
     pub selection_inflate_x: f32,
     pub selection_inflate_y: f32,
     pub corner_radius: f32,

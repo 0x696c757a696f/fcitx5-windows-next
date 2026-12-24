@@ -79,7 +79,7 @@ About 1 ms from key press to result, and almost no CPU wake-ups while idle. The 
 <td valign="top">
 
 ### 🎨 Native candidate window
-Rendered with DirectWrite, scaled per monitor, following the system light or dark mode. Twelve themes are built in, and you can write your own.
+Rendered with DirectWrite, scaled per monitor, following the system light or dark mode. Thirteen themes are built in, and you can write your own.
 
 </td>
 <td valign="top">
@@ -157,11 +157,11 @@ Label styles are `plain`, `dot`, `paren`, `bracket` and `circled`. They change t
 
 ## 🎨 Themes
 
-Twelve themes are built in, each with a light and a dark variant. Pick one in **Settings → Appearance**.
+Thirteen themes are built in, each with a light and a dark variant. Pick one in **Settings → Appearance**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/themes-en-dark.png">
-  <img src="docs/assets/themes-en-light.png" alt="The twelve built-in themes: Default, Ink, Azure, Sakura, Nord, Amber, Graphite, Celadon, Cinnabar, Indigo, Lavender, Sunset" width="100%">
+  <img src="docs/assets/themes-en-light.png" alt="The thirteen built-in themes: Default, Ink, Azure, Sakura, Nord, Amber, Graphite, Celadon, Cinnabar, Indigo, Lavender, Sunset, Fluent" width="100%">
 </picture>
 
 <sub>Drawn from each theme's `theme.toml`; an illustration, not a window capture.</sub>

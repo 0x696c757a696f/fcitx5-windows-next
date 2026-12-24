@@ -91,6 +91,7 @@ selected_candidate_text = "${on-accent}" # 选中项的文字
 selected_label_text = "${on-accent}"     # 选中项的序号
 selected_comment_text = "${on-accent}"   # 选中项的注释
 # hover_background = "#16A34A22"         # 鼠标悬停的背景；可省略，省略时由选中色自动推导
+# selected_mark = "#16A34A"              # 选中项左侧的标记条；可省略，省略时不画
 
 [dark.candidate.colors]
 background = "${surface}"

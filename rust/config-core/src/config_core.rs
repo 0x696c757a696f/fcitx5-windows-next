@@ -20,7 +20,7 @@ const MAX_THEME_BYTES: u64 = 512 * 1024;
 /// and selected as `builtin:<name>` (metadata id `builtin.<name>`).
 pub const BUILTIN_THEME_NAMES: &[&str] = &[
     "default", "ink", "azure", "sakura", "nord", "amber", "graphite", "jade", "cinnabar", "indigo",
-    "lavender", "sunset",
+    "lavender", "sunset", "fluent",
 ];
 
 /// The `<name>` of a shipped `builtin:<name>` theme id.

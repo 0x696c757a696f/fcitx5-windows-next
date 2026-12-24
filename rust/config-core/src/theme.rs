@@ -17,7 +17,7 @@ const MIN_TEXT_CONTRAST: f32 = 4.5;
 /// WCAG AA for large text and interface parts: labels, comments and the selection.
 const MIN_SECONDARY_CONTRAST: f32 = 3.0;
 
-const COLOR_KEYS: [&str; 11] = [
+const COLOR_KEYS: [&str; 12] = [
     "background",
     "border",
     "candidate_text",
@@ -29,7 +29,11 @@ const COLOR_KEYS: [&str; 11] = [
     "selected_label_text",
     "selected_comment_text",
     "hover_background",
+    "selected_mark",
 ];
+
+/// Colors a theme may leave out without a note: the renderer derives or omits them.
+const OPTIONAL_COLOR_KEYS: [&str; 2] = ["hover_background", "selected_mark"];
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -248,7 +252,10 @@ fn analyze(text: &str, expected: Expected<'_>) -> Result<Analysis, Vec<String>> 
                 ));
             }
         }
-        for key in COLOR_KEYS.iter().filter(|key| **key != "hover_background") {
+        for key in COLOR_KEYS
+            .iter()
+            .filter(|key| !OPTIONAL_COLOR_KEYS.contains(key))
+        {
             if !candidate.colors.contains_key(*key) {
                 warnings.push(format!(
                     "[{mode}.candidate.colors] {key} is missing; the default theme's color is used"

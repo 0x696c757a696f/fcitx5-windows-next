@@ -503,10 +503,15 @@ impl Host {
         let c = &resolved;
         let vc = &self.visual_config;
         // A theme's hover color applies as written; without one the renderer derives a tint.
-        let hover = vc.colors.hover_background.map_or([0; 4], |color| {
-            let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
-            [byte(color.r), byte(color.g), byte(color.b), byte(color.a)]
-        });
+        let bytes = |color: Option<Rgba>| {
+            color.map_or([0; 4], |color| {
+                let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+                [byte(color.r), byte(color.g), byte(color.b), byte(color.a)]
+            })
+        };
+        let hover = bytes(vc.colors.hover_background);
+        // The mark is the theme's accent; high contrast keeps to the system's selection.
+        let mark = bytes(vc.colors.selected_mark.filter(|_| !high_contrast));
         let theme = Fcitx5CandidateRenderThemeInput {
             background_r: c.background[0],
             background_g: c.background[1],
@@ -548,6 +553,10 @@ impl Host {
             hover_g: hover[1],
             hover_b: hover[2],
             hover_a: hover[3],
+            mark_r: mark[0],
+            mark_g: mark[1],
+            mark_b: mark[2],
+            mark_a: mark[3],
             selection_inflate_x: self.selection_inflate_x,
             selection_inflate_y: self.selection_inflate_y,
             corner_radius: device_corner_radius(vc.corner_radius_dip, scale),
