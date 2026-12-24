@@ -134,6 +134,10 @@ jobs:
           if ($run -and $null -ne $run.GetValue('Fcitx5-Stable', $null)) { throw 'Uninstalling left the sign-in entry.' }
           $running = @(Get-Process fcitx5-* -ErrorAction SilentlyContinue)
           if ($running) { throw "Still running after uninstalling: $($running.Name -join ', ')" }
+          # The uninstaller removes its own program just after it exits.
+          for ($second = 0; $second -lt 30 -and (Test-Path C:\Fcitx5\unins000.exe); $second++) {
+            Start-Sleep -Seconds 1
+          }
           $left = @(Get-ChildItem C:\Fcitx5 -Recurse -File -Force -ErrorAction SilentlyContinue)
           if ($left) {
             $left | Select-Object -First 40 | ForEach-Object { Write-Host "$($_.Length) $($_.FullName)" }
