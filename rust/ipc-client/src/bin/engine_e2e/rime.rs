@@ -10,7 +10,7 @@ fn run_rime_lua_collection(client: &mut EngineClient) -> Result<(), String> {
     const BUDGET_MS: u64 = 15;
     let context = 0x1414_2139_u64;
     let mut last = None;
-    for key in [b'Z', b'Z', b'G', b'C'] {
+    for key in *b"ZZGC" {
         last = client.process_key(context, u32::from(key), 0, 0);
     }
     let shown = last.ok_or("Rime collection probe transport failed")?;
