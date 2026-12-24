@@ -370,6 +370,18 @@ impl Fcitx5TsfService {
         }
     }
 
+    /// Notes that a modifier went down; released on its own, it may switch the
+    /// input method.
+    pub(super) fn hold_modifier(&self, virtual_key: u16) {
+        let key_flags = Self::keyboard_state_flags(false) | modifier_key_flag(virtual_key);
+        let mut runtime = self.runtime.borrow_mut();
+        runtime.modifier_chord = ModifierChord::pressed(
+            runtime.modifier_chord,
+            key_flags,
+            common::engine_client::tick_milliseconds(),
+        );
+    }
+
     /// Sends a released switch chord ("Shift", "Ctrl+Shift" or "Alt+Shift")
     /// to the engine when no other key was pressed while it was held, so
     /// Ctrl+Shift+T and capital letters keep working. Returns the answer to
@@ -381,15 +393,18 @@ impl Fcitx5TsfService {
         context: &ITfContext,
     ) -> Option<Option<EngineKeyResult>> {
         let chord = self.runtime.borrow_mut().modifier_chord.take()?;
-        let flags = chord.released(common::engine_client::tick_milliseconds())?;
+        let flags = chord.released(
+            common::engine_client::tick_milliseconds(),
+            self.composing_in(context),
+        )?;
         if Fcitx5TsfService::context_has_sensitive_input_scope(context) {
             return None;
         }
         let context_id = Self::context_id(context);
         let (virtual_key, scan_code, extended_key, keyboard_layout) =
             Self::physical_key_fields(WPARAM(usize::from(VK_SHIFT.0)), LPARAM(0));
-        let surrounding = self.read_surrounding_snapshot(context);
-        let result = {
+        let send = |flags: u32| {
+            let surrounding = self.read_surrounding_snapshot(context);
             let mut runtime = self.runtime.borrow_mut();
             let popup_allowed = runtime.popup_allowed;
             runtime.engine_client.as_mut().and_then(|client| {
@@ -405,7 +420,21 @@ impl Fcitx5TsfService {
                 )
             })
         };
-        if result.as_ref().is_some_and(|result| result.handled) {
+        let mut result = send(flags);
+        // Shift is not the switch hotkey, so it is the input method's own:
+        // Rime commits the typed code and changes to Latin letters once it
+        // sees the release too.
+        if flags == protocol::KEY_FLAG_SHIFT
+            && result
+                .as_ref()
+                .is_some_and(|result| !result.handled && result.commit.is_empty())
+        {
+            result = send(flags | protocol::KEY_FLAG_RELEASE);
+        }
+        if result
+            .as_ref()
+            .is_some_and(|result| result.handled || !result.commit.is_empty())
+        {
             trace_event("modifier_chord_switched_input_method");
             return Some(result);
         }

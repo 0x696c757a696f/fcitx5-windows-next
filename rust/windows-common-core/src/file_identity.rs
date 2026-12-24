@@ -89,6 +89,7 @@ pub(super) fn executable_file_identity(
     const OPEN_EXISTING: u32 = 3;
     const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
     const NORMALIZED_DOS_PATH: u32 = 0;
+    const NORMALIZED_NT_PATH: u32 = 2;
 
     if path.is_empty()
         || path.len() >= 32_768
@@ -141,14 +142,21 @@ pub(super) fn executable_file_identity(
     let info_ok = unsafe { GetFileInformationByHandle(handle, &mut information) };
     // SAFETY: `final_path_output` points to writable storage for
     // `final_path_capacity` UTF-16 code units supplied by the caller.
-    let final_path_len = unsafe {
+    let final_path = |name_type| unsafe {
         GetFinalPathNameByHandleW(
             handle,
             final_path_output,
             final_path_capacity as u32,
-            NORMALIZED_DOS_PATH,
+            name_type,
         )
     };
+    let mut final_path_len = final_path(NORMALIZED_DOS_PATH);
+    if final_path_len == 0 {
+        // Drive letters come from the mount manager, which an AppContainer may
+        // not ask. The device path names the same file, and both sides of a
+        // comparison are read by the same process.
+        final_path_len = final_path(NORMALIZED_NT_PATH);
+    }
     // SAFETY: `handle` was returned by CreateFileW above.
     unsafe {
         CloseHandle(handle);

@@ -73,8 +73,8 @@ use windows::Win32::UI::TextServices::{
     GUID_PROP_INPUTSCOPE, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT, GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
     GUID_TFCAT_TIPCAP_UIELEMENTENABLED, GUID_TFCAT_TIP_KEYBOARD, IS_ALPHANUMERIC_PIN,
     IS_ALPHANUMERIC_PIN_SET, IS_NUMERIC_PASSWORD, IS_NUMERIC_PIN, IS_PASSWORD, IS_PRIVATE,
-    TF_ANCHOR_END, TF_DEFAULT_SELECTION, TF_ES_ASYNCDONTCARE, TF_ES_READ, TF_ES_READWRITE,
-    TF_ES_SYNC, TF_SELECTION,
+    TF_AE_NONE, TF_ANCHOR_END, TF_DEFAULT_SELECTION, TF_ES_ASYNCDONTCARE, TF_ES_READ,
+    TF_ES_READWRITE, TF_ES_SYNC, TF_SELECTION, TF_SELECTIONSTYLE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
 use windows_core::{
@@ -547,6 +547,8 @@ struct TsfRuntimeState {
     langbar_manager: Option<ITfLangBarItemMgr>,
     input_mode_item: Option<ComObject<Fcitx5InputModeItem>>,
     mode_hint: Option<mode_hint::ModeHint>,
+    /// A menu entry that still works in the background.
+    running_task: Option<status_task::RunningTask>,
 }
 
 impl TsfRuntimeState {
@@ -581,6 +583,7 @@ impl TsfRuntimeState {
         self.langbar_manager = None;
         self.input_mode_item = None;
         self.mode_hint = None;
+        self.running_task = None;
     }
 }
 
@@ -938,6 +941,7 @@ use ui_elements::*;
 mod service_composition;
 mod service_events;
 mod service_lifecycle;
+mod status_task;
 
 #[cfg(test)]
 mod tests;

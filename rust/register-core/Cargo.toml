@@ -11,3 +11,6 @@ path = "src/lib.rs"
 [[bin]]
 name = "fcitx5-register"
 path = "src/main.rs"
+
+[dependencies]
+fcitx5-windows-common-core = { path = "../windows-common-core" }

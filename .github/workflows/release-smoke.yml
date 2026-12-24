@@ -106,3 +106,30 @@ jobs:
           Get-Content "$work\out.txt"
           Get-Content "$work\err.txt" | Select-Object -Last 40
           if ($process.ExitCode -ne 0) { throw "Release smoke failed with exit code $($process.ExitCode)." }
+
+      - name: Uninstall and check that nothing is left
+        run: |
+          $clsid = '{3A21B9E2-4F47-4C36-8BFA-91D7D3B3E901}'
+          $registrations = @(
+            "Registry::HKEY_LOCAL_MACHINE\Software\Classes\CLSID\$clsid"
+            "Registry::HKEY_LOCAL_MACHINE\Software\Classes\WOW6432Node\CLSID\$clsid"
+          )
+          foreach ($registration in $registrations) {
+            if (-not (Test-Path -LiteralPath $registration)) { throw "Not registered before uninstalling: $registration" }
+          }
+          $uninstall = Start-Process C:\Fcitx5\unins000.exe -Wait -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstall.ExitCode)." }
+          foreach ($registration in $registrations) {
+            if (Test-Path -LiteralPath $registration) { throw "Uninstalling left $registration." }
+          }
+          $run = Get-Item 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+          if ($run -and $null -ne $run.GetValue('Fcitx5-Stable', $null)) { throw 'Uninstalling left the sign-in entry.' }
+          $running = @(Get-Process fcitx5-* -ErrorAction SilentlyContinue)
+          if ($running) { throw "Still running after uninstalling: $($running.Name -join ', ')" }
+          $left = @(Get-ChildItem C:\Fcitx5 -Recurse -File -Force -ErrorAction SilentlyContinue)
+          if ($left) {
+            $left | Select-Object -First 40 | ForEach-Object { Write-Host "$($_.Length) $($_.FullName)" }
+            throw "Uninstalling left $($left.Count) files."
+          }
+          Write-Host 'Uninstalled cleanly.'

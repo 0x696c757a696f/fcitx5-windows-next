@@ -373,6 +373,27 @@ pub struct StatusAreaItem {
     pub text: String,
     pub checked: bool,
     pub separator: bool,
+    /// The entry starts work that goes on in the background.
+    pub task: bool,
+}
+
+/// The current choice of one of the input method's switches.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StatusAreaState {
+    pub text: String,
+    /// A switch most people know, such as simplified or traditional, that
+    /// belongs in a short summary.
+    pub common: bool,
+}
+
+/// Background work of the input method, such as a Rime deployment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StatusTask {
+    #[default]
+    None,
+    Running,
+    /// The last one failed.
+    Failed,
 }
 
 /// The decoded `StatusAreaResponse` payload.
@@ -384,7 +405,9 @@ pub struct StatusAreaItem {
 /// ```text
 /// im\t<id>\t<name>\t<native name>\t<short label>
 /// mode\t<sub-mode text>\t<1 when typing Latin letters, else 0>
-/// item\t<action id>\t<flags: 1 separator, 2 checked>\t<text>
+/// item\t<action id>\t<flags: 1 separator, 2 checked, 4 background task>\t<text>
+/// state\t<current choice of a switch>\t<1 when it belongs in a short summary>
+/// task\t<running or failed>   (only then)
 /// icon\t<absolute path of an .ico file for the current state>
 /// hint\t0   (only when the user turned the hint beside the caret off)
 /// ```
@@ -401,12 +424,15 @@ pub struct StatusArea {
     pub icon: String,
     /// The user turned off the hint shown beside the caret after a switch.
     pub hint_off: bool,
+    pub states: Vec<StatusAreaState>,
+    pub task: StatusTask,
     pub items: Vec<StatusAreaItem>,
 }
 
 impl StatusArea {
     pub const ITEM_SEPARATOR: u32 = 1;
     pub const ITEM_CHECKED: u32 = 2;
+    pub const ITEM_TASK: u32 = 4;
 
     pub fn parse(payload: &str) -> Self {
         let mut area = Self::default();
@@ -425,6 +451,12 @@ impl StatusArea {
                 }
                 ["icon", path, ..] => area.icon = (*path).to_owned(),
                 ["hint", value, ..] => area.hint_off = *value == "0",
+                ["state", text, common, ..] => area.states.push(StatusAreaState {
+                    text: (*text).to_owned(),
+                    common: *common == "1",
+                }),
+                ["task", "running", ..] => area.task = StatusTask::Running,
+                ["task", "failed", ..] => area.task = StatusTask::Failed,
                 ["item", id, flags, text, ..] => {
                     let (Ok(id), Ok(flags)) = (id.parse::<u32>(), flags.parse::<u32>()) else {
                         continue;
@@ -442,6 +474,7 @@ impl StatusArea {
                         },
                         checked: !separator && flags & Self::ITEM_CHECKED != 0,
                         separator,
+                        task: !separator && flags & Self::ITEM_TASK != 0,
                     });
                 }
                 _ => {}
@@ -470,13 +503,24 @@ impl StatusArea {
         if !self.icon.is_empty() {
             out.push_str(&format!("icon\t{}\n", clean(&self.icon)));
         }
+        for state in &self.states {
+            out.push_str(&format!(
+                "state\t{}\t{}\n",
+                clean(&state.text),
+                u8::from(state.common)
+            ));
+        }
+        match self.task {
+            StatusTask::None => {}
+            StatusTask::Running => out.push_str("task\trunning\n"),
+            StatusTask::Failed => out.push_str("task\tfailed\n"),
+        }
         for item in &self.items {
             let flags = if item.separator {
                 Self::ITEM_SEPARATOR
-            } else if item.checked {
-                Self::ITEM_CHECKED
             } else {
-                0
+                u32::from(item.checked) * Self::ITEM_CHECKED
+                    + u32::from(item.task) * Self::ITEM_TASK
             };
             out.push_str(&format!(
                 "item\t{}\t{flags}\t{}\n",

@@ -12,6 +12,8 @@ on:
     paths:
       - .github/workflows/preview-package.yml
       - installer/**
+      - rust/tsf/**
+      - src/engine/**
       - third_party/patches/**
       - tools/bootstrap-fcitx.ps1
       - tools/build-arm64-forwarder.ps1
@@ -22,6 +24,7 @@ on:
       - tools/prepare-fork-plugins.ps1
       - tools/release-plugin-inventory.json
       - tools/stage-package.ps1
+      - tools/test-app-typing.ps1
       - tools/test-arm64-install.ps1
       - tools/test-installer-upgrade.ps1
       - tools/test-settings-flow.ps1

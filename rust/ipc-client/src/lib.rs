@@ -406,6 +406,16 @@ impl EngineClient {
     /// its mode, its own icon and its menu. The error names the step that
     /// failed.
     pub fn status_area(&mut self, context_id: u64) -> Result<protocol::StatusArea, &'static str> {
+        self.activate_status_item(context_id, 0)
+    }
+
+    /// Runs the menu entry with this action id, as a click on it does, and
+    /// returns the indicator's new state. 0 runs nothing.
+    pub fn activate_status_item(
+        &mut self,
+        context_id: u64,
+        activate: u32,
+    ) -> Result<protocol::StatusArea, &'static str> {
         let timeout = Duration::from_millis(u64::from(COLD_START_DEADLINE_MS));
         if !self.connect(timeout) || !self.handshake(timeout) {
             return Err("connect");
@@ -419,7 +429,7 @@ impl EngineClient {
                 context_id,
                 ..protocol::Metadata::default()
             },
-            activate: 0,
+            activate,
         };
         let request_bytes = protocol::encode_status_area_request(&request).ok_or("encode")?;
         let Some(bytes) = self.transact(request_bytes, timeout) else {

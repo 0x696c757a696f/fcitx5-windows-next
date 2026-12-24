@@ -356,6 +356,8 @@ default = "rime"
     # runs as Settings again.
     Write-Host 'Running real Fcitx acceptance: x64 rime-default-schema'
     Invoke-EngineE2e $x64Build $i18nEngine @('--rime-default-schema') $i18nClient
+    Write-Host 'Running real Fcitx acceptance: x64 rime-switches'
+    Invoke-EngineE2e $x64Build $engine @('--rime-switches')
     # The default loads at startup, the other input method on the first switch;
     # an unused one is released. The idle time is shortened from minutes.
     Write-Host 'Running real Fcitx acceptance: x64 input-method-release'

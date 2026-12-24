@@ -191,9 +191,11 @@ impl ModifierChord {
     }
 
     /// The flags to send on release at `now`, or `None` when a lone Shift
-    /// was held too long to count as a tap.
-    pub(super) fn released(self, now: u64) -> Option<u32> {
-        (self.flags != protocol::KEY_FLAG_SHIFT
+    /// was held too long to count as a tap. While composing, any lone Shift
+    /// ends the composition: a slow press must not leave the letters behind.
+    pub(super) fn released(self, now: u64, composing: bool) -> Option<u32> {
+        (composing
+            || self.flags != protocol::KEY_FLAG_SHIFT
             || now.saturating_sub(self.started) <= SHIFT_TAP_MAX_MILLISECONDS)
             .then_some(self.flags)
     }

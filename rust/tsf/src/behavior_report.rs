@@ -543,5 +543,6 @@ pub(super) const CANDIDATE_NOTIFICATION_CLASS: &[u16] = &[
 ];
 pub(super) const WM_NCCREATE: u32 = 0x0081;
 pub(super) const WM_NCDESTROY: u32 = 0x0082;
+pub(super) const WM_TIMER: u32 = 0x0113;
 pub(super) const GWL_USERDATA: i32 = -21;
 pub(super) const HWND_MESSAGE: *mut c_void = -3_isize as *mut c_void;

@@ -404,9 +404,19 @@ pub(super) struct ExplicitAccessW {
     pub(super) trustee: TrusteeW,
 }
 
+const SE_FILE_OBJECT: u32 = 1;
+const SE_KERNEL_OBJECT: u32 = 6;
+
+const NO_INHERITANCE: u32 = 0;
+const SUB_CONTAINERS_AND_OBJECTS_INHERIT: u32 = 3;
+
 /// Adds an allow ACE for ALL APPLICATION PACKAGES to the DACL of `object`.
-pub(super) fn grant_app_containers(object: *mut c_void, access: u32) -> bool {
-    const SE_KERNEL_OBJECT: u32 = 6;
+pub(super) fn grant_app_containers(
+    object: *mut c_void,
+    object_type: u32,
+    access: u32,
+    inheritance: u32,
+) -> bool {
     const DACL_SECURITY_INFORMATION: u32 = 0x4;
     const GRANT_ACCESS: i32 = 1;
     const TRUSTEE_IS_SID: i32 = 0;
@@ -429,7 +439,7 @@ pub(super) fn grant_app_containers(object: *mut c_void, access: u32) -> bool {
     let read = unsafe {
         GetSecurityInfo(
             object,
-            SE_KERNEL_OBJECT,
+            object_type,
             DACL_SECURITY_INFORMATION,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
@@ -443,7 +453,7 @@ pub(super) fn grant_app_containers(object: *mut c_void, access: u32) -> bool {
         let entry = ExplicitAccessW {
             access_permissions: access,
             access_mode: GRANT_ACCESS,
-            inheritance: 0,
+            inheritance,
             trustee: TrusteeW {
                 multiple_trustee: std::ptr::null_mut(),
                 multiple_trustee_operation: 0,
@@ -464,7 +474,7 @@ pub(super) fn grant_app_containers(object: *mut c_void, access: u32) -> bool {
             granted = unsafe {
                 SetSecurityInfo(
                     object,
-                    SE_KERNEL_OBJECT,
+                    object_type,
                     DACL_SECURITY_INFORMATION,
                     std::ptr::null_mut(),
                     std::ptr::null_mut(),
@@ -487,6 +497,40 @@ pub(super) fn grant_app_containers(object: *mut c_void, access: u32) -> bool {
     granted
 }
 
+/// Lets AppContainer apps, such as those from the Microsoft Store, load the
+/// text service in `root` and check which program serves its pipe. Program
+/// Files already allows it; a copy installed or extracted anywhere else does
+/// not, and typing would do nothing in those apps. The user data of a portable
+/// copy, next to these directories, stays closed to them.
+pub fn allow_app_containers_to_read_programs(root: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+
+    const FILE_GENERIC_READ_EXECUTE: u32 = 0x0012_00A9;
+    const WRITE_DAC: u32 = 0x0004_0000;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+    ["tsf", "bin", "runtime"]
+        .map(|name| root.join(name))
+        .iter()
+        .filter(|directory| directory.is_dir())
+        .fold(true, |granted, directory| {
+            // Windows also gives the entry to the files that are already there.
+            let handle = std::fs::OpenOptions::new()
+                .access_mode(FILE_GENERIC_READ_EXECUTE | WRITE_DAC)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(directory);
+            handle.is_ok_and(|handle| {
+                grant_app_containers(
+                    handle.as_raw_handle().cast(),
+                    SE_FILE_OBJECT,
+                    FILE_GENERIC_READ_EXECUTE,
+                    SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+                )
+            }) && granted
+        })
+}
+
 /// Lets the same user's AppContainer apps verify this process as a pipe
 /// server. Their text service opens the server process for
 /// `PROCESS_QUERY_LIMITED_INFORMATION` and its token for `TOKEN_QUERY` to
@@ -501,7 +545,12 @@ pub fn allow_app_container_peer_queries() -> bool {
     // SAFETY: GetCurrentProcess returns a pseudo-handle with full access that
     // does not need closing.
     let process = unsafe { GetCurrentProcess() };
-    let process_granted = grant_app_containers(process, PROCESS_QUERY_LIMITED_INFORMATION);
+    let process_granted = grant_app_containers(
+        process,
+        SE_KERNEL_OBJECT,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+        NO_INHERITANCE,
+    );
     let mut token = std::ptr::null_mut();
     // SAFETY: `process` is the current-process pseudo-handle and `token` is a
     // valid out pointer; a returned token is closed below.
@@ -510,7 +559,7 @@ pub fn allow_app_container_peer_queries() -> bool {
     {
         return false;
     }
-    let token_granted = grant_app_containers(token, TOKEN_QUERY);
+    let token_granted = grant_app_containers(token, SE_KERNEL_OBJECT, TOKEN_QUERY, NO_INHERITANCE);
     // SAFETY: `token` was returned by OpenProcessToken above.
     unsafe {
         CloseHandle(token);

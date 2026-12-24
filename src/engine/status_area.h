@@ -16,6 +16,8 @@ struct StatusAreaEntry {
     std::string text;
     bool checked{};
     bool separator{};
+    // The entry starts work that goes on in the background.
+    bool task{};
 };
 
 // The input method of `context`, or the default one without a context.

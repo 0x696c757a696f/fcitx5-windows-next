@@ -186,6 +186,7 @@ try {
   if (Test-Path -LiteralPath (Join-Path $installRoot 'pending-delete')) {
     throw 'Files moved aside were not removed after they were closed.'
   }
+  & (Join-Path $PSScriptRoot 'test-app-typing.ps1')
   # Damaged data is replaced from the data pack; /DATAPACK takes a local copy.
   # The input method is stopped first, then must start again from the repair.
   & (Join-Path $installRoot 'bin/fcitx5-control.exe') --shutdown

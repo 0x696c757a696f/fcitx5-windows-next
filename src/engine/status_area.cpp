@@ -64,6 +64,55 @@ std::string schemaNameFor(InputContext& context, std::string_view inputMethodId)
     return {};
 }
 
+// The switches of the current Rime schema, each with its current choice.
+// fcitx5-rime names their actions fcitx-rime-<schema>-<option>, and its toggles
+// read "<now> → <next>".
+std::string schemaStates(InputContext& context) {
+    constexpr std::string_view kArrow = " → ";
+    std::string lines;
+    for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
+        if (!action || action->isSeparator())
+            continue;
+        const std::string_view name = action->name();
+        if (name.rfind("fcitx-rime-", 0) != 0 || name == "fcitx-rime-im")
+            continue;
+        std::string text = action->shortText(&context);
+        if (const auto arrow = text.find(kArrow); arrow != std::string::npos)
+            text.resize(arrow);
+        if (text.empty())
+            continue;
+        const auto option = name.substr(name.rfind('-') + 1);
+        const bool common = option == "ascii_punct" || option == "full_shape" ||
+                            option == "traditionalization" || option == "simplification" ||
+                            option == "traditional" || option == "simplified" ||
+                            option.starts_with("zh_") || option.starts_with("s2");
+        lines += "state\t" + statusAreaField(text) + '\t' + (common ? "1" : "0") + '\n';
+    }
+    return lines;
+}
+
+// Deploying and syncing Rime go on in the background.
+bool startsBackgroundTask(const Action& action) {
+    return action.name() == "fcitx-rime-deploy" || action.name() == "fcitx-rime-sync";
+}
+
+// Whether Rime is deploying or syncing, or did so in vain the last time. The
+// long text of its deploy action says so.
+std::string schemaTask(InputContext& context) {
+    for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
+        if (!action || !action->menu())
+            continue;
+        for (Action* child : action->menu()->actions()) {
+            if (!child || child->name() != "fcitx-rime-deploy")
+                continue;
+            const std::string state = child->longText(&context);
+            if (state == "running" || state == "failed")
+                return "task\t" + state + '\n';
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context) {
@@ -130,7 +179,8 @@ std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::strin
                 const bool current =
                     !text.empty() && (text == parentShort || text == parentLong || text == subMode);
                 const bool checked = child->isChecked(&context) || current;
-                entries.push_back(StatusAreaEntry{child->id(), std::move(text), checked, false});
+                entries.push_back(StatusAreaEntry{child->id(), std::move(text), checked, false,
+                                                  startsBackgroundTask(*child)});
             }
             separator();
         }
@@ -164,12 +214,14 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
     }
     if (!modeHint)
         payload += "hint\t0\n";
+    if (status.id == "rime")
+        payload += schemaStates(context) + schemaTask(context);
     for (const auto& entry : statusAreaEntries(context, subMode)) {
         if (entry.id < 0)
             continue;
+        const int flags = entry.separator ? 1 : (entry.checked ? 2 : 0) + (entry.task ? 4 : 0);
         payload += "item\t" + std::to_string(entry.separator ? 0 : entry.id) + '\t' +
-                   (entry.separator ? "1" : (entry.checked ? "2" : "0")) + '\t' +
-                   statusAreaField(entry.text) + '\n';
+                   std::to_string(flags) + '\t' + statusAreaField(entry.text) + '\n';
     }
     // The protocol caps the payload; a menu this long is cut, never sent broken.
     constexpr std::size_t kMaxPayload = 16 * 1024;

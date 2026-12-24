@@ -128,10 +128,13 @@ pub(super) unsafe extern "system" fn candidate_dispatch_window_procedure(
         return 1;
     }
 
-    if matches!(
-        message,
-        CANDIDATE_NOTIFICATION_MESSAGE | CANDIDATE_FINALIZE_MESSAGE | CANDIDATE_ABORT_MESSAGE
-    ) {
+    let task_timer = message == WM_TIMER && wparam == status_task::STATUS_TASK_TIMER;
+    if task_timer
+        || matches!(
+            message,
+            CANDIDATE_NOTIFICATION_MESSAGE | CANDIDATE_FINALIZE_MESSAGE | CANDIDATE_ABORT_MESSAGE
+        )
+    {
         // SAFETY: the user-data slot is either zero or the service pointer set
         // during WM_NCCREATE; the window is processed on the TSF thread.
         let service =
@@ -145,6 +148,7 @@ pub(super) unsafe extern "system" fn candidate_dispatch_window_procedure(
                 // its RefCells.
                 let service = unsafe { &*service };
                 match message {
+                    WM_TIMER => service.poll_status_task(),
                     CANDIDATE_FINALIZE_MESSAGE => service.finalize_candidate(wparam, lparam),
                     CANDIDATE_ABORT_MESSAGE => service.abort_candidates(lparam),
                     _ => service.handle_candidate_notification(),

@@ -185,6 +185,15 @@ fn run(args: &[OsString]) -> i32 {
         eprintln!("Registration completed but the registered path does not match.");
         return 6;
     }
+    if operation != REGISTER_OPERATION_UNREGISTER
+        && !fcitx5_windows_common_core::engine_client::installation_root_for_module(&dll)
+            .is_some_and(|root| {
+                fcitx5_windows_common_core::allow_app_containers_to_read_programs(&root)
+            })
+    {
+        // Desktop apps do not need it.
+        eprintln!("Microsoft Store apps may not be able to use the input method.");
+    }
     0
 }
 
