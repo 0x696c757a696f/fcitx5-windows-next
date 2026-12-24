@@ -14,7 +14,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace fcitx::windows::engine {
 
@@ -64,12 +67,28 @@ std::string schemaNameFor(InputContext& context, std::string_view inputMethodId)
     return {};
 }
 
+// What tells two switches apart on screen: their two choices, in either
+// order. A schema may define the same switch under a second name so that
+// other tools find it; shown twice, the user sees one entry repeated.
+std::string switchChoices(std::string_view text) {
+    constexpr std::string_view kArrow = " → ";
+    const auto arrow = text.find(kArrow);
+    if (arrow == std::string_view::npos)
+        return std::string(text);
+    auto now = text.substr(0, arrow);
+    auto next = text.substr(arrow + kArrow.size());
+    if (next < now)
+        std::swap(now, next);
+    return std::string(now) + '\n' + std::string(next);
+}
+
 // The switches of the current Rime schema, each with its current choice.
 // fcitx5-rime names their actions fcitx-rime-<schema>-<option>, and its toggles
 // read "<now> → <next>".
 std::string schemaStates(InputContext& context) {
     constexpr std::string_view kArrow = " → ";
     std::string lines;
+    std::vector<std::string> seen;
     for (Action* action : context.statusArea().actions(StatusGroup::InputMethod)) {
         if (!action || action->isSeparator())
             continue;
@@ -77,6 +96,11 @@ std::string schemaStates(InputContext& context) {
         if (name.rfind("fcitx-rime-", 0) != 0 || name == "fcitx-rime-im")
             continue;
         std::string text = action->shortText(&context);
+        if (auto choices = switchChoices(text);
+            std::find(seen.begin(), seen.end(), choices) != seen.end())
+            continue;
+        else
+            seen.push_back(std::move(choices));
         if (const auto arrow = text.find(kArrow); arrow != std::string::npos)
             text.resize(arrow);
         if (text.empty())
@@ -151,6 +175,7 @@ std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::strin
         if (!entries.empty() && !entries.back().separator)
             entries.push_back(StatusAreaEntry{0, {}, false, true});
     };
+    std::vector<std::string> switches;
     for (const auto group : {StatusGroup::InputMethod, StatusGroup::AfterInputMethod}) {
         for (Action* action : context.statusArea().actions(group)) {
             if (!action)
@@ -161,6 +186,10 @@ std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::strin
             }
             Menu* menu = action->menu();
             if (!menu || menu->actions().empty()) {
+                auto choices = switchChoices(action->shortText(&context));
+                if (std::find(switches.begin(), switches.end(), choices) != switches.end())
+                    continue;
+                switches.push_back(std::move(choices));
                 entries.push_back(StatusAreaEntry{action->id(), action->shortText(&context),
                                                   action->isChecked(&context), false});
                 continue;

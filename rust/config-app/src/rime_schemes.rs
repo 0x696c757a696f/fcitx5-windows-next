@@ -15,8 +15,10 @@ pub(crate) const DEFAULT_CUSTOM: &str = "default.custom.yaml";
 const SCHEMA_SUFFIX: &str = ".schema.yaml";
 /// Files Rime keeps for the user; importing never replaces them.
 const USER_STATE_FILES: [&str; 3] = [DEFAULT_CUSTOM, "user.yaml", "installation.yaml"];
-/// Kinds of file a scheme repository ships that Rime reads.
-const SCHEME_FILE_EXTENSIONS: [&str; 7] = ["yaml", "txt", "gram", "lua", "json", "ocd", "ocd2"];
+/// Kinds of file a scheme repository ships that Rime reads, and the icons a
+/// scheme names for the taskbar.
+const SCHEME_FILE_EXTENSIONS: [&str; 8] =
+    ["yaml", "txt", "gram", "lua", "json", "ocd", "ocd2", "ico"];
 /// Repository folders that hold documentation, recipes or CI files.
 const SKIPPED_FOLDERS: [&str; 4] = ["others", "docs", "doc", "screenshots"];
 /// Per file and in all, what an imported archive may unpack.
