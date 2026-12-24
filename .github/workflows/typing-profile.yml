@@ -124,7 +124,7 @@ jobs:
               $kind = $cells[0].Trim() + '/' + $cells[1].Trim()
               if (-not $kinds.ContainsKey($kind)) { $kinds[$kind] = 0 }
               $kinds[$kind]++
-              if ($kinds[$kind] -le 2) { Write-Host ("raw " + $line.Substring(0, [Math]::Min(420, $line.Length))) }
+              if ($kinds[$kind] -le 2 -and $kind -match 'ce1dbfb4|Image/Load|Thread/Start|Process/Start') { Write-Host ("raw " + $line.Substring(0, [Math]::Min(700, $line.Length))) }
               $name = $cells[0].Trim()
               if ($name -eq 'Process' -and $line -match 'fcitx5-engine\.exe') {
                 $id = Get-Number $cells[20]
@@ -138,7 +138,7 @@ jobs:
                   $images.Add([pscustomobject]@{ Base = $base; End = $base + $size; Owner = $owner
                       File = ($cells[$cells.Count - 1].Trim().Trim('"') -replace '^.*\\', '') })
                 }
-              } elseif ($name -eq 'PerfInfo') {
+              } elseif ($name -eq 'PerfInfo' -or $name.StartsWith('{ce1dbfb4')) {
                 $ip = Get-Number $cells[19]; $thread = Get-Number $cells[20]
                 if ($null -ne $ip -and $null -ne $thread) { $samples.Add(@($ip, $thread)) }
               }
