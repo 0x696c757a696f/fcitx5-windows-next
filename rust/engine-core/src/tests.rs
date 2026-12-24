@@ -742,6 +742,9 @@ fn status_short_label_ascii_pair_or_first_code_point() {
     assert_eq!(status_short_label("中".as_bytes()), "中".as_bytes());
     // Overlong (invalid UTF-8) lead is still classified by the leading byte.
     assert_eq!(status_short_label(b"\xc0\x80"), b"\xc0\x80");
+    assert_eq!(status_short_label("🌟晨星".as_bytes()), "晨".as_bytes());
+    assert_eq!(status_short_label("★ ab".as_bytes()), b"ab");
+    assert_eq!(status_short_label("🌟".as_bytes()), "🌟".as_bytes());
 }
 
 // ---------------------------------------------------------------------------

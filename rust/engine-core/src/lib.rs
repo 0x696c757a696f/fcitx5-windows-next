@@ -861,7 +861,13 @@ fn utf8_character_end(text: &[u8], offset: usize) -> usize {
 
 /// Canonical short label: two ASCII bytes when the text starts with two
 /// ASCII bytes, otherwise the first code point (mirrors `statusShortLabel`).
+/// A decoration before the name ("🌟晨星") is passed over: drawn in one
+/// colour it is a shape nobody can read.
 pub fn status_short_label(text: &[u8]) -> &[u8] {
+    let text = std::str::from_utf8(text)
+        .ok()
+        .and_then(|name| name.find(char::is_alphanumeric).map(|start| &text[start..]))
+        .unwrap_or(text);
     if text.is_empty() {
         return &[];
     }

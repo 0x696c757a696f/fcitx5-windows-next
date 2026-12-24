@@ -178,6 +178,12 @@ InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context
             display = engine->subModeLabel(*entry, *context);
         }
     }
+    // fcitx5-rime hands out the first character of the schema's name, which
+    // may be a decoration ("🌟晨星"). The whole name lets the label skip it.
+    if (context && !display.empty() && static_cast<unsigned char>(display.front()) >= 0x80) {
+        if (auto schema = schemaNameFor(*context, id); !schema.empty())
+            display = std::move(schema);
+    }
     if (display.empty())
         display = entry->label().empty() ? output.nativeName : entry->label();
     if (display.empty())
