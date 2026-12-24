@@ -11,7 +11,7 @@ description = "Quiet gray selection with an accent bar, after the Windows 11 loo
 
 [common.candidate.geometry]
 # 所有尺寸均为 DIP，会随每个显示器的 DPI 缩放。
-corner_radius_dip = 8.0
+corner_radius_dip = 10.0
 item_padding_x_dip = 10.0
 
 [common.candidate.label]
