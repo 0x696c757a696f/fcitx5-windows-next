@@ -353,6 +353,44 @@ patch:
       [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $plain.Root, 'Process')
       & $typingClient $packagedEngine --rime-typing-cost-plain
       if ($LASTEXITCODE -ne 0) { throw 'Typing in the packaged Rime scheme without scripts failed.' }
+      # Typing comes first: the engine must stay up through keys of every kind, every menu
+      # entry, deploying and a restart, in the packaged scheme and in one this project does
+      # not ship, which brings Lua scripts that no other test here has seen.
+      [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $fresh.Root, 'Process')
+      & $typingClient $packagedEngine --scheme-walk
+      if ($LASTEXITCODE -ne 0) { throw 'The engine did not survive the packaged Rime scheme.' }
+      $foreignScheme = $null
+      try {
+        $headers = @{ 'User-Agent' = 'fcitx5-windows-next-ci' }
+        if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
+        $release = Invoke-RestMethod -Headers $headers -TimeoutSec 60 `
+          'https://api.github.com/repos/0x696c757a696f/eosphoros-keytao/releases/latest'
+        $asset = $release.assets | Where-Object name -like 'eosphoros-rime-full.*' | Select-Object -First 1
+        $archive = Join-Path ([IO.Path]::GetTempPath()) ('fcitx-foreign-scheme-' + [guid]::NewGuid().ToString('N'))
+        Invoke-WebRequest $asset.browser_download_url -OutFile "$archive.zip" -TimeoutSec 300
+        Expand-Archive "$archive.zip" $archive
+        Remove-Item -LiteralPath "$archive.zip" -Force
+        $scratchRoots += $archive
+        $foreignScheme = Split-Path -Parent (
+          Get-ChildItem $archive -Recurse -Filter 'eosphoros.schema.yaml' | Select-Object -First 1).FullName
+      } catch {
+        # A download that fails is the network's doing and must not stop a build. It is said
+        # loudly, because without it the scheme check below did not run.
+        Write-Warning "The scheme this project does not ship could not be downloaded: $_"
+        Write-Host '::warning title=Foreign scheme check skipped::The scheme download failed.'
+      }
+      if ($foreignScheme) {
+        $foreign = Start-RimeInScratchProfile {
+          param($Profile)
+          Copy-Item (Join-Path $foreignScheme '*') $Profile -Recurse -Force
+          [IO.File]::WriteAllText((Join-Path $Profile 'default.custom.yaml'),
+            "patch:`n  schema_list:`n    - schema: eosphoros`n")
+        }
+        $scratchRoots += $foreign.Root
+        [Environment]::SetEnvironmentVariable('FCITX_USER_DATA_ROOT', $foreign.Root, 'Process')
+        & $typingClient $packagedEngine --scheme-walk
+        if ($LASTEXITCODE -ne 0) { throw 'The engine did not survive a scheme this project does not ship.' }
+      }
     } finally {
       [Environment]::SetEnvironmentVariable('FCITX5_TEST_NAMESPACE', $savedNamespace, 'Process')
     }
