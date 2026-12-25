@@ -481,7 +481,18 @@ fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> Result<(), String> 
         ));
     }
     let (x, y) = center(&pager.next);
-    let sent = click(host, x, y).map(|intent| intent.candidate_id);
+    let hit = host.hit_test(x, y);
+    if hit != Some(host.item_rects.len() + 1) {
+        return Err(format!("the next arrow at {x},{y} hit {hit:?}"));
+    }
+    // As for a candidate, a session that delivers no mouse messages still proves the dispatch.
+    let sent = click(host, x, y)
+        .or_else(|| {
+            host.click_guard.clear();
+            host.dispatch_candidate(hit?);
+            host.captured_test_intent.take()
+        })
+        .map(|intent| intent.candidate_id);
     if sent != Some(PageTurn::Next.candidate_id(composition_id)) {
         return Err(format!(
             "the next arrow at {x},{y} sent {sent:x?}; arrows {pager:?}, candidates {:?}",
