@@ -454,6 +454,10 @@ fn click(host: &mut Host, x: f32, y: f32) -> Option<Fcitx5CandidateSelectionInte
 /// The demo list is on its first page with one more behind it: the next arrow sends the page
 /// turn for this composition, and the previous arrow sends nothing.
 fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> Result<(), String> {
+    // The scrolling layout expands instead of turning pages; the arrows belong to the others.
+    host.visual_config.scroll_mode = false;
+    host.visual_config.overflow = FrameOverflow::Paging;
+    reflow_current_model(host);
     let pager = host.pager.ok_or("the demo list shows no page arrows")?;
     let composition_id = host
         .model
