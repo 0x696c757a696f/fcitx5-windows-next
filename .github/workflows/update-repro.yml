@@ -1,0 +1,95 @@
+name: Update Repro
+
+# Temporary: updates one release to the next with a profile like a real one, to see whether the
+# engine ends in Safe Mode.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/update-repro.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  repro:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [plugins, plain]
+    steps:
+      - name: Update while the input method runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $utf8 = [Text.UTF8Encoding]::new($false)
+          foreach ($version in '0.1.12', '0.1.13') {
+            gh release download "v$version" -R $env:GITHUB_REPOSITORY -p "fcitx5-windows-$version-setup.exe" -D $env:RUNNER_TEMP
+          }
+          function Install([string] $version) {
+            $setup = Start-Process "$env:RUNNER_TEMP/fcitx5-windows-$version-setup.exe" -Wait -PassThru `
+              -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/DIR=C:\Fcitx5'
+            if ($setup.ExitCode -ne 0) { throw "Installer $version exited with $($setup.ExitCode)." }
+          }
+          function Show([string] $label) {
+            $state = Join-Path $env:LOCALAPPDATA 'Fcitx5/launcher-state.v1'
+            $text = if (Test-Path $state) { ((Get-Content $state -Raw) -replace '\s+', ' ').Trim() } else { 'none' }
+            $now = (Get-Date).ToString('HH:mm:ss')
+            Write-Host "$now $label state=[$text]"
+            Get-CimInstance Win32_Process -Filter "Name LIKE 'fcitx5-%'" | ForEach-Object {
+              $line = [string]$_.CommandLine
+              $generation = if ($line -match 'runtime\\([^\\]+)\\') { $Matches[1] } else { 'top' }
+              $safe = if ($line -match '--safe-mode') { ' SAFE' } else { '' }
+              Write-Host ("    {0} pid={1} gen={2} started={3}{4}" -f $_.Name, $_.ProcessId, $generation,
+                $_.CreationDate.ToString('HH:mm:ss'), $safe)
+            }
+          }
+          Install '0.1.12'
+          $control = 'C:\Fcitx5\bin\fcitx5-control.exe'
+          $local = Join-Path $env:LOCALAPPDATA 'Fcitx5'
+          $rime = Join-Path $env:APPDATA 'Fcitx5/rime'
+          New-Item -ItemType Directory -Force -Path $local, $rime | Out-Null
+          $asset = gh api repos/0x696c757a696f/eosphoros-keytao/releases/latest --jq '.assets[] | select(.name | startswith("eosphoros-rime-full.")) | .browser_download_url' | Select-Object -First 1
+          $archive = Join-Path $env:RUNNER_TEMP 'scheme.zip'
+          Invoke-WebRequest $asset -OutFile $archive
+          $unpacked = Join-Path $env:RUNNER_TEMP 'scheme'
+          Expand-Archive $archive $unpacked
+          $source = Split-Path -Parent (Get-ChildItem $unpacked -Recurse -Filter eosphoros.schema.yaml | Select-Object -First 1).FullName
+          Copy-Item (Join-Path $source '*') $rime -Recurse -Force
+          [IO.File]::WriteAllText((Join-Path $rime 'default.custom.yaml'),
+            "patch:`n  schema_list:`n    - schema: eosphoros`n", $utf8)
+          $enabled = '"pinyin", "rime", "shuangpin"'
+          if ($env:PROFILE -eq 'plugins') {
+            & $control --packages-refresh 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
+            $list = (& $control --packages-list 2>&1 | Out-String)
+            $ids = [regex]::Matches($list, '"id":"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+            Write-Host "packages: $($ids -join ' ')"
+            foreach ($id in $ids | Where-Object { $_ -match 'hangul|table-extra|zhengma|wubi' }) {
+              & $control --packages-install $id 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+              Write-Host "install $id exit=$LASTEXITCODE"
+            }
+            $enabled += ', "hangul", "zhengma", "wubi-large"'
+          }
+          [IO.File]::WriteAllText((Join-Path $local 'config.toml'),
+            "format_version = 1`n`n[input_methods]`nenabled = [$enabled]`ndefault = `"rime`"`n", $utf8)
+          Start-Process 'C:\Fcitx5\bin\fcitx5-launcher.exe' -ArgumentList '--background' -WindowStyle Hidden
+          Start-Sleep -Seconds 5
+          & $control --status 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+          foreach ($second in 1..12) { Start-Sleep -Seconds 10; Show "before +$($second * 10)s" }
+          $started = Get-Date
+          $job = Start-Job { param($path) (Start-Process $path -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/DIR=C:\Fcitx5').ExitCode } `
+            -ArgumentList "$env:RUNNER_TEMP/fcitx5-windows-0.1.13-setup.exe"
+          foreach ($tick in 1..60) { Start-Sleep -Seconds 3; Show "update +$($tick * 3)s job=$($job.State)" }
+          Write-Host "installer exit=$(Receive-Job $job -Wait)"
+          Get-ChildItem $local | Select-Object Name, Length, LastWriteTime | Format-Table | Out-String | Write-Host
+          Get-ChildItem (Join-Path $rime 'build') -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime | Format-Table | Out-String | Write-Host
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting' } |
+            ForEach-Object { Write-Host '--- event'; Write-Host $_.Message }
