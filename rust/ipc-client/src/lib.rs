@@ -88,6 +88,8 @@ pub struct EngineClient {
     revisions: HashMap<u64, u64>,
     /// Whether the last key may have switched the input method.
     after_switch: bool,
+    /// Caret sent with every key; invalid unless a test wants the candidate window shown.
+    caret: protocol::CaretRect,
 }
 
 impl EngineClient {
@@ -109,7 +111,26 @@ impl EngineClient {
             compositions: HashMap::new(),
             revisions: HashMap::new(),
             after_switch: false,
+            caret: protocol::CaretRect::default(),
         })
+    }
+
+    /// Sets the caret sent with every later key. With a valid caret the candidate window, when
+    /// one runs, shows the candidates there.
+    pub fn set_caret(&mut self, left: i32, top: i32, height: i32, dpi: u32) {
+        self.caret = protocol::CaretRect {
+            valid: true,
+            left,
+            top,
+            right: left + 2,
+            bottom: top + height,
+            dpi,
+        };
+    }
+
+    /// Stops sending a caret, so later keys show no candidate window.
+    pub fn clear_caret(&mut self) {
+        self.caret = protocol::CaretRect::default();
     }
 
     /// Resolves the current identity's generation-scoped engine endpoint.
@@ -237,6 +258,7 @@ impl EngineClient {
             virtual_key,
             key_flags,
             scan_code,
+            caret: self.caret,
             ..protocol::KeyRequest::default()
         };
         let Some(request_bytes) = protocol::encode_key_request(&request) else {

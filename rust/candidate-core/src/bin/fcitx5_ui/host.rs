@@ -46,6 +46,8 @@ pub(super) struct Host {
     /// a page arrow: the previous one first, then the next.
     pub(super) hovered: Option<usize>,
     pub(super) pager: Option<Pager>,
+    /// Test-only record of when frames were shown; `None` outside the latency measurement.
+    pub(super) frame_times: Option<FrameTimes>,
     pub(super) tracking_mouse_leave: bool,
     /// Refreshed on system setting changes instead of queried every paint.
     pub(super) high_contrast: bool,
@@ -105,6 +107,7 @@ impl Host {
             target_foreground: ptr::null_mut(),
             hovered: None,
             pager: None,
+            frame_times: FrameTimes::from_environment(),
             tracking_mouse_leave: false,
             high_contrast: system_high_contrast(),
         }))
@@ -297,6 +300,9 @@ impl Host {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
+        if let Some(frame_times) = self.frame_times.as_mut() {
+            frame_times.shown(response.metadata.revision);
+        }
     }
 
     /// Scrolls the candidate viewport one wheel step and moves the item rects
@@ -346,6 +352,9 @@ impl Host {
         }
         self.pointer.clear();
         self.click_guard.clear();
+        if let Some(frame_times) = self.frame_times.as_mut() {
+            frame_times.flush();
+        }
     }
 
     pub(super) fn dismiss_presentation(&mut self) {
