@@ -248,7 +248,10 @@ pub(super) fn start_engine(
         .identity
         .local_object_name(
             context.generation,
-            &format!("engine-stop-{}", context.sequence),
+            // With the launcher's own id: an event left signaled by an earlier launcher of this
+            // generation, and still held by its engine while that exits, must not be taken
+            // for this engine's and stop it the moment it starts.
+            &format!("engine-stop-{}-{}", std::process::id(), context.sequence),
         )
         .ok_or_else(|| LauncherError::Runtime("invalid engine-stop name".to_owned()))?;
     let stop = NamedEvent::create(&stop_name, context.security)

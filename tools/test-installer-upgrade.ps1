@@ -115,6 +115,13 @@ try {
   Invoke-Setup $installerA (Join-Path $work 'install-a.log')
   Assert-SharedData $generationA
 
+  # As on a user's machine: Rime is the default, so the engine loads it at every start.
+  $userConfig = Join-Path $env:LOCALAPPDATA 'Fcitx5/config.toml'
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $userConfig) | Out-Null
+  [IO.File]::WriteAllText($userConfig,
+    "format_version = 1`n`n[input_methods]`nenabled = [`"pinyin`", `"rime`"]`ndefault = `"rime`"`n",
+    [Text.UTF8Encoding]::new($false))
+
   # The sign-in entry starts the top-level launcher, which hands over to the
   # generation copy so nothing long-running holds the top-level bin open.
   Start-Process -FilePath (Join-Path $installRoot 'bin/fcitx5-launcher.exe') `
@@ -167,6 +174,26 @@ try {
   }
   if (Test-Path -LiteralPath (Join-Path $installRoot "runtime/$generationA")) {
     throw 'The idle old runtime generation was not removed.'
+  }
+  # The new generation must serve the configured input method, not Safe Mode: an update that
+  # leaves the engine failing to start drops the user to Pinyin with no word of why.
+  $enginePrefix = [IO.Path]::GetFullPath(
+    (Join-Path $installRoot "runtime/$generationB")).TrimEnd('\') + '\'
+  Wait-Until { @(Get-RootProcesses 'fcitx5-engine.exe' | Where-Object {
+        $_.ExecutablePath.StartsWith($enginePrefix, [StringComparison]::OrdinalIgnoreCase)
+      }).Count -eq 1 } 30000 'The new generation started no engine after the update.'
+  Start-Sleep -Seconds 20
+  $statePath = Join-Path $env:LOCALAPPDATA 'Fcitx5/launcher-state.v1'
+  $launcherState = if (Test-Path -LiteralPath $statePath) {
+    (Get-Content -LiteralPath $statePath -Raw) -replace '\s+', ' '
+  } else { '' }
+  $enginesAfter = @(Get-RootProcesses 'fcitx5-engine.exe')
+  Write-Host "after-update engines=$($enginesAfter.Count) launcher-state=[$launcherState]"
+  foreach ($engine in $enginesAfter) { Write-Host "  $($engine.ProcessId) $($engine.CommandLine)" }
+  if (@($enginesAfter | Where-Object CommandLine -match '--safe-mode').Count -ne 0 -or
+      $launcherState -match 'state=(safe-mode|crash-backoff)' -or
+      $launcherState -match 'consecutive_startup_crashes=[1-9]') {
+    throw "The engine did not start normally after the update: $launcherState"
   }
   $published = (Get-Content -LiteralPath (Join-Path $installRoot 'current.json') -Raw |
     ConvertFrom-Json).current_generation

@@ -44,7 +44,7 @@ const CIRCUIT_BREAKER_RETRY_MS: u64 = 30 * 60 * 1000;
 /// a dictionary that was still being built. So a Safe Mode engine that has run this long
 /// gives way to one normal start. Each attempt that ends in Safe Mode again doubles the
 /// wait, up to the maximum, so a setup that stays broken is disturbed only rarely.
-const SAFE_MODE_RETRY_MS: u64 = 5 * 60 * 1000;
+const SAFE_MODE_RETRY_MS: u64 = 60 * 1000;
 const SAFE_MODE_RETRY_MAXIMUM_MS: u64 = 2 * 60 * 60 * 1000;
 const STATE_FILE_NAME: &str = "launcher-state.v1";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -779,6 +779,20 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                 && now.saturating_sub(current.started) >= READY_TIMEOUT.as_millis() as u64;
             if exited || timed_out {
                 let runtime = now.saturating_sub(current.started);
+                if runtime < STABLE_RUNTIME_MS || timed_out {
+                    let failure = match current.child.try_wait() {
+                        Ok(Some(status)) => StartFailure::Exited(status.code()),
+                        _ => StartFailure::NeverReady,
+                    };
+                    start_failures::record(
+                        &startup.state_path,
+                        &generation,
+                        machine.snapshot.state == LauncherState::SafeMode as u32,
+                        failure,
+                        runtime,
+                        "",
+                    );
+                }
                 stop_engine(&mut engine);
                 engine_exited(&mut machine, runtime, now);
                 // The in-memory state stays authoritative; a failed write
@@ -841,7 +855,15 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                     }
                     restart = decision.disposition != StartDisposition::Suppressed as u32;
                 }
-                Err(_) => {
+                Err(error) => {
+                    start_failures::record(
+                        &startup.state_path,
+                        &generation,
+                        machine.snapshot.state == LauncherState::SafeMode as u32,
+                        StartFailure::NotStarted,
+                        0,
+                        &format!("{error:?}"),
+                    );
                     engine_exited(&mut machine, 0, now);
                     let _ = save_launcher_snapshot(&startup.state_path, machine.snapshot);
                     restart = true;
@@ -954,7 +976,15 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                     }
                     restart = start.disposition != StartDisposition::Suppressed as u32;
                 }
-                Err(_) => {
+                Err(error) => {
+                    start_failures::record(
+                        &startup.state_path,
+                        &generation,
+                        machine.snapshot.state == LauncherState::SafeMode as u32,
+                        StartFailure::NotStarted,
+                        0,
+                        &format!("{error:?}"),
+                    );
                     engine_exited(&mut machine, 0, launcher_tick_milliseconds());
                     let _ = save_launcher_snapshot(&startup.state_path, machine.snapshot);
                     status = Status::Unsupported;
@@ -989,7 +1019,9 @@ pub use snapshot::*;
 mod machine;
 use machine::*;
 mod processes;
+mod start_failures;
 use processes::*;
+use start_failures::StartFailure;
 
 #[cfg(test)]
 mod tests;
