@@ -270,8 +270,24 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
     $watch.Stop()
     [pscustomobject]@{ Root = $scratch; Milliseconds = $watch.ElapsedMilliseconds }
   }
+  # Rime writes each source file's modification time into the compiled scheme, and a checksum
+  # of that into the spelling files. The times of a fresh checkout differ from build to build,
+  # so the same data gave different compiled files, and every update downloaded the whole data
+  # pack again. A time taken from the file's content is the same for the same content and
+  # still changes when the content does. Even seconds survive a ZIP archive.
+  function Set-ContentTimes([string] $Directory) {
+    $epoch = [datetime]::new(2024, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File) {
+      $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+      $seconds = [Convert]::ToInt32($hash.Substring(0, 6), 16) -band 0xFFFFFE
+      $file.LastWriteTimeUtc = $epoch.AddSeconds($seconds)
+    }
+  }
   try {
     [Environment]::SetEnvironmentVariable('FCITX5_RELEASE_GENERATION', $Generation, 'Process')
+    foreach ($sharedRoot in (Join-Path $root 'share/rime-data'), $rimeShared) {
+      Set-ContentTimes $sharedRoot
+    }
     $compile = Start-RimeInScratchProfile
     $scratchRoots += $compile.Root
     $compiled = @(Get-ChildItem -LiteralPath (Join-Path $compile.Root 'Fcitx5/rime/build') -File -Filter '*.bin')
