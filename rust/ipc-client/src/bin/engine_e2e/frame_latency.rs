@@ -8,6 +8,10 @@ use super::*;
 const KEY_PAUSE: Duration = Duration::from_millis(30);
 /// The candidate window must show at least this share of the typed letters' frames.
 const MINIMUM_SHOWN_PERCENT: usize = 80;
+/// Half of the letters must be on screen within one 60 Hz frame of the key. GitHub's runners
+/// measured 4.0 ms for pinyin and 2.1 ms for Rime (2026-12-25), so this catches a regression of
+/// several times, not runner noise.
+const MEDIAN_BUDGET_US: u64 = 16_000;
 
 fn wall_clock_microseconds() -> Result<u64, String> {
     SystemTime::now()
@@ -133,5 +137,10 @@ pub(super) fn run_frame_latency(
         at(&answers, 50),
         at(&answers, 95),
     );
+    if at(&frames, 50) > MEDIAN_BUDGET_US {
+        return Err(format!(
+            "half of the letters took more than {MEDIAN_BUDGET_US} us to reach the screen"
+        ));
+    }
     Ok(())
 }
