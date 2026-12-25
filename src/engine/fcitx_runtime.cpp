@@ -44,6 +44,10 @@ namespace fcitx::windows::engine {
 namespace {
 
 constexpr int kMaximumCandidateViews = 128;
+// Candidate ids carry the candidate's index plus one in their low byte. These two values, above
+// every index, stand for the candidate window's page arrows.
+constexpr std::uint64_t kPreviousPageCandidate = 0xfeU;
+constexpr std::uint64_t kNextPageCandidate = 0xffU;
 
 // Number of candidates reachable through the list's bulk API, or -1 when the
 // list must be read page by page. Rime implements candidateFromAll() but
@@ -472,8 +476,17 @@ class FcitxRuntime::Impl final {
             if (cursor >= 0 && cursor < size)
                 output.selectedCandidate = static_cast<std::uint32_t>(cursor);
             int page = 0;
+            bool pagesFollow = false;
             if (const auto* pageable = candidateList->toPageable(); pageable) {
                 page = (std::max)(0, pageable->currentPage());
+                // A page-local list tells the candidate window which way it can turn: a page
+                // above zero means earlier pages exist, a total above the count means later
+                // ones do. Rime reports no page number, only whether one precedes.
+                if (!realBulk) {
+                    if (pageable->hasPrev())
+                        page = (std::max)(page, 1);
+                    pagesFollow = pageable->hasNext();
+                }
                 output.candidatePage = static_cast<std::uint32_t>(page);
             }
             const int dimension = (std::max)(1, pageSize);
@@ -500,7 +513,7 @@ class FcitxRuntime::Impl final {
                     (composition << 8U) | static_cast<std::uint64_t>(index + 1), std::move(label),
                     word.text().toString(), word.comment().toString()});
             }
-            output.candidateTotal = static_cast<std::uint32_t>(size);
+            output.candidateTotal = static_cast<std::uint32_t>(size + (pagesFollow ? 1 : 0));
             if (realBulk)
                 output.candidateTotal = static_cast<std::uint32_t>(reportedTotal);
             // An empty preedit terminates the typing session. Do not expose
@@ -804,15 +817,28 @@ RuntimeResult FcitxRuntime::selectCandidate(std::uint32_t targetProcessId,
     const std::uint64_t encodedIndex = request.candidateId & 0xffU;
     if (!candidateList || encodedIndex == 0)
         throw std::invalid_argument("candidate selection is unavailable");
-    const std::size_t index = static_cast<std::size_t>(encodedIndex - 1U);
-    // Indices are global when collectResult published the bulk list and
-    // page-local otherwise; bulkCandidateCount decides both the same way.
-    const int bulkCount = bulkCandidateCount(*candidateList, impl_->config.scrollMode);
-    const int count = bulkCount >= 0 ? bulkCount : candidateList->size();
-    if (index >= static_cast<std::size_t>(std::clamp(count, 0, kMaximumCandidateViews))) {
-        throw std::invalid_argument("candidate selection index is invalid");
+    if (encodedIndex == kPreviousPageCandidate || encodedIndex == kNextPageCandidate) {
+        // The candidate window's page arrows: turn the list instead of choosing from it.
+        auto* pageable = candidateList->toPageable();
+        const bool forward = encodedIndex == kNextPageCandidate;
+        if (!pageable || !(forward ? pageable->hasNext() : pageable->hasPrev()))
+            throw std::invalid_argument("candidate page is unavailable");
+        if (forward) {
+            pageable->next();
+        } else {
+            pageable->prev();
+        }
+    } else {
+        const std::size_t index = static_cast<std::size_t>(encodedIndex - 1U);
+        // Indices are global when collectResult published the bulk list and
+        // page-local otherwise; bulkCandidateCount decides both the same way.
+        const int bulkCount = bulkCandidateCount(*candidateList, impl_->config.scrollMode);
+        const int count = bulkCount >= 0 ? bulkCount : candidateList->size();
+        if (index >= static_cast<std::size_t>(std::clamp(count, 0, kMaximumCandidateViews))) {
+            throw std::invalid_argument("candidate selection index is invalid");
+        }
+        candidateAt(*candidateList, bulkCount >= 0, static_cast<int>(index)).select(&context);
     }
-    candidateAt(*candidateList, bulkCount >= 0, static_cast<int>(index)).select(&context);
     (void)fcitx5_engine_core_clear_selected_override(impl_->ledger.get(), &ledgerKey);
     RuntimeResult output = impl_->collectResult(found->first, context, true);
     output.ownerConnectionId = found->first.connectionId;

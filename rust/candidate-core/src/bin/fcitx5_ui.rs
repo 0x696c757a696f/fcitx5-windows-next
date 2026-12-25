@@ -21,6 +21,7 @@ use fcitx5_candidate_core::frame_update::{
     frame_update, FrameCaret, FrameConfig, FrameOrientation, FrameOverflow, FrameState,
     FrameUpdateOutcome, FrameWriting,
 };
+use fcitx5_candidate_core::pager::{PageTurn, Pager};
 use fcitx5_candidate_core::presentation_server::serve_presentation;
 use fcitx5_candidate_core::renderer::resolve_candidate_family;
 use fcitx5_candidate_core::window_host::{
@@ -370,7 +371,7 @@ fn host_message_callback(
         WM_LBUTTONDOWN => {
             let x = ((lparam as usize) & 0xFFFF) as u16 as i16 as f32;
             let y = ((lparam >> 16) & 0xFFFF) as u16 as i16 as f32;
-            let pressed = hit_test_candidate(&host.item_rects, x, y);
+            let pressed = host.hit_test(x, y);
             host.pointer.press(pressed);
             if pressed.is_some() {
                 // SAFETY: window is valid.
@@ -381,7 +382,7 @@ fn host_message_callback(
         WM_LBUTTONUP => {
             let x = ((lparam as usize) & 0xFFFF) as u16 as i16 as f32;
             let y = ((lparam >> 16) & 0xFFFF) as u16 as i16 as f32;
-            let released = hit_test_candidate(&host.item_rects, x, y);
+            let released = host.hit_test(x, y);
             let selected = host.pointer.release(released);
             // SAFETY: window is valid.
             unsafe {
@@ -411,7 +412,7 @@ fn host_message_callback(
                 // SAFETY: track is a valid TRACKMOUSEEVENT for this window.
                 host.tracking_mouse_leave = unsafe { TrackMouseEvent(&mut track) } != 0;
             }
-            host.set_hovered(hit_test_candidate(&host.item_rects, x, y));
+            host.set_hovered(host.hit_test(x, y));
             0
         }
         WM_MOUSELEAVE => {

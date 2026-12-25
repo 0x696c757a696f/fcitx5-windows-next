@@ -67,7 +67,8 @@ pub(super) fn synthetic_preview(host: &mut Host, scroll_demo: bool) {
         response.candidate_bulk = false;
     }
     response.candidate_end = true;
-    response.candidate_total = response.candidates.len() as u32;
+    // The demo list has a page after this one, as a real list does, so the page arrows show.
+    response.candidate_total = response.candidates.len() as u32 + u32::from(!scroll_demo);
     response.candidate_visibility = 1;
     response.caret = CaretRect {
         valid: true,
@@ -433,6 +434,53 @@ fn keeps_frame_on_dpi_change(host: &Host) -> bool {
     width > 0 && window_width(host) == width
 }
 
+fn click(host: &mut Host, x: f32, y: f32) -> Option<Fcitx5CandidateSelectionIntent> {
+    host.click_guard.clear();
+    let client_point = ((y as u16 as usize) << 16) | (x as u16 as usize);
+    // SAFETY: window is a valid HWND.
+    unsafe {
+        KillTimer(host.window, K_CLICK_GUARD_TIMER);
+        SendMessageW(
+            host.window,
+            WM_LBUTTONDOWN,
+            MK_LBUTTON,
+            client_point as isize,
+        );
+        SendMessageW(host.window, WM_LBUTTONUP, 0, client_point as isize);
+    }
+    host.captured_test_intent.take()
+}
+
+/// The demo list is on its first page with one more behind it: the next arrow sends the page
+/// turn for this composition, and the previous arrow sends nothing.
+fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> bool {
+    let Some(pager) = host.pager else {
+        return false;
+    };
+    let Some(composition_id) = host
+        .model
+        .semantic_snapshot()
+        .map(|current| current.identity.composition_id)
+    else {
+        return false;
+    };
+    let center = |rect: &FRect| {
+        (
+            (rect.left + rect.right) / 2.0,
+            (rect.top + rect.bottom) / 2.0,
+        )
+    };
+    let (x, y) = center(&pager.previous);
+    if pager.has_previous || click(host, x, y).is_some() {
+        return false;
+    }
+    let (x, y) = center(&pager.next);
+    click(host, x, y).is_some_and(|intent| {
+        selection_intent_valid(intent)
+            && intent.candidate_id == PageTurn::Next.candidate_id(composition_id)
+    })
+}
+
 pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
     synthetic_preview(host, false);
     if host.item_rects.len() < 2 || host.visible_indices.len() < 2 {
@@ -482,6 +530,10 @@ pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
             return false;
         }
         host.captured_test_intent = None;
+    }
+    if !page_arrows_turn_only_where_a_page_is(host) {
+        eprintln!("interaction self-test: the page arrows did not ask for the next page only");
+        return false;
     }
     let Some(current) = host.model.semantic_snapshot() else {
         eprintln!("interaction self-test lost candidate model");

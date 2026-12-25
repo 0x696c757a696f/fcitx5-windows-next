@@ -9,7 +9,7 @@ const WHITE: RenderColor = RenderColor::rgba(255, 255, 255, 255);
 const GREEN: RenderColor = RenderColor::rgba(255, 255, 255, 255);
 const GREEN_BG: RenderColor = RenderColor::rgba(5, 160, 80, 255);
 
-fn vertical_input(sizes: &[(f32, f32)]) -> AxisLayoutInput {
+pub(super) fn vertical_input(sizes: &[(f32, f32)]) -> AxisLayoutInput {
     AxisLayoutInput {
         options: CandidateLayoutOptions {
             orientation: crate::Orientation::Vertical,
@@ -44,7 +44,7 @@ fn vertical_input(sizes: &[(f32, f32)]) -> AxisLayoutInput {
     }
 }
 
-fn candidates() -> Vec<CandidateRenderData> {
+pub(super) fn candidates() -> Vec<CandidateRenderData> {
     vec![
         CandidateRenderData {
             label: "1".to_owned(),
@@ -67,7 +67,7 @@ fn candidates() -> Vec<CandidateRenderData> {
     ]
 }
 
-fn geometry() -> RenderGeometry {
+pub(super) fn geometry() -> RenderGeometry {
     RenderGeometry {
         font_size: 18.0,
         label_font_size: 16.0,
@@ -84,7 +84,7 @@ fn geometry() -> RenderGeometry {
     }
 }
 
-fn theme() -> RenderTheme {
+pub(super) fn theme() -> RenderTheme {
     RenderTheme {
         background: WHITE,
         text: RenderColor::rgba(40, 40, 40, 255),
@@ -457,6 +457,8 @@ fn long_vertical_candidate_draws_every_wrapped_text_column() {
         high_contrast: false,
         selected: None,
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     let item = axis.items.first().expect("one vertical candidate");
     let left = (item.rect.left - axis.window.left) as u32 + geometry.item_padding_x as u32;
@@ -521,6 +523,8 @@ fn rendered_horizontal_columns_do_not_drift() {
         high_contrast: false,
         selected: None,
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     let mut measure_pixmap = Pixmap::new(1, 1).expect("measurement pixmap");
     let mut measure_engine = DWriteEngine::new();
@@ -622,6 +626,8 @@ fn rendered_horizontal_segments_share_visual_baseline() {
         high_contrast: false,
         selected: None,
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     let mut measure_pixmap = Pixmap::new(1, 1).expect("measurement pixmap");
     let mut measure_engine = DWriteEngine::new();
@@ -781,6 +787,8 @@ fn fitted_horizontal_scroll_row_uses_configured_label_reservation() {
         high_contrast: false,
         selected: None,
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     assert!(!output.pixels.is_empty());
     assert_eq!(
@@ -806,6 +814,8 @@ fn render_three_candidates_dimensions_bg_and_selection() {
         high_contrast: false,
         selected: Some(1),
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     assert!(!output.pixels.is_empty());
     assert_eq!(
@@ -900,6 +910,8 @@ fn hovered_candidate_gets_a_faint_tint_not_a_selection() {
             high_contrast,
             selected: Some(1),
             hovered: Some(0),
+            pager: None,
+            pager_hovered: None,
         })
     };
     let rect = &axis.items[0].rect;
@@ -937,6 +949,8 @@ fn a_theme_mark_is_drawn_at_the_leading_edge_of_the_selection() {
             high_contrast: false,
             selected: Some(1),
             hovered: None,
+            pager: None,
+            pager_hovered: None,
         })
     };
     let rect = &axis.items[1].rect;
@@ -972,6 +986,8 @@ fn out_of_range_selection_renders_no_selection() {
         high_contrast: false,
         selected: Some(99),
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     assert!(!output.pixels.is_empty());
     let rect = &axis.items[0].rect;
@@ -1000,6 +1016,8 @@ fn empty_items_yield_empty_output() {
         high_contrast: false,
         selected: None,
         hovered: None,
+        pager: None,
+        pager_hovered: None,
     });
     assert!(output.pixels.is_empty());
     assert_eq!(output.width, 0);

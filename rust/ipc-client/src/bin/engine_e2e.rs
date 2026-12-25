@@ -632,6 +632,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
         run_shared_input_state(&mut client)?;
     }
     run_context_isolation(&mut client, flags.first_run_rime)?;
+    if !flags.safe_mode && !flags.rime_scroll {
+        run_page_arrows(&mut client, flags.first_run_rime)?;
+    }
     if flags.rime_lua {
         run_rime_lua(&mut client).map_err(|error| {
             let said = std::fs::read_to_string(&engine_stderr).unwrap_or_default();
@@ -889,6 +892,9 @@ fn main() {
 #[path = "engine_e2e/process.rs"]
 mod process;
 use process::*;
+#[path = "engine_e2e/paging.rs"]
+mod paging;
+use paging::*;
 #[path = "engine_e2e/rime.rs"]
 mod rime;
 use rime::*;

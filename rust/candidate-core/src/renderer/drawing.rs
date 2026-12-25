@@ -109,6 +109,8 @@ const SELECTION_MARK_HEIGHT_RATIO: f32 = 0.5;
 /// Hover fill: the selection color at about 14% so it reads as a hint, not
 /// as a second selection.
 pub(super) const HOVER_ALPHA: u8 = 36;
+/// Share of the label color an arrow keeps when it has no page to turn to.
+const PAGER_DISABLED_ALPHA: f32 = 0.35;
 
 /// The selection sits inside the rounded window, so its corners stay
 /// concentric with the window's: radius = window radius - the inset between
@@ -426,6 +428,61 @@ pub(super) fn draw_candidate_vertical(
             WindAlign::Center,
             &text_style(input.font_family, geometry.font_size),
         );
+    }
+}
+
+/// The page arrows: two chevrons in the label color. One that cannot turn the page is faint,
+/// and the one under the pointer gets the hover tint a candidate gets.
+pub(super) fn draw_pager(canvas: &mut SkiaCanvas<'_>, input: &RenderWindowInput<'_>) {
+    let Some(pager) = input.pager else {
+        return;
+    };
+    let buttons = [
+        (PageTurn::Previous, pager.previous, pager.has_previous, -1.0),
+        (PageTurn::Next, pager.next, pager.has_next, 1.0),
+    ];
+    for (turn, rect, enabled, direction) in buttons {
+        let side = (rect.right - rect.left).min(rect.bottom - rect.top);
+        if side <= 0.0 {
+            continue;
+        }
+        if enabled && input.pager_hovered == Some(turn) && !input.high_contrast {
+            let color = input.theme.hover_background.unwrap_or(RenderColor {
+                alpha: HOVER_ALPHA,
+                ..input.theme.selected_background
+            });
+            canvas.fill_round_rect(
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+                (side * 0.2).min(input.theme.corner_radius.max(0.0)),
+                &WindPaint::fill(color.wind()),
+            );
+        }
+        let mut color = input.theme.label.wind();
+        if !enabled {
+            color.a = (f32::from(color.a) * PAGER_DISABLED_ALPHA) as u8;
+        }
+        let center_x = (rect.left + rect.right) * 0.5;
+        let center_y = (rect.top + rect.bottom) * 0.5;
+        // The chevron is twice as long as it is deep, and points along `direction`.
+        let reach = side * 0.22;
+        let depth = reach * 0.5 * direction;
+        let points = if pager.vertical {
+            [
+                (center_x - reach, center_y - depth),
+                (center_x, center_y + depth),
+                (center_x + reach, center_y - depth),
+            ]
+        } else {
+            [
+                (center_x - depth, center_y - reach),
+                (center_x + depth, center_y),
+                (center_x - depth, center_y + reach),
+            ]
+        };
+        canvas.draw_polyline(&points, (side / 12.0).max(1.0), &WindPaint::fill(color));
     }
 }
 
