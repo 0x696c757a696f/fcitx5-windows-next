@@ -382,6 +382,20 @@ page_size = 5
 '@
     Write-Host 'Running real Fcitx acceptance: x64 rime-scroll'
     Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--rime-scroll')
+    # A paging layout: Rime sends one page at a time, and the page arrows turn it.
+    Set-Content -LiteralPath (Join-Path $rimeTestDataRoot 'Fcitx5/config.toml') -Encoding utf8NoBOM `
+      -Value @'
+format_version = 1
+
+[input_methods]
+enabled = ["rime"]
+default = "rime"
+
+[candidate]
+layout_type = "stacked"
+'@
+    Write-Host 'Running real Fcitx acceptance: x64 rime-pages'
+    Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--rime-pages')
     # The profile's default is Rime, saved by the runs above; Safe Mode loads no Rime.
     Write-Host 'Running real Fcitx acceptance: x64 safe-mode-fallback'
     Invoke-EngineE2e (Join-Path $repoRoot 'out/build/windows-x64-dev') $engine @('--safe-mode-fallback')

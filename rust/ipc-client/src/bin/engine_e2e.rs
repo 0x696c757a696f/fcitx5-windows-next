@@ -88,6 +88,7 @@ struct Flags {
     rime_typing_cost_plain: bool,
     rime_switches: bool,
     rime_scroll: bool,
+    rime_pages: bool,
     typing_fuzz: bool,
     chttrans: bool,
     i18n: bool,
@@ -111,6 +112,10 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--rime-scroll" => {
                 flags.first_run_rime = true;
                 flags.rime_scroll = true;
+            }
+            "--rime-pages" => {
+                flags.first_run_rime = true;
+                flags.rime_pages = true;
             }
             "--typing-fuzz" => flags.typing_fuzz = true,
             "--chttrans" => flags.chttrans = true,
@@ -632,8 +637,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
         run_shared_input_state(&mut client)?;
     }
     run_context_isolation(&mut client, flags.first_run_rime)?;
-    if !flags.safe_mode && !flags.rime_scroll {
-        run_page_arrows(&mut client, flags.first_run_rime)?;
+    // Pinyin publishes its whole list; Rime sends a page at a time when the layout pages.
+    if !flags.safe_mode && (!flags.first_run_rime || flags.rime_pages) {
+        run_page_arrows(&mut client, flags.rime_pages)?;
     }
     if flags.rime_lua {
         run_rime_lua(&mut client).map_err(|error| {
