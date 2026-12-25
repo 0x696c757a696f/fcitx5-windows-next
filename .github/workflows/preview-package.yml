@@ -4,7 +4,8 @@ name: Preview Package
 # every change on main (or on demand). These are not release artifacts:
 # signing and publishing stay in release.yml. Pull requests that change what
 # goes into the plugin packages build it too, so a stale inventory fails there
-# and not in a release.
+# and not in a release, and so do those that change the real-engine acceptance,
+# which only this workflow runs.
 on:
   push:
     branches: [main]
@@ -12,6 +13,7 @@ on:
     paths:
       - .github/workflows/preview-package.yml
       - installer/**
+      - rust/ipc-client/**
       - rust/tsf/**
       - src/engine/**
       - third_party/patches/**
@@ -26,6 +28,7 @@ on:
       - tools/stage-package.ps1
       - tools/test-app-typing.ps1
       - tools/test-arm64-install.ps1
+      - tools/test-fcitx.ps1
       - tools/test-installer-upgrade.ps1
       - tools/test-settings-flow.ps1
       - tools/write-data-pack-list.ps1

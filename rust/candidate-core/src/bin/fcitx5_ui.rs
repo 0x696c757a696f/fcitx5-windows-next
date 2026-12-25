@@ -843,6 +843,9 @@ fn main() -> std::process::ExitCode {
 #[path = "fcitx5_ui/visual_config.rs"]
 mod visual_config;
 use visual_config::*;
+#[path = "fcitx5_ui/frame_times.rs"]
+mod frame_times;
+use frame_times::FrameTimes;
 #[path = "fcitx5_ui/self_tests.rs"]
 mod self_tests;
 use self_tests::*;

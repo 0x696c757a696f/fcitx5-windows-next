@@ -654,6 +654,7 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.typing_fuzz || flags.rime_lua {
         let scenario = if flags.rime_lua { "rime" } else { "pinyin" };
         run_typing_cost(&mut client, process.child.id(), scenario, 5)?;
+        run_frame_latency(&mut client, engine_path, scenario)?;
     }
     if flags.typing_fuzz {
         run_typing_fuzz_reconnect(&identity, engine_path)?;
@@ -898,6 +899,9 @@ fn main() {
 #[path = "engine_e2e/process.rs"]
 mod process;
 use process::*;
+#[path = "engine_e2e/frame_latency.rs"]
+mod frame_latency;
+use frame_latency::*;
 #[path = "engine_e2e/paging.rs"]
 mod paging;
 use paging::*;
