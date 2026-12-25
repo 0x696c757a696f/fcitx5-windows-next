@@ -69,16 +69,31 @@ fn type_everything(client: &mut EngineClient, step: &str) -> Result<(), String> 
     key(client, step, VK_ESCAPE, 0)
 }
 
-fn wait_for_task(client: &mut EngineClient, step: &str) -> Result<(), String> {
+/// Waits until the entry's background work is over. While Rime deploys, the engine may not
+/// answer a status query in time; that is not an engine that died, as long as it answers
+/// again. Returns how long the engine stayed silent.
+fn wait_for_task(client: &mut EngineClient, step: &str) -> Result<Duration, String> {
     let deadline = deadline_after(180_000);
+    let mut silent_since: Option<Instant> = None;
+    let mut silent = Duration::ZERO;
     loop {
         match client.status_area(CONTEXT) {
-            Ok(area) if area.task != StatusTask::Running => return Ok(()),
-            Ok(_) => {}
-            Err(failed) => return Err(format!("{step}: the status query failed with {failed}")),
+            Ok(area) => {
+                if let Some(since) = silent_since.take() {
+                    silent += since.elapsed();
+                }
+                if area.task != StatusTask::Running {
+                    return Ok(silent);
+                }
+            }
+            Err(_) => {
+                silent_since.get_or_insert_with(Instant::now);
+            }
         }
         if !deadline_has_time_remaining(deadline) {
-            return Err(format!("{step}: the task did not end"));
+            return Err(format!(
+                "{step}: the task did not end (the engine was silent for {silent:?})"
+            ));
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -100,7 +115,14 @@ fn walk_menu(client: &mut EngineClient) -> Result<(), String> {
         client
             .activate_status_item(CONTEXT, item.id)
             .map_err(|failed| format!("{step}: {failed}"))?;
-        wait_for_task(client, &step)?;
+        let silent = wait_for_task(client, &step)?;
+        if !silent.is_zero() {
+            println!(
+                "scheme-walk entry={:?} engine-silent-ms={}",
+                item.text,
+                silent.as_millis()
+            );
+        }
         type_everything(client, &step)?;
     }
     Ok(())
