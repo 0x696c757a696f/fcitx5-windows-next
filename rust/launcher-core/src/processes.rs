@@ -8,6 +8,7 @@ pub(super) struct EngineProcess {
     pub(super) child: Child,
     pub(super) stop: NamedEvent,
     pub(super) started: u64,
+    pub(super) last_words: LastWords,
 }
 pub(super) struct UiProcess {
     pub(super) child: Child,
@@ -170,14 +171,23 @@ pub(super) fn spawn_engine(
     if launch.safe_mode {
         command.arg("--safe-mode");
     }
+    // The engine's error stream says why it ended when it ends by itself: the runtime's
+    // message for an exception nobody caught, a panic, a failed check.
+    command.stderr(Stdio::piped());
     let mut child = command
         .spawn()
         .map_err(|error| LauncherError::Runtime(format!("engine launch failed: {error}")))?;
+    let last_words = child
+        .stderr
+        .take()
+        .map(LastWords::follow)
+        .unwrap_or_default();
     assign(job, &mut child, "engine")?;
     Ok(EngineProcess {
         child,
         stop,
         started: launcher_tick_milliseconds(),
+        last_words,
     })
 }
 
@@ -206,6 +216,15 @@ pub(super) fn spawn_ui(
         safe_mode,
         started: launcher_tick_milliseconds(),
     })
+}
+
+/// What the engine wrote last. After it ended by itself the reader gets a moment to take in
+/// the rest of the stream.
+pub(super) fn last_words_of(engine: &EngineProcess, failure: StartFailure) -> String {
+    if matches!(failure, StartFailure::Exited(_)) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    engine.last_words.text()
 }
 
 pub(super) fn stop_engine(engine: &mut Option<EngineProcess>) {

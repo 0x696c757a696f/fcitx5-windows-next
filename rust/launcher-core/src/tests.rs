@@ -308,6 +308,27 @@ fn failed_starts_are_recorded_in_a_file_that_stays_small() {
         "7 generation=abc safe-mode=0 not-started runtime-ms=0 denied by policy"
     );
     assert!(line(7, "abc", false, StartFailure::NeverReady, 90_000, "").contains("never-ready"));
+    let words = LastWords::default();
+    words.push(&[b'x'; 5_000]);
+    words.push(b"\nterminate: bad dictionary\r\n\n  at fcitx5-engine.exe+0x1a2b\n");
+    let said = words.text();
+    assert!(said.len() <= 4 * 1024);
+    assert_eq!(
+        start_failures::indented(&said)[1..],
+        [
+            "  terminate: bad dictionary".to_owned(),
+            "    at fcitx5-engine.exe+0x1a2b".to_owned()
+        ]
+    );
+    assert_eq!(start_failures::indented(&"line\n".repeat(40)).len(), 16);
+    let followed = LastWords::follow(std::io::Cursor::new(b"last line".to_vec()));
+    for _ in 0..200 {
+        if !followed.text().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(followed.text(), "last line");
     let mut text = String::new();
     for index in 0..2_000 {
         text = appended(&text, &format!("line {index}"));

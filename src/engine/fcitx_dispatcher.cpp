@@ -1,5 +1,7 @@
 #include "fcitx_dispatcher.h"
 
+#include "crash_report.h"
+
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/eventdispatcher.h>
 #include <fcitx/instance.h>
@@ -62,6 +64,8 @@ bool FcitxDispatcher::start(bool safeMode) {
     auto ready = std::make_shared<std::promise<bool>>();
     auto future = ready->get_future();
     thread_ = std::thread([this, ready, safeMode] {
+        // The Microsoft runtime keeps the terminate handler per thread.
+        reportFatalErrors();
         bool acceptingStarted = false;
         try {
             runtime_ = std::make_unique<FcitxRuntime>();

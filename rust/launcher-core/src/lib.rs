@@ -44,7 +44,7 @@ const CIRCUIT_BREAKER_RETRY_MS: u64 = 30 * 60 * 1000;
 /// a dictionary that was still being built. So a Safe Mode engine that has run this long
 /// gives way to one normal start. Each attempt that ends in Safe Mode again doubles the
 /// wait, up to the maximum, so a setup that stays broken is disturbed only rarely.
-const SAFE_MODE_RETRY_MS: u64 = 60 * 1000;
+const SAFE_MODE_RETRY_MS: u64 = 15 * 1000;
 const SAFE_MODE_RETRY_MAXIMUM_MS: u64 = 2 * 60 * 60 * 1000;
 const STATE_FILE_NAME: &str = "launcher-state.v1";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -791,6 +791,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                         failure,
                         runtime,
                         "",
+                        &last_words_of(current, failure),
                     );
                 }
                 stop_engine(&mut engine);
@@ -863,6 +864,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                         StartFailure::NotStarted,
                         0,
                         &format!("{error:?}"),
+                        "",
                     );
                     engine_exited(&mut machine, 0, now);
                     let _ = save_launcher_snapshot(&startup.state_path, machine.snapshot);
@@ -984,6 +986,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
                         StartFailure::NotStarted,
                         0,
                         &format!("{error:?}"),
+                        "",
                     );
                     engine_exited(&mut machine, 0, launcher_tick_milliseconds());
                     let _ = save_launcher_snapshot(&startup.state_path, machine.snapshot);
@@ -1021,7 +1024,7 @@ use machine::*;
 mod processes;
 mod start_failures;
 use processes::*;
-use start_failures::StartFailure;
+use start_failures::{LastWords, StartFailure};
 
 #[cfg(test)]
 mod tests;

@@ -1,3 +1,4 @@
+#include "crash_report.h"
 #include "fcitx_dispatcher.h"
 #include "fcitx_runtime.h"
 #include "engine_core_ffi.h"
@@ -19,6 +20,7 @@
 #include <iostream>
 #include <mutex>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -590,6 +592,8 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
         return stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0;
     };
     const auto serveClient = [&](HANDLE pipe) {
+        // The Microsoft runtime keeps the terminate handler per thread.
+        engine::reportFatalErrors();
         platform::ProcessIdentity clientIdentity;
         if (ipc::verifyPipeClient(pipe, identity, &clientIdentity)) {
             const std::uint64_t connectionId =
@@ -693,6 +697,12 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
+    fcitx::windows::engine::reportFatalErrors();
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--test-fatal-report") {
+        // For the package test: ends the way an exception nobody caught does.
+        std::thread([] { throw std::runtime_error("fatal report test"); }).join();
+        return 0;
+    }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--version") {
         std::cout << "fcitx5-engine 0.1.0 protocol " << kWireProtocolVersion << '\n';
         return 0;
