@@ -30,6 +30,7 @@ InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context
 std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::string_view subMode);
 
 // The StatusAreaResponse payload for `context`.
-std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint);
+std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint,
+                              bool safeMode);
 
 } // namespace fcitx::windows::engine

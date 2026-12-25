@@ -39,6 +39,13 @@ const CIRCUIT_BREAKER_FAILURES: u32 = 8;
 /// While the circuit is open, one more attempt is made this often, for failures that a
 /// later state of the machine clears (a locked file, a busy disk).
 const CIRCUIT_BREAKER_RETRY_MS: u64 = 30 * 60 * 1000;
+/// Safe Mode is a fallback for an addon that keeps crashing the engine, but what failed is
+/// often gone a little later: an antivirus that was still scanning the files of an update,
+/// a dictionary that was still being built. So a Safe Mode engine that has run this long
+/// gives way to one normal start. Each attempt that ends in Safe Mode again doubles the
+/// wait, up to the maximum, so a setup that stays broken is disturbed only rarely.
+const SAFE_MODE_RETRY_MS: u64 = 5 * 60 * 1000;
+const SAFE_MODE_RETRY_MAXIMUM_MS: u64 = 2 * 60 * 60 * 1000;
 const STATE_FILE_NAME: &str = "launcher-state.v1";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 // Readiness, not a fixed load time, decides that the engine is up: the engine signals
@@ -754,6 +761,7 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
     let mut engine: Option<EngineProcess> = None;
     let mut ui: Option<UiProcess> = None;
     let mut ui_restart = UiRestart::default();
+    let mut safe_mode_retry = SafeModeRetry::default();
     let mut restart = options.warmup;
     let mut epoch = 0_u64;
     let mut sequence = 0_u64;
@@ -784,6 +792,14 @@ pub fn run_launcher(options: LauncherOptions) -> Result<(), LauncherError> {
             && ready.is_signaled()
         {
             machine.engine_state = EngineState::Ready as u32;
+        }
+        let engine_runtime = engine
+            .as_ref()
+            .map(|current| now.saturating_sub(current.started));
+        if safe_mode_retry.due(&mut machine, engine_runtime) {
+            stop_engine(&mut engine);
+            let _ = save_launcher_snapshot(&startup.state_path, machine.snapshot);
+            restart = true;
         }
         if let Some(current) = ui.as_mut() {
             if !matches!(current.child.try_wait(), Ok(None)) {

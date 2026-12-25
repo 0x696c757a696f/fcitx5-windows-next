@@ -638,6 +638,20 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
         run_input_helpers(&mut client)?;
     }
     run_hotkeys(&mut client)?;
+    // The indicator names Safe Mode, and only there.
+    let states = client
+        .status_area(0x1414_3200)
+        .map_err(|step| format!("status area: {step}"))?
+        .states;
+    let named = states.iter().any(|state| {
+        ["Safe Mode", "安全模式", "セーフモード", "안전 모드"].contains(&state.text.as_str())
+    });
+    if named != flags.safe_mode {
+        return Err(format!(
+            "safe mode is {}, but the indicator shows {states:?}",
+            flags.safe_mode
+        ));
+    }
     if !flags.safe_mode && !flags.first_run_rime {
         run_shared_input_state(&mut client)?;
     }
