@@ -10,6 +10,13 @@
 #include <exception>
 #include <typeinfo>
 
+#if __has_include(<cxxabi.h>)
+#include <cxxabi.h>
+#define FCITX_ENGINE_HAS_CXXABI 1
+#else
+#define FCITX_ENGINE_HAS_CXXABI 0
+#endif
+
 namespace fcitx::windows::engine {
 namespace {
 
@@ -84,6 +91,16 @@ LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* information) {
         std::fprintf(stderr, "engine failure: exception code 0x%08lx on thread %lu\n",
                      record.ExceptionCode, GetCurrentThreadId());
         printAddress(record.ExceptionAddress);
+#if FCITX_ENGINE_HAS_CXXABI
+        // A C++ exception that no frame catches arrives here with this code and never reaches
+        // the terminate handler. Entering its catch makes it the current exception, so it can
+        // be named.
+        constexpr DWORD kCppException = 0x20474343;
+        if (record.ExceptionCode == kCppException && record.NumberParameters >= 1) {
+            abi::__cxa_begin_catch(reinterpret_cast<void*>(record.ExceptionInformation[0]));
+            printException();
+        }
+#endif
         printStack();
     }
     return EXCEPTION_CONTINUE_SEARCH;
