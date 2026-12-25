@@ -1,0 +1,100 @@
+#include "crash_report.h"
+
+#include <Windows.h>
+
+#include <array>
+#include <atomic>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <typeinfo>
+
+namespace fcitx::windows::engine {
+namespace {
+
+std::atomic<bool> reported{};
+
+// An address as the file it lies in and the offset there, which the release's symbols resolve.
+void printAddress(const void* address) {
+    HMODULE module = nullptr;
+    std::array<char, MAX_PATH> path{};
+    const char* name = "?";
+    std::size_t offset = reinterpret_cast<std::size_t>(address);
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(address), &module) &&
+        module) {
+        const DWORD size = GetModuleFileNameA(module, path.data(), static_cast<DWORD>(path.size()));
+        if (size != 0 && size < path.size()) {
+            name = path.data();
+            for (const char* cursor = path.data(); *cursor; ++cursor) {
+                if (*cursor == '\\' || *cursor == '/')
+                    name = cursor + 1;
+            }
+        }
+        offset -= reinterpret_cast<std::size_t>(module);
+    }
+    std::fprintf(stderr, "  at %s+0x%zx\n", name, offset);
+}
+
+void printStack() {
+    std::array<void*, 24> frames{};
+    const USHORT count =
+        CaptureStackBackTrace(0, static_cast<DWORD>(frames.size()), frames.data(), nullptr);
+    for (USHORT index = 0; index < count; ++index)
+        printAddress(frames[index]);
+    std::fflush(stderr);
+}
+
+void printException() {
+    const std::exception_ptr pending = std::current_exception();
+    if (!pending)
+        return;
+    try {
+        std::rethrow_exception(pending);
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "engine failure: exception %s: %s\n", typeid(error).name(),
+                     error.what());
+    } catch (...) {
+        std::fprintf(stderr, "engine failure: exception of an unknown type\n");
+    }
+}
+
+void onTerminate() {
+    if (!reported.exchange(true)) {
+        std::fprintf(stderr, "engine failure: terminate on thread %lu\n", GetCurrentThreadId());
+        printException();
+        printStack();
+    }
+    std::abort();
+}
+
+void onAbort(int) {
+    if (!reported.exchange(true)) {
+        std::fprintf(stderr, "engine failure: abort on thread %lu\n", GetCurrentThreadId());
+        printException();
+        printStack();
+    }
+}
+
+LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* information) {
+    if (information && information->ExceptionRecord && !reported.exchange(true)) {
+        const EXCEPTION_RECORD& record = *information->ExceptionRecord;
+        std::fprintf(stderr, "engine failure: exception code 0x%08lx on thread %lu\n",
+                     record.ExceptionCode, GetCurrentThreadId());
+        printAddress(record.ExceptionAddress);
+        printStack();
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+} // namespace
+
+void reportFatalErrors() {
+    std::set_terminate(onTerminate);
+    std::signal(SIGABRT, onAbort);
+    SetUnhandledExceptionFilter(onUnhandledException);
+}
+
+} // namespace fcitx::windows::engine

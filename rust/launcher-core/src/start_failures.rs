@@ -6,12 +6,18 @@
 //! thing known afterwards is that Safe Mode began. Nothing is written while starts succeed.
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILE_NAME: &str = "engine-start-failures.log";
 /// The file is cut back to its newest lines once it passes this size.
 const MAXIMUM_BYTES: usize = 16 * 1024;
+/// How much of the engine's error stream is kept in memory, and how many of its last lines
+/// go under a failed start.
+const LAST_BYTES: usize = 4 * 1024;
+const LAST_LINES: usize = 16;
 
 /// How an engine start ended when it did not last.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -74,6 +80,75 @@ pub(super) fn appended(existing: &str, line: &str) -> String {
     text
 }
 
+/// The last lines the engine wrote before it ended, each cut to a readable length and set in
+/// under the entry they belong to.
+pub(super) fn indented(last_words: &str) -> Vec<String> {
+    let lines: Vec<&str> = last_words
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty())
+        .collect();
+    lines[lines.len().saturating_sub(LAST_LINES)..]
+        .iter()
+        .map(|line| {
+            let line: String = line
+                .chars()
+                .map(|character| {
+                    if character.is_control() {
+                        ' '
+                    } else {
+                        character
+                    }
+                })
+                .take(300)
+                .collect();
+            format!("  {line}")
+        })
+        .collect()
+}
+
+/// What the engine last wrote to its error stream, kept in memory only: nothing reaches the
+/// disk unless the start fails.
+#[derive(Clone, Default)]
+pub(super) struct LastWords(Arc<Mutex<Vec<u8>>>);
+
+impl LastWords {
+    /// Reads `stream` to its end on a thread of its own, keeping the newest bytes. The thread
+    /// sleeps in the read while the engine is quiet and ends with the engine.
+    pub(super) fn follow(stream: impl Read + Send + 'static) -> Self {
+        let words = Self::default();
+        let kept = words.clone();
+        let _ = std::thread::Builder::new()
+            .name("engine-last-words".to_owned())
+            .spawn(move || {
+                let mut stream = stream;
+                let mut buffer = [0_u8; 1024];
+                while let Ok(read @ 1..) = stream.read(&mut buffer) {
+                    kept.push(&buffer[..read]);
+                }
+            });
+        words
+    }
+
+    pub(super) fn push(&self, bytes: &[u8]) {
+        let Ok(mut kept) = self.0.lock() else {
+            return;
+        };
+        kept.extend_from_slice(bytes);
+        if kept.len() > LAST_BYTES {
+            let surplus = kept.len() - LAST_BYTES;
+            kept.drain(..surplus);
+        }
+    }
+
+    pub(super) fn text(&self) -> String {
+        self.0
+            .lock()
+            .map(|kept| String::from_utf8_lossy(&kept).into_owned())
+            .unwrap_or_default()
+    }
+}
+
 /// Records a failed start. A record that cannot be written is given up: the input method
 /// must not depend on it.
 pub(super) fn record(
@@ -83,6 +158,7 @@ pub(super) fn record(
     failure: StartFailure,
     runtime_milliseconds: u64,
     detail: &str,
+    last_words: &str,
 ) {
     let path = path_beside(state_path);
     let existing = fs::read_to_string(&path).unwrap_or_default();
@@ -97,5 +173,9 @@ pub(super) fn record(
         runtime_milliseconds,
         detail,
     );
-    let _ = fs::write(&path, appended(&existing, &entry));
+    let mut text = appended(&existing, &entry);
+    for words in indented(last_words) {
+        text = appended(&text, &words);
+    }
+    let _ = fs::write(&path, text);
 }

@@ -288,6 +288,17 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
     foreach ($sharedRoot in (Join-Path $root 'share/rime-data'), $rimeShared) {
       Set-ContentTimes $sharedRoot
     }
+    # An engine that ends by a failure says why on its error stream; the launcher records it.
+    $ErrorActionPreferenceSaved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $lastWords = (& $packagedEngine --test-fatal-report 2>&1 | Out-String)
+    $ErrorActionPreference = $ErrorActionPreferenceSaved
+    Write-Host "fatal-report exit=$('0x{0:x8}' -f $LASTEXITCODE)"
+    Write-Host $lastWords
+    if ($lastWords -notmatch 'engine failure' -or $lastWords -notmatch 'fatal report test' -or
+        $lastWords -notmatch 'at fcitx5-engine\.exe\+0x') {
+      throw 'The engine did not say why it ended.'
+    }
     $compile = Start-RimeInScratchProfile
     $scratchRoots += $compile.Root
     $compiled = @(Get-ChildItem -LiteralPath (Join-Path $compile.Root 'Fcitx5/rime/build') -File -Filter '*.bin')

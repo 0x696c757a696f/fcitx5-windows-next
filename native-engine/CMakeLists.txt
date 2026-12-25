@@ -165,6 +165,7 @@ add_executable(
   "${REPOSITORY_ROOT}/src/engine/status_area.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_config_bridge.cpp"
   "${REPOSITORY_ROOT}/src/engine/status_icon.cpp"
+  "${REPOSITORY_ROOT}/src/engine/crash_report.cpp"
   "${REPOSITORY_ROOT}/src/engine/rime_build_cache.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_dispatcher.cpp"
   "${REPOSITORY_ROOT}/src/engine/fcitx_engine_main.cpp")
