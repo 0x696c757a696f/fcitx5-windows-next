@@ -275,6 +275,49 @@ fn safe_mode_gives_way_to_a_normal_start_and_waits_longer_each_time() {
 }
 
 #[test]
+fn failed_starts_are_recorded_in_a_file_that_stays_small() {
+    use start_failures::{appended, line, path_beside};
+    assert_eq!(
+        path_beside(std::path::Path::new("C:/data/launcher-state.v1")),
+        std::path::Path::new("C:/data/engine-start-failures.log")
+    );
+    assert_eq!(
+        line(7, "abc", true, StartFailure::Exited(Some(5)), 1200, ""),
+        "7 generation=abc safe-mode=1 exited code=0x00000005 runtime-ms=1200"
+    );
+    assert_eq!(
+        line(
+            7,
+            "abc",
+            false,
+            StartFailure::Exited(Some(-1073741819)),
+            3,
+            ""
+        ),
+        "7 generation=abc safe-mode=0 exited code=0xc0000005 runtime-ms=3"
+    );
+    assert_eq!(
+        line(
+            7,
+            "abc",
+            false,
+            StartFailure::NotStarted,
+            0,
+            "denied\nby\tpolicy"
+        ),
+        "7 generation=abc safe-mode=0 not-started runtime-ms=0 denied by policy"
+    );
+    assert!(line(7, "abc", false, StartFailure::NeverReady, 90_000, "").contains("never-ready"));
+    let mut text = String::new();
+    for index in 0..2_000 {
+        text = appended(&text, &format!("line {index}"));
+    }
+    assert!(text.len() <= 16 * 1024);
+    assert!(text.ends_with("line 1999\n"));
+    assert!(text.starts_with("line "));
+}
+
+#[test]
 fn ui_restarts_back_off_and_recover_after_a_stable_run() {
     let mut restart = UiRestart::default();
     assert_eq!(restart.next_start, 0);
