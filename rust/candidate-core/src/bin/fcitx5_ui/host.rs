@@ -51,6 +51,9 @@ pub(super) struct Host {
     pub(super) tracking_mouse_leave: bool,
     /// Refreshed on system setting changes instead of queried every paint.
     pub(super) high_contrast: bool,
+    /// Shadow of the frame on screen. The window is larger than the panel by its margin on
+    /// every side; layout and hit testing stay in panel coordinates.
+    pub(super) shadow: Option<PanelShadow>,
 }
 
 impl Host {
@@ -110,6 +113,7 @@ impl Host {
             frame_times: FrameTimes::from_environment(),
             tracking_mouse_leave: false,
             high_contrast: system_high_contrast(),
+            shadow: None,
         }))
     }
 
@@ -248,6 +252,9 @@ impl Host {
         self.pager = outputs.pager;
         self.has_scrollbar = outputs.has_scrollbar;
         self.font_dpi_scale = outputs.font_scale;
+        // High contrast keeps hard edges, as the system's own windows do there.
+        self.shadow = (self.visual_config.shadow && !self.high_contrast)
+            .then(|| PanelShadow::for_scale(outputs.font_scale));
         self.selection_inflate_x = outputs.selection_inflate_x;
         self.selection_inflate_y = outputs.selection_inflate_y;
         self.resolved_horizontal = outputs.horizontal;
@@ -270,6 +277,7 @@ impl Host {
             // SAFETY: plain Win32 query.
             unsafe { GetForegroundWindow() };
         let window = self.window;
+        let margin = self.shadow_margin();
         // The new frame goes in together with its position and size, before the
         // window shows, so stale pixels never appear for a frame.
         self.present_at(&Rect {
@@ -293,10 +301,10 @@ impl Host {
             SetWindowPos(
                 window,
                 HWND_TOPMOST,
-                outputs.window_left as i32,
-                outputs.window_top as i32,
-                outputs.window_width as i32,
-                outputs.window_height as i32,
+                outputs.window_left as i32 - margin,
+                outputs.window_top as i32 - margin,
+                outputs.window_width as i32 + margin * 2,
+                outputs.window_height as i32 + margin * 2,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
@@ -311,11 +319,9 @@ impl Host {
         let Some((dx, dy)) = self.viewport_offset else {
             return;
         };
-        let mut client = Rect::default();
-        // SAFETY: client is a valid writable RECT.
-        if unsafe { GetClientRect(self.window, &mut client) } == 0 {
+        let Some(client) = self.panel_bounds() else {
             return;
-        }
+        };
         let extent_x = (client.right - client.left) as f32;
         let extent_y = (client.bottom - client.top) as f32 - self.candidate_top;
         let vertical = self.content_size.height > extent_y + 0.5;
@@ -394,6 +400,12 @@ impl Host {
 
     /// What is under a window-local point: a candidate's local index, or past those the
     /// previous-page arrow and then the next-page arrow.
+    /// The candidate or page arrow under a point given in window client coordinates.
+    pub(super) fn hit_test_client(&self, x: f32, y: f32) -> Option<usize> {
+        let margin = self.shadow_margin() as f32;
+        self.hit_test(x - margin, y - margin)
+    }
+
     pub(super) fn hit_test(&self, x: f32, y: f32) -> Option<usize> {
         hit_test_candidate(&self.item_rects, x, y).or_else(|| {
             let turn = self.pager?.hit(x, y)?;
@@ -484,12 +496,29 @@ impl Host {
     // -- paint --------------------------------------------------------------
     /// Repaints the window where it is.
     pub(super) fn paint_once(&mut self) -> bool {
+        self.panel_bounds()
+            .is_none_or(|bounds| self.present_at(&bounds))
+    }
+
+    /// Width of the shadow border around the panel in the window on screen.
+    pub(super) fn shadow_margin(&self) -> i32 {
+        self.shadow.map_or(0, |shadow| shadow.margin)
+    }
+
+    /// The panel's rectangle on screen: the window without its shadow border.
+    pub(super) fn panel_bounds(&self) -> Option<Rect> {
         let mut bounds = Rect::default();
         // SAFETY: window is a valid HWND and bounds a valid writable RECT.
         if unsafe { GetWindowRect(self.window, &mut bounds) } == 0 {
-            return true;
+            return None;
         }
-        self.present_at(&bounds)
+        let margin = self.shadow_margin();
+        Some(Rect {
+            left: bounds.left + margin,
+            top: bounds.top + margin,
+            right: bounds.right - margin,
+            bottom: bounds.bottom - margin,
+        })
     }
 
     /// Puts the current frame on screen at `bounds`. Without candidates there
@@ -673,6 +702,7 @@ impl Host {
                 .filter(|index| *index < self.item_rects.len() && Some(*index) != selected),
             pager: self.pager,
             pager_hovered: self.hovered.and_then(|index| self.page_turn_at(index)),
+            shadow: self.shadow,
         };
         Some(draw(&frame))
     }
@@ -681,14 +711,13 @@ impl Host {
         if dc.is_null() {
             return;
         }
-        let mut client = Rect::default();
-        // SAFETY: client is a valid writable RECT.
-        if unsafe { GetClientRect(self.window, &mut client) } == 0 {
+        let Some(panel) = self.panel_bounds() else {
             return;
-        }
-        self.with_frame(client.right, client.bottom, |frame| {
+        };
+        let (width, height) = (panel.right - panel.left, panel.bottom - panel.top);
+        self.with_frame(width, height, |frame| {
             // SAFETY: dc is the live DC the caller asked to print into.
-            unsafe { render_frame_to_dc(frame, dc, client.right, client.bottom) }
+            unsafe { render_frame_to_dc(frame, dc, width, height) }
         });
     }
 }

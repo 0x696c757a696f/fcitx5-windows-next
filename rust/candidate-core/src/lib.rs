@@ -21,6 +21,7 @@ mod presentation;
 pub mod presentation_server;
 #[cfg(windows)]
 pub mod renderer;
+pub mod shadow;
 pub mod theme_tokens;
 mod visual;
 mod window_assembly;

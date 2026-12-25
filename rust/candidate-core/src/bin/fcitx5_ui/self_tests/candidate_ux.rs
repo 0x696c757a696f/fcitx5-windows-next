@@ -192,9 +192,9 @@ pub(crate) fn run_candidate_ux_fuzz_stage(host: &mut Host) -> bool {
                 return false;
             }
 
-            let mut client = Rect::default();
-            // SAFETY: client is a valid writable RECT for the live test window.
-            let client_ok = unsafe { GetClientRect(host.window, &mut client) } != 0;
+            let client = host.panel_bounds();
+            let client_ok = client.is_some();
+            let client = client.unwrap_or_default();
             let client_width = (client.right - client.left) as f32;
             let client_height = (client.bottom - client.top) as f32;
             let expected_selected = if mode.candidate_bulk {
@@ -690,9 +690,9 @@ pub(crate) fn run_candidate_ux_self_test(host: &mut Host) -> bool {
                 FrameWriting::VerticalRl | FrameWriting::VerticalLr => false,
             };
             let presentation = host.presentation.output();
-            let mut client = Rect::default();
-            // SAFETY: client is a valid writable RECT for the live test window.
-            let client_ok = unsafe { GetClientRect(host.window, &mut client) } != 0;
+            let client = host.panel_bounds();
+            let client_ok = client.is_some();
+            let client = client.unwrap_or_default();
             let client_width = (client.right - client.left) as f32;
             let client_height = (client.bottom - client.top) as f32;
             let selected_slot = host

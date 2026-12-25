@@ -24,6 +24,7 @@ use fcitx5_candidate_core::frame_update::{
 use fcitx5_candidate_core::pager::{PageTurn, Pager};
 use fcitx5_candidate_core::presentation_server::serve_presentation;
 use fcitx5_candidate_core::renderer::resolve_candidate_family;
+use fcitx5_candidate_core::shadow::PanelShadow;
 use fcitx5_candidate_core::window_host::{
     fcitx5_candidate_window_create, fcitx5_candidate_window_destroy,
     fcitx5_candidate_window_run_message_loop, Fcitx5CandidateWindowCreateInput,
@@ -147,7 +148,6 @@ mod ffi {
             ignore_case: i32,
         ) -> i32;
         pub fn GetCapture() -> Hwnd;
-        pub fn GetClientRect(window: Hwnd, rect: *mut Rect) -> i32;
         pub fn GetForegroundWindow() -> Hwnd;
         pub fn GetModuleHandleW(name: *const u16) -> *mut c_void;
         pub fn GetMonitorInfoW(monitor: Hmonitor, info: *mut MonitorInfo) -> i32;
@@ -371,7 +371,7 @@ fn host_message_callback(
         WM_LBUTTONDOWN => {
             let x = ((lparam as usize) & 0xFFFF) as u16 as i16 as f32;
             let y = ((lparam >> 16) & 0xFFFF) as u16 as i16 as f32;
-            let pressed = host.hit_test(x, y);
+            let pressed = host.hit_test_client(x, y);
             host.pointer.press(pressed);
             if pressed.is_some() {
                 // SAFETY: window is valid.
@@ -382,7 +382,7 @@ fn host_message_callback(
         WM_LBUTTONUP => {
             let x = ((lparam as usize) & 0xFFFF) as u16 as i16 as f32;
             let y = ((lparam >> 16) & 0xFFFF) as u16 as i16 as f32;
-            let released = host.hit_test(x, y);
+            let released = host.hit_test_client(x, y);
             let selected = host.pointer.release(released);
             // SAFETY: window is valid.
             unsafe {
@@ -412,7 +412,7 @@ fn host_message_callback(
                 // SAFETY: track is a valid TRACKMOUSEEVENT for this window.
                 host.tracking_mouse_leave = unsafe { TrackMouseEvent(&mut track) } != 0;
             }
-            host.set_hovered(host.hit_test(x, y));
+            host.set_hovered(host.hit_test_client(x, y));
             0
         }
         WM_MOUSELEAVE => {
