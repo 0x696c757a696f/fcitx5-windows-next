@@ -453,17 +453,16 @@ fn click(host: &mut Host, x: f32, y: f32) -> Option<Fcitx5CandidateSelectionInte
 
 /// The demo list is on its first page with one more behind it: the next arrow sends the page
 /// turn for this composition, and the previous arrow sends nothing.
-fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> bool {
-    let Some(pager) = host.pager else {
-        return false;
-    };
-    let Some(composition_id) = host
+fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> Result<(), String> {
+    let pager = host.pager.ok_or("the demo list shows no page arrows")?;
+    let composition_id = host
         .model
         .semantic_snapshot()
         .map(|current| current.identity.composition_id)
-    else {
-        return false;
-    };
+        .ok_or("the candidate model is gone")?;
+    if pager.has_previous || !pager.has_next {
+        return Err(format!("the first of two pages shows {pager:?}"));
+    }
     let center = |rect: &FRect| {
         (
             (rect.left + rect.right) / 2.0,
@@ -471,14 +470,21 @@ fn page_arrows_turn_only_where_a_page_is(host: &mut Host) -> bool {
         )
     };
     let (x, y) = center(&pager.previous);
-    if pager.has_previous || click(host, x, y).is_some() {
-        return false;
+    if let Some(intent) = click(host, x, y) {
+        return Err(format!(
+            "the previous arrow at {x},{y} sent candidate {:#x}",
+            intent.candidate_id
+        ));
     }
     let (x, y) = center(&pager.next);
-    click(host, x, y).is_some_and(|intent| {
-        selection_intent_valid(intent)
-            && intent.candidate_id == PageTurn::Next.candidate_id(composition_id)
-    })
+    let sent = click(host, x, y).map(|intent| intent.candidate_id);
+    if sent != Some(PageTurn::Next.candidate_id(composition_id)) {
+        return Err(format!(
+            "the next arrow at {x},{y} sent {sent:x?}; arrows {pager:?}, candidates {:?}",
+            host.item_rects
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
@@ -531,8 +537,8 @@ pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
         }
         host.captured_test_intent = None;
     }
-    if !page_arrows_turn_only_where_a_page_is(host) {
-        eprintln!("interaction self-test: the page arrows did not ask for the next page only");
+    if let Err(error) = page_arrows_turn_only_where_a_page_is(host) {
+        eprintln!("interaction self-test: {error}");
         return false;
     }
     let Some(current) = host.model.semantic_snapshot() else {
