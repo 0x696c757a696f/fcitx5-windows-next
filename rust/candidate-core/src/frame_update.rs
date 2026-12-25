@@ -11,6 +11,7 @@ use fcitx5_protocol_core::KeyResponse;
 
 use crate::axis_layout::{AxisLayoutInput, CandidateLayoutOptions, OverflowBehavior, WritingMode};
 use crate::measure_ffi::{measure_visual_items, MeasureLoopParams};
+use crate::pager::{PageState, Pager};
 use crate::renderer::MeasureEngine;
 use crate::{
     horizontal_natural_downgrade, CandidateClickGuardState, CandidateFocusWatchState,
@@ -150,6 +151,8 @@ pub struct FrameUpdateOutputs {
     /// reuses both so it plans exactly the lines that were measured.
     pub measure_max_width: f32,
     pub anchor_stride: usize,
+    /// Page arrows, when the list has another page and the layout has room for them.
+    pub pager: Option<Pager>,
 }
 
 /// How far the selection grows past an item's rect on each axis, in DIP. Sideways it takes
@@ -507,7 +510,37 @@ pub fn frame_update(
         }
     }
 
-    // 12. Axis layout.
+    // 12. Axis layout. The page arrows are laid out as one more item after the candidates, so
+    // the window size and its placement account for them.
+    let turns = PageState {
+        bulk: presentation_output.candidate_bulk != 0,
+        page: current.page,
+        total: current.total,
+        candidate_count: current.candidates.len(),
+        shown_start: presentation_output.ordinary_start,
+        shown_count: presentation_output.ordinary_count,
+    }
+    .turns();
+    let pager_size = ((turns.0 || turns.1)
+        && !config.scroll_mode
+        && config.writing == FrameWriting::Horizontal
+        && frame_overflow(&config) != OverflowBehavior::Scrolling)
+        .then(|| {
+            let size = crate::pager::layout_size(
+                measure_params.font_size,
+                measure_params.item_padding_x,
+                measure_params.item_padding_y,
+            );
+            // Beside a row the arrows take the row's height, so it does not change with them.
+            match items.first() {
+                Some(first) if horizontal => Size {
+                    height: first.height,
+                    ..size
+                },
+                _ => size,
+            }
+        });
+    let laid_out = items.len() + usize::from(pager_size.is_some());
     let axis_result = crate::axis_layout::layout(&AxisLayoutInput {
         options: layout_options(horizontal),
         items: items
@@ -516,6 +549,7 @@ pub fn frame_update(
                 width: item.width,
                 height: item.height,
             })
+            .chain(pager_size)
             .collect(),
         caret: crate::Point {
             x: last_caret.left,
@@ -529,7 +563,11 @@ pub fn frame_update(
         padding_y: config.padding_y_dip * scale,
         row_gap: config.row_gap_dip * scale,
         column_gap: config.column_gap_dip * scale,
-        page_size,
+        page_size: if page_size > 0 && pager_size.is_some() {
+            page_size + 1
+        } else {
+            page_size
+        },
         selected: selected_index,
         scroll_override: {
             let override_px = state.scroll.override_px();
@@ -538,6 +576,10 @@ pub fn frame_update(
         placement: Placement::Unlocked,
     });
     state.presentation.set_placement(axis_result.placement);
+    // The arrows are the last item; a layout that had to drop trailing items dropped them.
+    let has_pager =
+        pager_size.is_some() && axis_result.first_visible + axis_result.items.len() == laid_out;
+    let shown_candidates = axis_result.items.len() - usize::from(has_pager);
 
     // 13. Window assembly (stable width, work-area clamps, window-local item
     // rects, scrollbar rects).
@@ -582,6 +624,24 @@ pub fn frame_update(
         return FrameUpdateOutcome::Dismiss;
     }
 
+    let candidate_rects = assembly.item_count.min(shown_candidates);
+    let pager = (has_pager && assembly.item_count == axis_result.items.len())
+        .then(|| {
+            let slot = assembly_rects.get(candidate_rects)?;
+            Some(crate::pager::place(
+                Rect {
+                    left: slot.left,
+                    top: slot.top,
+                    right: slot.right,
+                    bottom: slot.bottom,
+                },
+                assembly.window_width,
+                measure_params.font_size,
+                horizontal,
+                turns,
+            ))
+        })
+        .flatten();
     let selection_inflate = selection_inflate_dip(
         config.padding_x_dip,
         config.padding_y_dip,
@@ -604,7 +664,7 @@ pub fn frame_update(
         has_scrollbar: assembly.has_scrollbar != 0,
         item_rects: assembly_rects
             .into_iter()
-            .take(assembly.item_count)
+            .take(candidate_rects)
             .map(|rect| Rect {
                 left: rect.left,
                 top: rect.top,
@@ -614,12 +674,12 @@ pub fn frame_update(
             .collect(),
         visible_indices: render_indices
             .into_iter()
-            .skip(if axis_result.items.len() < render_count {
+            .skip(if shown_candidates < render_count {
                 axis_result.first_visible
             } else {
                 0
             })
-            .take(assembly.item_count)
+            .take(candidate_rects)
             .collect(),
         preedit_utf8,
         selection_inflate_x: selection_inflate.0 * scale,
@@ -634,6 +694,7 @@ pub fn frame_update(
         content_size: axis_result.content_size,
         measure_max_width: measurement_max_width,
         anchor_stride,
+        pager,
     })
 }
 

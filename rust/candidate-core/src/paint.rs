@@ -143,6 +143,9 @@ pub struct FramePaint<'a> {
     pub selected: Option<usize>,
     /// Candidate under the mouse pointer; never the selected one.
     pub hovered: Option<usize>,
+    /// Window-local page arrows and the one under the mouse pointer.
+    pub pager: Option<crate::pager::Pager>,
+    pub pager_hovered: Option<crate::pager::PageTurn>,
 }
 
 /// Paints `frame` into `dc` without laying the candidates out again, so the
@@ -264,5 +267,7 @@ pub(crate) fn render_frame(frame: &FramePaint<'_>) -> RenderWindowOutput {
         high_contrast: frame.high_contrast,
         selected: frame.selected,
         hovered: frame.hovered,
+        pager: frame.pager,
+        pager_hovered: frame.pager_hovered,
     })
 }

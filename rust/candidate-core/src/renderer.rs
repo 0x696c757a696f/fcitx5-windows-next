@@ -25,6 +25,7 @@ use windui::spec::Align as WindAlign;
 use windui::text::{DWriteEngine, TextEngine, TextStyle as WindTextStyle};
 
 use crate::axis_layout::{AxisLayoutItem, AxisLayoutResult, WritingMode};
+use crate::pager::{PageTurn, Pager};
 use crate::theme_tokens::{
     nested_corner_radius, WECHAT_GREEN_RGB, WECHAT_WINDOW_RADIUS_DIP, WHITE_RGB,
 };
@@ -193,6 +194,9 @@ pub(crate) struct RenderWindowInput<'a> {
     /// Candidate under the mouse pointer, painted as a faint selection.
     /// Ignored in high contrast and when it is the selected candidate.
     pub hovered: Option<usize>,
+    /// Page arrows in window coordinates, and the one under the mouse pointer.
+    pub pager: Option<Pager>,
+    pub pager_hovered: Option<PageTurn>,
 }
 
 /// A complete candidate-window bitmap in BGRA row-major order, window-local.
@@ -441,6 +445,8 @@ pub(crate) fn render_candidate_window(input: &RenderWindowInput<'_>) -> RenderWi
         }
     }
 
+    draw_pager(&mut canvas, input);
+
     // 5. Scrollbar (right edge) when the content overflows its viewport.
     draw_scrollbar(&mut canvas, input, window_w, window_h, y_offset, axis);
 
@@ -661,3 +667,7 @@ use drawing::*;
 #[cfg(all(test, windows))]
 #[path = "renderer_tests.rs"]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "renderer/pager_tests.rs"]
+mod pager_tests;

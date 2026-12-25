@@ -399,3 +399,109 @@ fn horizontal_measurement_stays_inside_narrow_work_area_at_high_dpi() {
         );
     }
 }
+
+fn proceed(config: FrameConfig, response: &KeyResponse) -> FrameUpdateOutputs {
+    let mut model = CandidateModel::default();
+    let mut presentation = CandidatePresentationState::default();
+    let mut scroll = CandidateScrollState::default();
+    let mut click_guard = CandidateClickGuardState::default();
+    let mut focus_watch = CandidateFocusWatchState::default();
+    let mut arena = CandidateVisualArena::default();
+    let mut measure = MeasureEngine::new();
+    let mut last_caret = FrameCaret::default();
+    let configured: Vec<String> = Vec::new();
+    let mut state = FrameState {
+        model: &mut model,
+        presentation: &mut presentation,
+        scroll: &mut scroll,
+        click_guard: &mut click_guard,
+        focus_watch: &mut focus_watch,
+        arena: &mut arena,
+        measure: &mut measure,
+        content_locale: "en-US",
+        configured_labels: &configured,
+    };
+    match frame_update(
+        &mut state,
+        config,
+        response,
+        &mut last_caret,
+        work_area(),
+        7,
+    ) {
+        FrameUpdateOutcome::Proceed(outputs) => outputs,
+        other => panic!("the frame should proceed, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_row_with_more_pages_gets_arrows_at_its_end() {
+    let config = FrameConfig {
+        orientation: FrameOrientation::Horizontal,
+        ..config()
+    };
+    let single = proceed(config, &response());
+    assert_eq!(single.pager, None, "one page needs no arrows");
+
+    let paged = proceed(
+        config,
+        &KeyResponse {
+            candidate_total: 3,
+            ..response()
+        },
+    );
+    let pager = paged.pager.expect("a list with a later page shows arrows");
+    assert!(!pager.has_previous && pager.has_next && !pager.vertical);
+    assert_eq!(paged.item_rects.len(), 2);
+    assert_eq!(paged.visible_indices, vec![0, 1]);
+    assert!(pager.previous.left >= paged.item_rects[1].right);
+    assert!(pager.next.left >= pager.previous.right);
+    assert!(pager.next.right <= paged.window_width);
+    assert!(paged.window_width > single.window_width);
+    assert_eq!(
+        paged.window_height, single.window_height,
+        "the arrows do not change the row's height"
+    );
+    assert_eq!(paged.item_rects[0], single.item_rects[0]);
+}
+
+#[test]
+fn a_list_with_more_pages_gets_arrows_below_it() {
+    let config = FrameConfig {
+        orientation: FrameOrientation::Vertical,
+        ..config()
+    };
+    let single = proceed(config, &response());
+    let paged = proceed(
+        config,
+        &KeyResponse {
+            candidate_page: 1,
+            ..response()
+        },
+    );
+    let pager = paged
+        .pager
+        .expect("a list with an earlier page shows arrows");
+    assert!(pager.has_previous && !pager.has_next && pager.vertical);
+    assert_eq!(paged.item_rects, single.item_rects);
+    assert!(pager.previous.top >= paged.item_rects[1].bottom);
+    assert!(pager.next.bottom <= paged.window_height);
+    assert!(pager.next.right <= paged.window_width);
+    assert!(paged.window_height > single.window_height);
+}
+
+#[test]
+fn the_scrolling_grid_has_no_arrows() {
+    let outputs = proceed(
+        FrameConfig {
+            scroll_mode: true,
+            overflow: FrameOverflow::Scrolling,
+            ..config()
+        },
+        &KeyResponse {
+            candidate_total: 3,
+            ..response()
+        },
+    );
+    assert_eq!(outputs.pager, None);
+}

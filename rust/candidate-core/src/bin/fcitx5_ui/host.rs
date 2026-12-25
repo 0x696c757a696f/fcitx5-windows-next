@@ -42,8 +42,10 @@ pub(super) struct Host {
     pub(super) candidate_client: Option<CandidateSelectClient>,
     pub(super) captured_test_intent: Option<Fcitx5CandidateSelectionIntent>,
     pub(super) target_foreground: *mut c_void,
-    /// Local index of the candidate under the mouse pointer.
+    /// Local index of the candidate under the mouse pointer. An index past the candidates is
+    /// a page arrow: the previous one first, then the next.
     pub(super) hovered: Option<usize>,
+    pub(super) pager: Option<Pager>,
     pub(super) tracking_mouse_leave: bool,
     /// Refreshed on system setting changes instead of queried every paint.
     pub(super) high_contrast: bool,
@@ -102,6 +104,7 @@ impl Host {
             captured_test_intent: None,
             target_foreground: ptr::null_mut(),
             hovered: None,
+            pager: None,
             tracking_mouse_leave: false,
             high_contrast: system_high_contrast(),
         }))
@@ -139,6 +142,7 @@ impl Host {
         }
         self.item_rects.clear();
         self.hovered = None;
+        self.pager = None;
         self.visible_indices.clear();
         self.has_scrollbar = false;
         self.preedit_panel_text.clear();
@@ -238,6 +242,7 @@ impl Host {
             widen_list_rows(&mut self.item_rects, outputs.window_width);
         }
         self.visible_indices = outputs.visible_indices;
+        self.pager = outputs.pager;
         self.has_scrollbar = outputs.has_scrollbar;
         self.font_dpi_scale = outputs.font_scale;
         self.selection_inflate_x = outputs.selection_inflate_x;
@@ -349,6 +354,7 @@ impl Host {
         self.model.reset();
         self.item_rects.clear();
         self.hovered = None;
+        self.pager = None;
         self.visible_indices.clear();
         self.has_scrollbar = false;
         self.preedit_panel_text.clear();
@@ -377,16 +383,44 @@ impl Host {
         self.focus_watch.is_valid(process_id, self.interaction_test)
     }
 
+    /// What is under a window-local point: a candidate's local index, or past those the
+    /// previous-page arrow and then the next-page arrow.
+    pub(super) fn hit_test(&self, x: f32, y: f32) -> Option<usize> {
+        hit_test_candidate(&self.item_rects, x, y).or_else(|| {
+            let turn = self.pager?.hit(x, y)?;
+            Some(self.item_rects.len() + usize::from(turn == PageTurn::Next))
+        })
+    }
+
+    fn page_turn_at(&self, local_index: usize) -> Option<PageTurn> {
+        let pager = self.pager?;
+        match local_index.checked_sub(self.item_rects.len())? {
+            0 if pager.has_previous => Some(PageTurn::Previous),
+            1 if pager.has_next => Some(PageTurn::Next),
+            _ => None,
+        }
+    }
+
+    /// Sends the engine the choice of a candidate, or a page turn for an arrow's index.
     pub(super) fn dispatch_candidate(&mut self, local_index: usize) -> bool {
-        if local_index >= self.visible_indices.len() || !self.foreground_target_is_valid() {
+        if !self.foreground_target_is_valid() {
             return false;
         }
-        let target_index = self.visible_indices[local_index];
+        let turn = self.page_turn_at(local_index);
         let Some(current) = self.model.semantic_snapshot() else {
             return false;
         };
-        let Some(candidate) = current.candidates.get(target_index) else {
-            return false;
+        let candidate_id = if let Some(turn) = turn {
+            turn.candidate_id(current.identity.composition_id)
+        } else {
+            let Some(candidate) = self
+                .visible_indices
+                .get(local_index)
+                .and_then(|index| current.candidates.get(*index))
+            else {
+                return false;
+            };
+            candidate.id
         };
         let intent = fcitx5_candidate_selection_intent(
             self.focus_target_process_id(),
@@ -394,7 +428,7 @@ impl Host {
             current.identity.context_id,
             current.identity.composition_id,
             current.identity.revision,
-            candidate.id,
+            candidate_id,
         );
         if !selection_intent_valid(intent) {
             return false;
@@ -625,7 +659,11 @@ impl Host {
             font_family: self.measure.family(),
             high_contrast,
             selected,
-            hovered: self.hovered.filter(|index| Some(*index) != selected),
+            hovered: self
+                .hovered
+                .filter(|index| *index < self.item_rects.len() && Some(*index) != selected),
+            pager: self.pager,
+            pager_hovered: self.hovered.and_then(|index| self.page_turn_at(index)),
         };
         Some(draw(&frame))
     }

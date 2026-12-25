@@ -14,6 +14,7 @@ mod locale;
 #[cfg(windows)]
 mod measure_ffi;
 mod model;
+pub mod pager;
 mod paint;
 mod presentation;
 #[cfg(windows)]
