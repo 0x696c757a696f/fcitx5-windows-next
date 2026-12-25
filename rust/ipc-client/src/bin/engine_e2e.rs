@@ -87,6 +87,7 @@ struct Flags {
     rime_typing_cost: bool,
     rime_typing_cost_plain: bool,
     rime_switches: bool,
+    scheme_walk: bool,
     rime_scroll: bool,
     rime_pages: bool,
     typing_fuzz: bool,
@@ -126,6 +127,7 @@ fn parse_flags(arguments: &[String]) -> Option<Flags> {
             "--rime-typing-cost" => flags.rime_typing_cost = true,
             "--rime-typing-cost-plain" => flags.rime_typing_cost_plain = true,
             "--rime-switches" => flags.rime_switches = true,
+            "--scheme-walk" => flags.scheme_walk = true,
             "--input-method-release" => flags.input_method_release = true,
             "--safe-mode-fallback" => flags.safe_mode_fallback = true,
             "--running-engine" => flags.running_engine = true,
@@ -602,6 +604,9 @@ fn run_main(engine_path: &Path, flags: &Flags) -> Result<(), String> {
     if flags.rime_switches {
         return run_rime_switches_main(engine_path);
     }
+    if flags.scheme_walk {
+        return run_scheme_walk_main(engine_path);
+    }
     if flags.running_engine {
         return run_running_engine_main(engine_path);
     }
@@ -912,6 +917,9 @@ use rime::*;
 #[path = "engine_e2e/rime_switches.rs"]
 mod rime_switches;
 use rime_switches::*;
+#[path = "engine_e2e/scheme_walk.rs"]
+mod scheme_walk;
+use scheme_walk::*;
 #[path = "engine_e2e/typing.rs"]
 mod typing;
 use typing::*;

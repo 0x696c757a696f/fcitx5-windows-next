@@ -81,9 +81,9 @@ jobs:
             & $client $engine --rime-typing-cost-plain 2>&1 | ForEach-Object { Write-Host $_ }
             Write-Host "round=$round client exit=$LASTEXITCODE"
           }
-          foreach ($mode in '--rime-switches', '--rime-default-schema', '--first-run-rime', '--rime-switches') {
+          foreach ($mode in '--scheme-walk', '--scheme-walk') {
             $env:FCITX5_TEST_NAMESPACE = 'repro-' + [guid]::NewGuid().ToString('N')
-            & $client $engine $mode 2>&1 | Select-Object -Last 25 | ForEach-Object { Write-Host $_ }
+            & $client $engine $mode 2>&1 | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
             Write-Host "mode=$mode client exit=$LASTEXITCODE"
           }
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started } -ErrorAction SilentlyContinue |
