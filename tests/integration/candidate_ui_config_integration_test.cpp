@@ -184,6 +184,13 @@ RECT window_rectangle(HWND window) {
     return rectangle;
 }
 
+// The window is larger than the candidate panel by the border that holds its shadow:
+// 15 DIP on every side when the theme asks for one.
+LONG shadow_border(HWND window) {
+    const LONG dpi = static_cast<LONG>(GetDpiForWindow(window));
+    return 2 * ((15 * (dpi > 0 ? dpi : 96) + 95) / 96);
+}
+
 bool same_size(const RECT& left, const RECT& right, LONG tolerance = 3) {
     const LONG left_width = left.right - left.left;
     const LONG left_height = left.bottom - left.top;
@@ -517,7 +524,7 @@ int wmain(int argc, wchar_t** argv) {
         const LONG horizontal_height = horizontal.bottom - horizontal.top;
         expect(horizontal_width > vertical_width && horizontal_height < vertical_height,
                "horizontal setting did not produce the expected candidate reflow");
-        expect(horizontal_height < 96,
+        expect(horizontal_height < 96 + shadow_border(window),
                "ordinary horizontal candidate preview unexpectedly used multiple rows");
 
         candidate.close_window(window);
@@ -536,7 +543,7 @@ int wmain(int argc, wchar_t** argv) {
                "horizontal scroll viewport did not stack pages as matrix rows: ordinary " +
                    size_text(horizontal) + ", scroll " + size_text(horizontal_scroll));
         expect(
-            horizontal_scroll_width <= 720 + 24,
+            horizontal_scroll_width <= 720 + 24 + shadow_border(scroll_window),
             "horizontal scroll viewport did not clamp to the configured width budget: ordinary " +
                 size_text(horizontal) + ", scroll " + size_text(horizontal_scroll));
         const auto cpp_scroll_screenshot = temporary.path() / L"cpp-candidate-scroll-demo.bmp";
