@@ -146,6 +146,9 @@ pub struct FramePaint<'a> {
     /// Window-local page arrows and the one under the mouse pointer.
     pub pager: Option<crate::pager::Pager>,
     pub pager_hovered: Option<crate::pager::PageTurn>,
+    /// Shadow around the panel when it is put on screen. The window is then larger than the
+    /// frame by the shadow's margin on every side.
+    pub shadow: Option<crate::shadow::PanelShadow>,
 }
 
 /// Paints `frame` into `dc` without laying the candidates out again, so the
@@ -193,15 +196,35 @@ pub unsafe fn present_frame(
     opacity: f32,
 ) -> bool {
     let render = render_frame(frame);
+    let opacity = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
+    let Some(shadow) = frame.shadow.filter(|_| !render.pixels.is_empty()) else {
+        // SAFETY: `window` validity is the caller's contract.
+        return unsafe {
+            crate::window_host::update_layered_window(
+                window,
+                left,
+                top,
+                &render.pixels,
+                render.stride as usize,
+                opacity,
+            )
+        };
+    };
+    let pixels = shadow.surround(
+        &render.pixels,
+        render.width,
+        render.height,
+        frame.theme.corner_radius,
+    );
     // SAFETY: `window` validity is the caller's contract.
     unsafe {
         crate::window_host::update_layered_window(
             window,
-            left,
-            top,
-            &render.pixels,
-            render.stride as usize,
-            (opacity.clamp(0.0, 1.0) * 255.0) as u8,
+            left - shadow.margin,
+            top - shadow.margin,
+            &pixels,
+            (render.width as usize + shadow.margin as usize * 2) * 4,
+            opacity,
         )
     }
 }

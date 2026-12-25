@@ -126,12 +126,14 @@ pub(super) fn record(id: u64, label: &str, text: &str, comment: &str) -> Candida
 }
 
 pub(super) fn window_width(host: &Host) -> i32 {
-    let mut rect = Rect::default();
-    // SAFETY: rect is a valid writable RECT.
-    if unsafe { GetWindowRect(host.window, &mut rect) } == 0 {
-        return 0;
-    }
-    rect.right - rect.left
+    host.panel_bounds()
+        .map_or(0, |panel| panel.right - panel.left)
+}
+
+/// The `lparam` of a mouse message at a point of the panel.
+fn mouse_point(host: &Host, x: f32, y: f32) -> usize {
+    let margin = host.shadow_margin() as f32;
+    (((y + margin) as u16 as usize) << 16) | ((x + margin) as u16 as usize)
 }
 
 pub(super) fn update_and_paint(host: &mut Host, response: KeyResponse) -> bool {
@@ -436,7 +438,7 @@ fn keeps_frame_on_dpi_change(host: &Host) -> bool {
 
 fn click(host: &mut Host, x: f32, y: f32) -> Option<Fcitx5CandidateSelectionIntent> {
     host.click_guard.clear();
-    let client_point = ((y as u16 as usize) << 16) | (x as u16 as usize);
+    let client_point = mouse_point(host, x, y);
     // SAFETY: window is a valid HWND.
     unsafe {
         KillTimer(host.window, K_CLICK_GUARD_TIMER);
@@ -523,7 +525,7 @@ pub(super) fn run_interaction_self_test(host: &mut Host) -> bool {
     }
     // HIT-TEST + activation contracts stay structural (window_host WndProc);
     // this test drives the semantic click path directly.
-    let client_point = ((y as u16 as usize) << 16) | (x as u16 as usize);
+    let client_point = mouse_point(host, x as f32, y as f32);
     // SAFETY: window is a valid HWND.
     unsafe {
         SendMessageW(
