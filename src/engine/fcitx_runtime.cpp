@@ -85,6 +85,7 @@ class FcitxRuntime::Impl final {
     std::unordered_map<ClientContextKey, std::unique_ptr<EngineInputContext>, KeyHash> contexts;
     std::unique_ptr<EngineInputContext> warmupContext;
     EngineInputContext* focused{};
+    bool safeMode{};
     // Rust-authoritative context/composition/revision ledger (E2 cutover).
     // The ledger also owns the per-context product state maps
     // (`carets`/`popupAllowed`/`selectedOverride`/`inputMethodOverridden`).
@@ -580,6 +581,7 @@ bool FcitxRuntime::initialize(bool safeMode) {
         if (!setupEnvironment())
             return false;
         impl_->config = readEngineConfig();
+        impl_->safeMode = safeMode;
         applyMessageLocale(impl_->config.uiLanguage);
         std::string enabledAddons;
         std::vector<std::string> arguments;
@@ -927,7 +929,7 @@ std::string FcitxRuntime::statusArea(const ClientContextKey& key, std::uint32_t 
             }
         }
     }
-    return statusAreaPayload(*impl_->instance, context, impl_->config.modeHint);
+    return statusAreaPayload(*impl_->instance, context, impl_->config.modeHint, impl_->safeMode);
 }
 
 std::filesystem::path FcitxRuntime::configDirectory() { return engineConfigPath().parent_path(); }

@@ -15,6 +15,53 @@ pub(super) fn restart_delay(failures: u32) -> u64 {
         .min(MAXIMUM_BACKOFF_MS)
 }
 
+/// When a Safe Mode engine gives way to a normal start again.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct SafeModeRetry {
+    attempts: u32,
+}
+
+impl SafeModeRetry {
+    /// How long the Safe Mode engine runs before the next normal start is tried.
+    pub(super) fn delay(self) -> u64 {
+        SAFE_MODE_RETRY_MS
+            .saturating_mul(1_u64 << self.attempts.min(16))
+            .min(SAFE_MODE_RETRY_MAXIMUM_MS)
+    }
+
+    /// Looks at the engine that has been running for `engine_runtime`. Returns whether it
+    /// is a Safe Mode engine whose time is up; the machine is then back in the normal
+    /// state with a stopped engine, and the caller stops the process and starts a new one.
+    pub(super) fn due(
+        &mut self,
+        machine: &mut Fcitx5LauncherMachine,
+        engine_runtime: Option<u64>,
+    ) -> bool {
+        let Some(runtime) = engine_runtime else {
+            return false;
+        };
+        if machine.engine_state != EngineState::Ready as u32 {
+            return false;
+        }
+        match launcher_state(machine.snapshot.state) {
+            // A normal engine that lasted: whatever failed before is over.
+            Some(LauncherState::Normal) if runtime >= STABLE_RUNTIME_MS => {
+                self.attempts = 0;
+                false
+            }
+            Some(LauncherState::SafeMode) if runtime >= self.delay() => {
+                self.attempts = self.attempts.saturating_add(1);
+                if !apply_command(machine, Command::ResetSafeMode) {
+                    return false;
+                }
+                machine.engine_state = EngineState::Stopped as u32;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 pub(super) fn reset_crash_accounting(snapshot: &mut Fcitx5LauncherSnapshot) {
     snapshot.consecutive_startup_crashes = 0;
     snapshot.next_start_allowed_milliseconds = 0;

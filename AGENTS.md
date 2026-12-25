@@ -26,6 +26,13 @@ architecture that may be gone; read them only when a task points at them.
 These are requirements, not advice. A pull request that breaks one needs a comment in the code
 saying why, or it is not ready.
 
+**Typing comes first.** Being able to type, in the input method the user chose, ranks above every
+other standard here: speed, power, memory, size. An optimization that can change how an input
+method or a scheme's scripts run (the Lua runtime, librime, an addon's loading) is not ready until
+it has run in a scheme this project does not ship, with that scheme's own scripts, through typing,
+every menu entry, deploying and an engine restart (`engine_e2e --scheme-walk`). When such a change
+and a saving cannot both be had, the saving goes.
+
 ### Complexity and bounds
 
 - The key path (TSF callback → IPC → engine → candidate frame → paint) is O(candidates shown), with
@@ -152,6 +159,9 @@ battery. Idle means zero: no CPU time, no wake-ups, no GPU work.
 
 - The TSF DLL fails open: if the engine is slow, gone or wrong, the key goes to the application.
 - Retries back off and stop (circuit breaker). Nothing restarts or retries in a tight loop.
+- A fallback says that it is one, and ends by itself. Safe Mode shows in the indicator, and the
+  launcher tries a normal start again after a while; the user never has to sign out to get their
+  input method back.
 - Files are written atomically (temporary file, flush, rename). A crash at any point leaves either
   the old or the new file.
 - State that two processes share has one owner; the others ask it.

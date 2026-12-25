@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+#include <windows.h>
+
 namespace fcitx::windows::engine {
 
 namespace {
@@ -154,6 +156,22 @@ std::string schemaTask(InputContext& context) {
     return {};
 }
 
+// Safe Mode loads only the built-in Pinyin. The indicator says so, or the user sees their
+// input method gone without a reason.
+std::string_view safeModeLabel() {
+    const LANGID language = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(language)) {
+    case LANG_CHINESE:
+        return "安全模式";
+    case LANG_JAPANESE:
+        return "セーフモード";
+    case LANG_KOREAN:
+        return "안전 모드";
+    default:
+        return "Safe Mode";
+    }
+}
+
 } // namespace
 
 InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context) {
@@ -242,7 +260,8 @@ std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::strin
     return entries;
 }
 
-std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint) {
+std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint,
+                              bool safeMode) {
     const InputMethodStatus status = inputMethodStatusFor(instance, &context);
     std::string subMode;
     if (const auto* entry = instance.inputMethodManager().entry(status.id)) {
@@ -266,6 +285,8 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
     }
     if (!modeHint)
         payload += "hint\t0\n";
+    if (safeMode)
+        payload += "state\t" + statusAreaField(std::string(safeModeLabel())) + "\t1\n";
     if (status.id == "rime")
         payload += schemaStates(context) + schemaTask(context);
     else

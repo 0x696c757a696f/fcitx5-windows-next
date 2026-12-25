@@ -230,6 +230,51 @@ fn safe_mode_does_not_outlive_the_launcher_session() {
 }
 
 #[test]
+fn safe_mode_gives_way_to_a_normal_start_and_waits_longer_each_time() {
+    let safe = || Fcitx5LauncherMachine {
+        snapshot: Fcitx5LauncherSnapshot {
+            state: LauncherState::SafeMode as u32,
+            consecutive_startup_crashes: SAFE_MODE_CRASH_THRESHOLD,
+            next_start_allowed_milliseconds: 0,
+        },
+        engine_state: EngineState::Ready as u32,
+    };
+    let mut retry = SafeModeRetry::default();
+    let mut machine = safe();
+    assert!(!retry.due(&mut machine, None));
+    assert!(!retry.due(&mut machine, Some(SAFE_MODE_RETRY_MS - 1)));
+    assert_eq!(machine.snapshot.state, LauncherState::SafeMode as u32);
+    // An engine that is still starting is left alone.
+    machine.engine_state = EngineState::Starting as u32;
+    assert!(!retry.due(&mut machine, Some(SAFE_MODE_RETRY_MS)));
+    machine.engine_state = EngineState::Ready as u32;
+    assert!(retry.due(&mut machine, Some(SAFE_MODE_RETRY_MS)));
+    assert_eq!(machine.snapshot.state, LauncherState::Normal as u32);
+    assert_eq!(machine.snapshot.consecutive_startup_crashes, 0);
+    assert_eq!(machine.engine_state, EngineState::Stopped as u32);
+    assert_eq!(
+        request_start(&mut machine, 0).disposition,
+        StartDisposition::Start as u32
+    );
+
+    // The normal start failed again: the next attempt waits twice as long.
+    let mut machine = safe();
+    assert!(!retry.due(&mut machine, Some(SAFE_MODE_RETRY_MS)));
+    assert!(retry.due(&mut machine, Some(SAFE_MODE_RETRY_MS * 2)));
+    for _ in 0..40 {
+        let mut machine = safe();
+        let _ = retry.due(&mut machine, Some(u64::MAX));
+    }
+    assert_eq!(retry.delay(), SAFE_MODE_RETRY_MAXIMUM_MS);
+
+    // A normal engine that lasted starts the count afresh.
+    let mut machine = safe();
+    machine.snapshot.state = LauncherState::Normal as u32;
+    assert!(!retry.due(&mut machine, Some(STABLE_RUNTIME_MS)));
+    assert_eq!(retry.delay(), SAFE_MODE_RETRY_MS);
+}
+
+#[test]
 fn ui_restarts_back_off_and_recover_after_a_stable_run() {
     let mut restart = UiRestart::default();
     assert_eq!(restart.next_start, 0);
