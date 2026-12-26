@@ -5,8 +5,11 @@
 //! update. Control does the work (`fcitx5-control --app-update-*`).
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 use std::thread;
+use std::time::Duration;
 
+use fcitx5_process_execution_core::run_process_bounded;
 use serde::Deserialize;
 use windui::prelude::{
     signal as windui_signal, Align as WindUiAlign, App as WindUiApp, Element as WindUiElement,
@@ -14,6 +17,7 @@ use windui::prelude::{
 };
 
 use super::design::{SPACE_MD, SPACE_SM, TEXT_XS};
+use super::input_methods_page::settings_installation_root;
 use super::settings_locale::LocaleCatalog;
 use super::{
     run_control, run_control_within, windui_settings_card, windui_settings_section_title,
@@ -22,7 +26,7 @@ use super::{
 
 /// `fcitx5-control --app-update-status`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-struct UpdateStatus {
+pub(crate) struct UpdateStatus {
     format_version: u32,
     supported: bool,
     reason: Option<String>,
@@ -68,7 +72,63 @@ impl Operation {
 
 struct Response {
     installing: bool,
+    /// The installer has finished: Settings starts again as the new version.
+    installed: bool,
     result: Result<UpdateStatus, String>,
+}
+
+/// How often and how long Settings looks for the end of an installation it
+/// started. Only then; nothing is polled otherwise.
+const INSTALL_POLL: Duration = Duration::from_secs(3);
+const INSTALL_POLLS: u32 = 300;
+
+/// Whether the installed program is the version that was being installed.
+fn installed_version_is(status: &UpdateStatus, target: &str) -> bool {
+    !target.is_empty() && status.current.as_deref() == Some(target)
+}
+
+/// The installer was started and the new version never appeared.
+const NOT_INSTALLED: &str = "not-installed";
+const INSTALL_STATUS_TIMEOUT_MS: u32 = 30_000;
+const INSTALL_STATUS_MAX_BYTES: usize = 64 * 1024;
+
+/// A program in the installation's own `bin`, which the installer replaces.
+/// Settings itself may run from `runtime\<generation>\bin`, where the
+/// programs beside it stay the old version after an update.
+fn installed_program(name: &str) -> Option<PathBuf> {
+    Some(settings_installation_root()?.join("bin").join(name))
+}
+
+/// Waits until the installation's Control reports `target` as the installed
+/// version. Control is missing or busy for moments during the installation,
+/// so a failed call only means "not yet".
+pub(crate) fn wait_for_installed(target: &str) -> Option<UpdateStatus> {
+    for _ in 0..INSTALL_POLLS {
+        thread::sleep(INSTALL_POLL);
+        let status = installed_program("fcitx5-control.exe")
+            .and_then(|control| {
+                run_process_bounded(
+                    &control,
+                    &Operation::Status.arguments(),
+                    INSTALL_STATUS_TIMEOUT_MS,
+                    INSTALL_STATUS_MAX_BYTES,
+                )
+                .ok()
+            })
+            .filter(|result| result.success)
+            .and_then(|result| parse_status(&result.output).ok());
+        if let Some(status) = status.filter(|status| installed_version_is(status, target)) {
+            return Some(status);
+        }
+    }
+    None
+}
+
+/// Opens the installation's Settings, which is the new version now. This
+/// process still runs the old one.
+fn reopen_settings() -> bool {
+    installed_program("fcitx5-config.exe")
+        .is_some_and(|path| std::process::Command::new(path).spawn().is_ok())
 }
 
 fn execute(operation: &Operation) -> Result<UpdateStatus, String> {
@@ -144,8 +204,20 @@ impl AppUpdateCard {
             prereleases: windui_signal(true),
             sender: windui_signal(None),
         };
-        let sender = app.channel(move |_ctx, response: Response| {
-            card.busy.set(false);
+        let sender = app.channel(move |ctx, response: Response| {
+            if response.installed {
+                if let Ok(status) = &response.result {
+                    let version = status.current.as_deref().unwrap_or_default();
+                    card.text
+                        .set(locale.format("update.status.installed", &[("version", version)]));
+                }
+                if reopen_settings() {
+                    ctx.force_close();
+                }
+                return;
+            }
+            // The switches and buttons stay off while an installation runs.
+            card.busy.set(response.installing);
             match response.result {
                 Ok(status) => {
                     card.text
@@ -153,6 +225,9 @@ impl AppUpdateCard {
                     card.automatic.set(status.automatic);
                     card.prereleases.set(status.include_prereleases);
                     card.status.set(Some(status));
+                }
+                Err(error) if error == NOT_INSTALLED => {
+                    card.text.set(locale.text("notice.app.update_failed.body"))
                 }
                 Err(error) => card
                     .text
@@ -180,7 +255,25 @@ impl AppUpdateCard {
             let result = std::panic::catch_unwind(|| execute(&operation))
                 .unwrap_or_else(|_| Err("fcitx5-control.exe".to_owned()));
             let installing = installing && result.as_ref().is_ok_and(|s| s.last_error.is_none());
-            let _ = sender.send(Response { installing, result });
+            let target = result
+                .as_ref()
+                .ok()
+                .and_then(|status| status.available.clone())
+                .filter(|_| installing);
+            let _ = sender.send(Response {
+                installing,
+                installed: false,
+                result,
+            });
+            let Some(target) = target else {
+                return;
+            };
+            let finished = wait_for_installed(&target);
+            let _ = sender.send(Response {
+                installing: false,
+                installed: finished.is_some(),
+                result: finished.ok_or_else(|| NOT_INSTALLED.to_owned()),
+            });
         });
     }
 
@@ -192,6 +285,7 @@ impl AppUpdateCard {
         let idle = move || supported() && !self.busy.get();
         let ready = move || self.status.with(|s| s.as_ref().is_some_and(|s| s.ready));
         let check_text = locale.text("update.status.checking");
+        let start_text = locale.text("update.status.starting");
         windui_settings_card(
             WindUiElement::col()
                 .width_match()
@@ -242,7 +336,9 @@ impl AppUpdateCard {
                                 .small()
                                 .enabled_when(idle)
                                 .visible_when(ready)
-                                .on_click(move |_| self.start(Operation::Install, None)),
+                                .on_click(move |_| {
+                                    self.start(Operation::Install, Some(start_text.clone()))
+                                }),
                         ),
                 ),
         )
@@ -279,6 +375,15 @@ mod tests {
     }
 
     #[test]
+    fn an_installation_ends_when_the_installed_version_is_the_new_one() {
+        let mut status = parse_status(STATUS).unwrap();
+        assert!(!installed_version_is(&status, "0.1.7"));
+        status.current = Some("0.1.7".into());
+        assert!(installed_version_is(&status, "0.1.7"));
+        assert!(!installed_version_is(&status, ""));
+    }
+
+    #[test]
     fn every_locale_names_the_update_texts() {
         for tag in [
             "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "vi-VN", "th-TH", "si-LK",
@@ -288,6 +393,8 @@ mod tests {
                 "update.section",
                 "update.automatic_hint",
                 "update.status.ready",
+                "update.status.starting",
+                "update.status.installed",
                 "update.later",
                 "update.reminder.title",
                 "update.reminder.body",

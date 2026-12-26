@@ -73,10 +73,11 @@ std::string switchChoices(std::string_view text) {
     return std::string(now) + '\n' + std::string(next);
 }
 
-// Half and full width as a sign every reader knows, whatever language the
-// schema or Fcitx names the two in: an empty circle and a filled one. Windows
-// fonts carry both in one design and size; a half disc comes from another
-// font and is drawn larger than the filled circle beside it.
+// Half and full width as a sign every reader knows, set before the name the
+// schema or Fcitx gives the two, whatever language that is in: an empty
+// circle and a filled one. A sign alone would be a riddle. Windows fonts
+// carry both in one design and size; a half disc comes from another font and
+// is drawn larger than the filled circle beside it.
 // Empty when the action's icon does not tell the state.
 std::string widthSign(std::string_view icon) {
     if (icon == "fcitx-rime-option-on" || icon == "fcitx-fullwidth-active")
@@ -112,7 +113,7 @@ std::string schemaStates(InputContext& context) {
         const auto option = name.substr(name.rfind('-') + 1);
         if (option == "full_shape") {
             if (const auto width = widthSign(action->icon(&context)); !width.empty())
-                text = width;
+                text = width + ' ' + text;
         }
         const bool common = option == "ascii_punct" || option == "full_shape" ||
                             option == "traditionalization" || option == "simplification" ||
@@ -137,7 +138,7 @@ std::string sharedStates(InputContext& context) {
         auto text = action->shortText(&context);
         if (name == "fullwidth") {
             if (const auto width = widthSign(action->icon(&context)); !width.empty())
-                text = width;
+                text = width + ' ' + text;
         }
         if (!text.empty())
             lines += "state\t" + statusAreaField(text) + "\t1\n";

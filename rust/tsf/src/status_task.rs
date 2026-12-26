@@ -195,7 +195,7 @@ mod tests {
         };
         let before = with("state\t简体\t1\nstate\t半角\t1\nstate\t拆分关\t0\n");
         let after = with("state\t繁体\t1\nstate\t半角\t1\nstate\t拆分关\t0\n");
-        assert_eq!(after.tooltip(), "白霜拼音 · 繁体 · 半角");
+        assert_eq!(after.tooltip(), "白霜拼音");
         assert_eq!(after.change_text(&before).as_deref(), Some("繁体"));
         assert_eq!(after.change_text(&after), None);
         let busy = with("task\trunning\n");

@@ -192,18 +192,13 @@ impl InputModeStatus {
         let mode = without_decoration(self.sub_mode.trim());
         // Short: the scheme when there is one, else the input method. The
         // icon beside it already says whose indicator this is.
-        let mut text = match (name.is_empty(), mode.is_empty()) {
+        // The switches are in the menu, and in the hint when one turns over;
+        // listed here they made a line of signs nobody could read.
+        match (name.is_empty(), mode.is_empty()) {
             (_, false) => mode.to_owned(),
             (false, true) => name.clone(),
             (true, true) => "Fcitx5".to_owned(),
-        };
-        if !self.latin {
-            for state in self.states.iter().filter(|state| state.common) {
-                text.push_str(" · ");
-                text.push_str(&state.text);
-            }
         }
-        text
     }
 }
 
