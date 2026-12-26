@@ -235,7 +235,7 @@ index 50f5c33..920ba6c 100644
      std::vector<std::string> options_;
      std::vector<std::string> texts_;
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index c762aa1..f21e726 100644
+index c762aa1..446e283 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -86,6 +86,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
@@ -409,7 +409,7 @@ index c762aa1..f21e726 100644
  void RimeEngine::allowNotification(std::string type) {
      allowNotificationUntil_ = now(CLOCK_MONOTONIC) + NotificationTimeout;
      allowNotificationType_ = std::move(type);
-@@ -560,13 +694,25 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -560,13 +694,29 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
      const char *tipId = "";
      const int timeout = 3000;
      bool blockMessage = false;
@@ -421,10 +421,14 @@ index c762aa1..f21e726 100644
 +        // are no desktop notifications and no session answers meanwhile.
          tipId = "fcitx-rime-deploy";
          icon = "fcitx_rime_deploy";
-+        taskNotice = (syncing_ ? "fcitx-rime-sync-" : "fcitx-rime-deploy-") +
-+                     messageValue;
++        if (!(syncing_ && quietSync_)) {
++            taskNotice =
++                (syncing_ ? "fcitx-rime-sync-" : "fcitx-rime-deploy-") +
++                messageValue;
++        }
 +        if (messageValue != "start") {
 +            syncing_ = false;
++            quietSync_ = false;
 +        }
          if (messageValue == "start") {
 +            deployAction_.setLongText("running");
@@ -435,7 +439,7 @@ index c762aa1..f21e726 100644
              message = _("Rime is ready.");
              if (!api_->is_maintenance_mode()) {
                  if (needRefreshAppOption_) {
-@@ -580,6 +726,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -580,6 +730,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
              blockMessage = true;
          } else if (messageValue == "failure") {
              needRefreshAppOption_ = false;
@@ -443,7 +447,7 @@ index c762aa1..f21e726 100644
              message = _("Rime has encountered an error. "
                          "See log for details.");
              blockMessage = true;
-@@ -593,7 +740,10 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -593,7 +744,10 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
  
      auto *notifications = this->notifications();
      const auto current = now(CLOCK_MONOTONIC);
@@ -455,19 +459,22 @@ index c762aa1..f21e726 100644
          (current < allowNotificationUntil_ &&
           (allowNotificationType_.empty() ||
            messageType == allowNotificationType_))) {
-@@ -679,7 +829,10 @@ void RimeEngine::sync(bool userTriggered) {
+@@ -679,7 +833,13 @@ void RimeEngine::sync(bool userTriggered) {
      if (userTriggered) {
          allowNotification();
      }
 -    api_->sync_user_data();
 +    if (api_->sync_user_data()) {
 +        syncing_ = true;
++        // Fcitx saves every addon now and then, and for Rime that is a sync.
++        // Only a sync the user asked for is worth a notification.
++        quietSync_ = !userTriggered;
 +        deployAction_.setLongText("running");
 +    }
  }
  
  void RimeEngine::updateActionsForSchema(const std::string &schema) {
-@@ -757,6 +910,15 @@ void RimeEngine::updateSchemaMenu() {
+@@ -757,6 +917,15 @@ void RimeEngine::updateSchemaMenu() {
          }
          api_->free_schema_list(&list);
      }
@@ -484,7 +491,7 @@ index c762aa1..f21e726 100644
  
  void RimeEngine::refreshSessionPoolPolicy() {
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index 459e727..31e74f8 100644
+index 459e727..e128c84 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
 @@ -114,6 +114,21 @@ FCITX_CONFIGURATION(
@@ -537,11 +544,12 @@ index 459e727..31e74f8 100644
      std::string sharedDataDir_;
      IconTheme theme_;
      Instance *instance_;
-@@ -203,6 +231,7 @@ private:
+@@ -203,6 +231,8 @@ private:
      std::string allowNotificationType_;
      FactoryFor<RimeState> factory_;
      bool needRefreshAppOption_ = false;
 +    bool syncing_ = false;
++    bool quietSync_ = false;
  
      std::unique_ptr<Action> imAction_;
      SimpleAction separatorAction_;
