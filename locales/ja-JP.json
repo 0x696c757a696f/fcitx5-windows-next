@@ -274,6 +274,8 @@
   "rime.grammar.section": "文法モデル",
   "notice.app.updating.title": "Fcitx5 を更新しています",
   "notice.app.updating.body": "1、2 分かかります。その間も入力できます。完了したらもう一度お知らせします。",
+  "notice.app.update_failed.title": "Fcitx5 の更新は完了しませんでした",
+  "notice.app.update_failed.body": "インストールが始まらなかったか、成功しませんでした。以前のバージョンのままです。設定の「更新」からやり直せます。",
   "notice.app.updated.title": "Fcitx5 を更新しました",
   "notice.app.updated.body": "{version} になりました。そのまま入力できます。表示の変更をすべてのアプリに反映するには、一度サインアウトしてください。",
   "notice.rime.deploy.start.title": "Rime をデプロイしています",

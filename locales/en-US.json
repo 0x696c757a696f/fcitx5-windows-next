@@ -274,6 +274,8 @@
   "rime.grammar.section": "Grammar models",
   "notice.app.updating.title": "Updating Fcitx5",
   "notice.app.updating.body": "This takes a minute or two. You can keep typing, and another notice follows when it is done.",
+  "notice.app.update_failed.title": "The Fcitx5 update did not finish",
+  "notice.app.update_failed.body": "The installation did not start or did not succeed, and the previous version is still in use. Try again under Updates in Settings.",
   "notice.app.updated.title": "Fcitx5 was updated",
   "notice.app.updated.body": "This is {version} now. You can keep typing. Sign out once for changes to the interface to reach every program.",
   "notice.rime.deploy.start.title": "Rime is deploying",

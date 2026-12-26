@@ -274,6 +274,8 @@
   "rime.grammar.section": "ව්‍යාකරණ ආකෘති",
   "notice.app.updating.title": "Fcitx5 යාවත්කාලීන කරමින්",
   "notice.app.updating.body": "මිනිත්තුවක් දෙකක් ගත වේ. ඒ අතර ටයිප් කළ හැකි අතර, අවසන් වූ විට නැවත දැනුම් දෙනු ඇත.",
+  "notice.app.update_failed.title": "Fcitx5 යාවත්කාලීනය අවසන් නොවීය",
+  "notice.app.update_failed.body": "ස්ථාපනය ආරම්භ නොවීය හෝ සාර්ථක නොවීය; පෙර අනුවාදයම භාවිතයේ ඇත. සැකසුම්වල “යාවත්කාලීන” යටතේ නැවත උත්සාහ කරන්න.",
   "notice.app.updated.title": "Fcitx5 යාවත්කාලීන විය",
   "notice.app.updated.body": "දැන් {version} වේ. දිගටම ටයිප් කළ හැක. අතුරුමුහුණතේ වෙනස්කම් සියලු වැඩසටහන්වල බලපැවැත්වීමට වරක් වරනය වන්න.",
   "notice.rime.deploy.start.title": "Rime යොදවමින් පවතී",

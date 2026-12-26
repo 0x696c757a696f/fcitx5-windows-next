@@ -274,6 +274,8 @@
   "rime.grammar.section": "Mô hình ngữ pháp",
   "notice.app.updating.title": "Đang cập nhật Fcitx5",
   "notice.app.updating.body": "Mất khoảng một hai phút. Bạn vẫn có thể gõ, và sẽ có thông báo khi xong.",
+  "notice.app.update_failed.title": "Chưa cập nhật xong Fcitx5",
+  "notice.app.update_failed.body": "Việc cài đặt chưa bắt đầu hoặc không thành công, phiên bản cũ vẫn đang được dùng. Hãy thử lại trong mục Cập nhật của Cài đặt.",
   "notice.app.updated.title": "Fcitx5 đã được cập nhật",
   "notice.app.updated.body": "Bây giờ là {version}. Bạn có thể gõ tiếp. Hãy đăng xuất một lần để thay đổi giao diện có hiệu lực trong mọi chương trình.",
   "notice.rime.deploy.start.title": "Rime đang triển khai",

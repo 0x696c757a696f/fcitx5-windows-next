@@ -274,6 +274,8 @@
   "rime.grammar.section": "โมเดลไวยากรณ์",
   "notice.app.updating.title": "กำลังอัปเดต Fcitx5",
   "notice.app.updating.body": "ใช้เวลาราวหนึ่งถึงสองนาที ระหว่างนี้พิมพ์ต่อได้ และจะแจ้งอีกครั้งเมื่อเสร็จ",
+  "notice.app.update_failed.title": "การอัปเดต Fcitx5 ไม่เสร็จสมบูรณ์",
+  "notice.app.update_failed.body": "การติดตั้งไม่ได้เริ่มหรือไม่สำเร็จ ขณะนี้ยังเป็นเวอร์ชันเดิม ลองอีกครั้งได้ที่ “อัปเดต” ในการตั้งค่า",
   "notice.app.updated.title": "อัปเดต Fcitx5 แล้ว",
   "notice.app.updated.body": "ตอนนี้เป็น {version} พิมพ์ต่อได้เลย ออกจากระบบหนึ่งครั้งเพื่อให้การเปลี่ยนแปลงหน้าตามีผลในทุกโปรแกรม",
   "notice.rime.deploy.start.title": "Rime กำลังปรับใช้",

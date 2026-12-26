@@ -455,6 +455,10 @@ pub(crate) fn run(data_root: &Path, command: AppUpdateCommand) -> Result<String,
                 return Ok(String::new());
             };
             let mut state = context.state();
+            // The installer of the version that is running now has done its work.
+            if state.available.is_none() {
+                context.remove_downloads(None);
+            }
             let now = now_seconds();
             let result = if state.check_due(now) {
                 context.check_and_download(&mut state)

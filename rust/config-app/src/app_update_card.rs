@@ -26,7 +26,7 @@ use super::{
 
 /// `fcitx5-control --app-update-status`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-struct UpdateStatus {
+pub(crate) struct UpdateStatus {
     format_version: u32,
     supported: bool,
     reason: Option<String>,
@@ -87,6 +87,8 @@ fn installed_version_is(status: &UpdateStatus, target: &str) -> bool {
     !target.is_empty() && status.current.as_deref() == Some(target)
 }
 
+/// The installer was started and the new version never appeared.
+const NOT_INSTALLED: &str = "not-installed";
 const INSTALL_STATUS_TIMEOUT_MS: u32 = 30_000;
 const INSTALL_STATUS_MAX_BYTES: usize = 64 * 1024;
 
@@ -100,7 +102,7 @@ fn installed_program(name: &str) -> Option<PathBuf> {
 /// Waits until the installation's Control reports `target` as the installed
 /// version. Control is missing or busy for moments during the installation,
 /// so a failed call only means "not yet".
-fn wait_for_installed(target: &str) -> Option<UpdateStatus> {
+pub(crate) fn wait_for_installed(target: &str) -> Option<UpdateStatus> {
     for _ in 0..INSTALL_POLLS {
         thread::sleep(INSTALL_POLL);
         let status = installed_program("fcitx5-control.exe")
@@ -224,6 +226,9 @@ impl AppUpdateCard {
                     card.prereleases.set(status.include_prereleases);
                     card.status.set(Some(status));
                 }
+                Err(error) if error == NOT_INSTALLED => {
+                    card.text.set(locale.text("notice.app.update_failed.body"))
+                }
                 Err(error) => card
                     .text
                     .set(locale.format("update.status.error", &[("error", &error)])),
@@ -267,7 +272,7 @@ impl AppUpdateCard {
             let _ = sender.send(Response {
                 installing: false,
                 installed: finished.is_some(),
-                result: finished.ok_or_else(|| "installer".to_owned()),
+                result: finished.ok_or_else(|| NOT_INSTALLED.to_owned()),
             });
         });
     }

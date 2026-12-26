@@ -274,6 +274,8 @@
   "rime.grammar.section": "语法模型",
   "notice.app.updating.title": "正在更新 Fcitx5",
   "notice.app.updating.body": "大约需要一两分钟，期间可以继续输入，完成后会再提示。",
+  "notice.app.update_failed.title": "Fcitx5 更新没有完成",
+  "notice.app.update_failed.body": "安装没有开始或没有成功，现在仍是原来的版本。可以在设置的“更新”里重试。",
   "notice.app.updated.title": "Fcitx5 已更新",
   "notice.app.updated.body": "现在是 {version}，可以继续输入。注销一次后，界面上的改动才会在所有程序里生效。",
   "notice.rime.deploy.start.title": "Rime 正在部署",
