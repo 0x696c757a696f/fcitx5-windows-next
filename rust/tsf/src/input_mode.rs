@@ -189,7 +189,12 @@ impl InputModeStatus {
         } else {
             &self.native_name
         };
+        // The system draws a tooltip in one colour: a decoration before the
+        // name ("🌟晨星") would be an outline nobody can read.
         let mode = self.sub_mode.trim();
+        let mode = mode
+            .find(char::is_alphanumeric)
+            .map_or(mode, |start| &mode[start..]);
         let mut text = match (name.is_empty(), mode.is_empty() || mode == name) {
             (true, _) => "Fcitx5".to_owned(),
             (false, true) => format!("Fcitx5 · {name}"),
@@ -928,6 +933,9 @@ mod tests {
         assert_eq!(rime.glyph(), "A");
         assert_eq!(rime.hint_text(), "A");
         assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 西文模式");
+        rime.latin = false;
+        rime.sub_mode = "🌟晨星".to_owned();
+        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 晨星");
         let mut pinyin = status("pinyin", "拼");
         pinyin.native_name = "拼音".to_owned();
         assert_eq!(pinyin.hint_text(), "拼音");
