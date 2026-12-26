@@ -45,7 +45,7 @@ A grammar model makes whole sentences more accurate. Download one under **Gramma
 
 ## Redeploy
 
-Choose **Redeploy** after editing YAML files by hand. The right-click menu of the taskbar icon also has scheme switching, redeploy and sync; a hint near the pointer tells when they are running, done or failed.
+Choose **Redeploy** after editing YAML files by hand. The right-click menu of the taskbar icon also has scheme switching, redeploy and sync; a hint near the pointer tells when they are running, done or failed. Deploying and syncing also send a system notification when they start and when they are done or have failed, including a deployment Rime starts by itself after a scheme changed; typing pauses meanwhile.
 
 ### Scheme icons
 
