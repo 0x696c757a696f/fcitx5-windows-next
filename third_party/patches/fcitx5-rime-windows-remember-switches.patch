@@ -99,7 +99,7 @@ index 090e1ed..10ea40f 100644
 +msgid "Switch between half and full width"
 +msgstr "切換半形和全形"
 diff --git a/src/rimeaction.cpp b/src/rimeaction.cpp
-index be09b73..3901573 100644
+index be09b73..f651d58 100644
 --- a/src/rimeaction.cpp
 +++ b/src/rimeaction.cpp
 @@ -56,6 +56,7 @@ void ToggleAction::activate(InputContext *ic) {
@@ -110,7 +110,22 @@ index be09b73..3901573 100644
  }
  
  std::string ToggleAction::shortText(InputContext *ic) const {
-@@ -97,17 +98,7 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
+@@ -69,6 +70,14 @@ std::string ToggleAction::shortText(InputContext *ic) const {
+     return stringutils::concat(disabledText_, " → ", enabledText_);
+ }
+ 
++std::string ToggleAction::icon(InputContext *ic) const {
++    auto value = optionValue(engine_, ic, /*requestSession=*/false, option_);
++    if (!value.has_value()) {
++        return "";
++    }
++    return *value ? "fcitx-rime-option-on" : "fcitx-rime-option-off";
++}
++
+ std::optional<std::string> ToggleAction::snapshotOption(InputContext *ic) {
+     auto value = optionValue(engine_, ic, /*requestSession=*/false, option_);
+     if (!value.has_value()) {
+@@ -97,17 +106,7 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
          actions_.emplace_back();
          actions_.back().setShortText(texts_[i]);
          actions_.back().connect<SimpleAction::Activated>(
@@ -129,7 +144,7 @@ index be09b73..3901573 100644
          engine_->instance()->userInterfaceManager().registerAction(
              stringutils::concat("fcitx-rime-", schema, "-", options_[i]),
              &actions_.back());
-@@ -119,6 +110,36 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
+@@ -119,6 +118,36 @@ SelectAction::SelectAction(RimeEngine *engine, std::string_view schema,
          this);
  }
  
@@ -167,7 +182,7 @@ index be09b73..3901573 100644
      auto *state = engine_->state(ic);
      auto *api = engine_->api();
 diff --git a/src/rimeaction.h b/src/rimeaction.h
-index 50f5c33..61c6509 100644
+index 50f5c33..920ba6c 100644
 --- a/src/rimeaction.h
 +++ b/src/rimeaction.h
 @@ -27,6 +27,10 @@ public:
@@ -181,7 +196,16 @@ index 50f5c33..61c6509 100644
  };
  
  class ToggleAction : public RimeOptionAction {
-@@ -45,6 +49,10 @@ public:
+@@ -39,12 +43,18 @@ public:
+ 
+     std::string shortText(InputContext *ic) const override;
+ 
+-    std::string icon(InputContext * /*unused*/) const override { return ""; }
++    // Names whether the option is on, so a front end can tell the state
++    // without reading the labels the schema gave it.
++    std::string icon(InputContext *ic) const override;
+ 
+     std::optional<std::string> snapshotOption(InputContext *ic) override;
  
      const std::string &option() const { return option_; }
  
@@ -192,7 +216,7 @@ index 50f5c33..61c6509 100644
      std::string optionLabel(InputContext *ic) override;
  
      bool checkOptionName(std::string_view name) const override;
-@@ -70,11 +78,17 @@ public:
+@@ -70,11 +80,17 @@ public:
  
      const std::vector<std::string> &options() const { return options_; }
  
@@ -211,10 +235,10 @@ index 50f5c33..61c6509 100644
      std::vector<std::string> options_;
      std::vector<std::string> texts_;
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index 4ef9b04..7594471 100644
+index c762aa1..f21e726 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
-@@ -92,6 +92,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
+@@ -86,6 +86,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
      return appOptions;
  }
  
@@ -261,7 +285,7 @@ index 4ef9b04..7594471 100644
  std::vector<std::string> getListItemPath(rime_api_t *api, RimeConfig *config,
                                           const std::string &path) {
      std::vector<std::string> paths;
-@@ -242,6 +282,7 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -234,6 +274,7 @@ RimeEngine::RimeEngine(Instance *instance)
          EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
          [this](Event &) { refreshSessionPoolPolicy(); });
  
@@ -269,7 +293,7 @@ index 4ef9b04..7594471 100644
      allowNotification("failure");
      reloadConfig();
      constructed_ = true;
-@@ -342,7 +383,9 @@ void RimeEngine::rimeStart(bool fullcheck) {
+@@ -334,7 +375,9 @@ void RimeEngine::rimeStart(bool fullcheck) {
      }
      api_->initialize(&fcitx_rime_traits);
      api_->set_notification_handler(&rimeNotificationHandler, this);
@@ -280,7 +304,7 @@ index 4ef9b04..7594471 100644
  
      if (!api_->is_maintenance_mode()) {
          updateAppOptions();
-@@ -510,6 +553,10 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
+@@ -499,6 +542,10 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
              event.filterAndAccept();
              return;
          }
@@ -291,7 +315,7 @@ index 4ef9b04..7594471 100644
      }
      auto *state = this->state(inputContext);
      currentKeyEventState_ = state;
-@@ -528,6 +575,93 @@ void RimeEngine::reset(const InputMethodEntry & /*entry*/,
+@@ -517,6 +564,93 @@ void RimeEngine::reset(const InputMethodEntry & /*entry*/,
      inputContext->updateUserInterface(UserInterfaceComponent::InputPanel);
  }
  
@@ -385,7 +409,7 @@ index 4ef9b04..7594471 100644
  void RimeEngine::allowNotification(std::string type) {
      allowNotificationUntil_ = now(CLOCK_MONOTONIC) + NotificationTimeout;
      allowNotificationType_ = std::move(type);
-@@ -571,13 +705,25 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -560,13 +694,25 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
      const char *tipId = "";
      const int timeout = 3000;
      bool blockMessage = false;
@@ -411,7 +435,7 @@ index 4ef9b04..7594471 100644
              message = _("Rime is ready.");
              if (!api_->is_maintenance_mode()) {
                  if (needRefreshAppOption_) {
-@@ -591,6 +737,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -580,6 +726,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
              blockMessage = true;
          } else if (messageValue == "failure") {
              needRefreshAppOption_ = false;
@@ -419,7 +443,7 @@ index 4ef9b04..7594471 100644
              message = _("Rime has encountered an error. "
                          "See log for details.");
              blockMessage = true;
-@@ -604,7 +751,10 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -593,7 +740,10 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
  
      auto *notifications = this->notifications();
      const auto current = now(CLOCK_MONOTONIC);
@@ -431,7 +455,7 @@ index 4ef9b04..7594471 100644
          (current < allowNotificationUntil_ &&
           (allowNotificationType_.empty() ||
            messageType == allowNotificationType_))) {
-@@ -707,7 +857,10 @@ void RimeEngine::sync(bool userTriggered) {
+@@ -679,7 +829,10 @@ void RimeEngine::sync(bool userTriggered) {
      if (userTriggered) {
          allowNotification();
      }
@@ -443,7 +467,7 @@ index 4ef9b04..7594471 100644
  }
  
  void RimeEngine::updateActionsForSchema(const std::string &schema) {
-@@ -785,6 +938,15 @@ void RimeEngine::updateSchemaMenu() {
+@@ -757,6 +910,15 @@ void RimeEngine::updateSchemaMenu() {
          }
          api_->free_schema_list(&list);
      }
@@ -460,7 +484,7 @@ index 4ef9b04..7594471 100644
  
  void RimeEngine::refreshSessionPoolPolicy() {
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index 56a2d23..e17e6ef 100644
+index 459e727..31e74f8 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
 @@ -114,6 +114,21 @@ FCITX_CONFIGURATION(
@@ -505,7 +529,7 @@ index 56a2d23..e17e6ef 100644
      static void rimeNotificationHandler(void *context, RimeSessionId session,
                                          const char *messageTypee,
                                          const char *messageValue);
-@@ -193,6 +220,7 @@ private:
+@@ -192,6 +219,7 @@ private:
      PropertyPropagatePolicy getSharedStatePolicy();
  
      bool constructed_ = false;
@@ -513,7 +537,7 @@ index 56a2d23..e17e6ef 100644
      std::string sharedDataDir_;
      IconTheme theme_;
      Instance *instance_;
-@@ -204,6 +232,7 @@ private:
+@@ -203,6 +231,7 @@ private:
      std::string allowNotificationType_;
      FactoryFor<RimeState> factory_;
      bool needRefreshAppOption_ = false;
@@ -522,7 +546,7 @@ index 56a2d23..e17e6ef 100644
      std::unique_ptr<Action> imAction_;
      SimpleAction separatorAction_;
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 2b4905b..972dedc 100644
+index 1d18afe..fd99151 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
 @@ -58,6 +58,9 @@ RimeSessionId RimeState::session(bool requestNewSession) {
@@ -569,7 +593,7 @@ index 2b4905b..972dedc 100644
      RIME_STRUCT(RimeCommit, commit);
      if (api->get_commit(session, &commit)) {
          inputContext->commitString(commit.text);
-@@ -547,6 +558,38 @@ void RimeState::maybeSyncProgramNameToSession() {
+@@ -542,6 +553,38 @@ void RimeState::maybeSyncProgramNameToSession() {
  void RimeState::addChangedOption(std::string_view option) {
      changedOptions_.push_back(std::string(option));
  }
@@ -609,10 +633,10 @@ index 2b4905b..972dedc 100644
  
      std::string schema = currentSchema();
 diff --git a/src/rimestate.h b/src/rimestate.h
-index 8562503..4b65883 100644
+index d1ba1e4..e7d1303 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
-@@ -58,6 +58,7 @@ public:
+@@ -57,6 +57,7 @@ public:
      void showChangedOptions();
  
  private:

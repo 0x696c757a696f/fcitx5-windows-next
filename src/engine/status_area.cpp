@@ -45,17 +45,6 @@ std::string statusAreaField(std::string_view text) {
     return output;
 }
 
-bool typesLatinLetters(Instance& instance, InputContext& context, const std::string& id) {
-    if (id.rfind("keyboard-", 0) == 0)
-        return true;
-    const auto* entry = instance.inputMethodManager().entry(id);
-    auto* engine = instance.inputMethodEngine(&context);
-    if (!entry || !engine)
-        return false;
-    // fcitx5-rime names this icon while ascii_mode is on.
-    return engine->subModeIcon(*entry, context).rfind("fcitx_rime_latin", 0) == 0;
-}
-
 // The current Rime schema's display name. fcitx5-rime's sub-mode names the
 // Latin mode while that is on, but the long text of its status action, the
 // one that carries the schema menu, always names the schema.
@@ -84,6 +73,18 @@ std::string switchChoices(std::string_view text) {
     return std::string(now) + '\n' + std::string(next);
 }
 
+// Half and full width as a sign every reader knows, whatever language the
+// schema or Fcitx names the two in: a half disc and a whole one. Both are
+// plain text symbols, not emoji, so the tooltip draws them in one colour.
+// Empty when the action's icon does not tell the state.
+std::string widthSign(std::string_view icon) {
+    if (icon == "fcitx-rime-option-on" || icon == "fcitx-fullwidth-active")
+        return "\u25CF";
+    if (icon == "fcitx-rime-option-off" || icon == "fcitx-fullwidth-inactive")
+        return "\u25D0";
+    return {};
+}
+
 // The switches of the current Rime schema, each with its current choice.
 // fcitx5-rime names their actions fcitx-rime-<schema>-<option>, and its toggles
 // read "<now> → <next>".
@@ -108,6 +109,10 @@ std::string schemaStates(InputContext& context) {
         if (text.empty())
             continue;
         const auto option = name.substr(name.rfind('-') + 1);
+        if (option == "full_shape") {
+            if (const auto width = widthSign(action->icon(&context)); !width.empty())
+                text = width;
+        }
         const bool common = option == "ascii_punct" || option == "full_shape" ||
                             option == "traditionalization" || option == "simplification" ||
                             option == "traditional" || option == "simplified" ||
@@ -128,7 +133,12 @@ std::string sharedStates(InputContext& context) {
         const std::string_view name = action->name();
         if (name != "chttrans" && name != "punctuation" && name != "fullwidth")
             continue;
-        if (const auto text = action->shortText(&context); !text.empty())
+        auto text = action->shortText(&context);
+        if (name == "fullwidth") {
+            if (const auto width = widthSign(action->icon(&context)); !width.empty())
+                text = width;
+        }
+        if (!text.empty())
             lines += "state\t" + statusAreaField(text) + "\t1\n";
     }
     return lines;
@@ -173,6 +183,17 @@ std::string_view safeModeLabel() {
 }
 
 } // namespace
+
+bool typesLatinLetters(Instance& instance, InputContext& context, const std::string& id) {
+    if (id.rfind("keyboard-", 0) == 0)
+        return true;
+    const auto* entry = instance.inputMethodManager().entry(id);
+    auto* engine = instance.inputMethodEngine(&context);
+    if (!entry || !engine)
+        return false;
+    // fcitx5-rime names this icon while ascii_mode is on.
+    return engine->subModeIcon(*entry, context).rfind("fcitx_rime_latin", 0) == 0;
+}
 
 InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context) {
     InputMethodStatus output;

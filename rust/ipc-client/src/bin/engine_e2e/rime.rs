@@ -181,8 +181,8 @@ pub(super) fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> R
     Err(format!("Rime schema icon was not reported: {last}"))
 }
 
-/// A Shift tap leaves the schema for the keyboard. The indicator then shows
-/// the schema's own Latin icon, and the schema's icon again after the next tap.
+/// A Shift tap turns the schema's own Latin mode on. The indicator then shows
+/// the schema's Latin icon, and the schema's icon again after the next tap.
 fn run_rime_latin_icon(client: &mut EngineClient, context: u64) -> Result<(), String> {
     let tap = |client: &mut EngineClient| {
         let _ = client.process_key(context, VK_SHIFT, KEY_FLAG_SHIFT, 0);
@@ -193,15 +193,17 @@ fn run_rime_latin_icon(client: &mut EngineClient, context: u64) -> Result<(), St
     tap(client)?;
     let area = client
         .status_area(context)
-        .map_err(|step| format!("status after leaving the schema: {step}"))?;
+        .map_err(|step| format!("status in the schema's Latin mode: {step}"))?;
     let name = Path::new(&area.icon)
         .file_name()
         .and_then(|name| name.to_str());
-    let left = area.input_method_id.starts_with("keyboard-") && name == Some("lua_probe_ascii.ico");
+    // The tap is the schema's own: Rime stays the input method and turns
+    // its ascii_mode on.
+    let left = area.input_method_id == "rime" && name == Some("lua_probe_ascii.ico");
     tap(client)?;
     if !left {
         return Err(format!(
-            "the keyboard after a Rime schema does not show its Latin icon: im={} icon={:?}",
+            "a Shift tap in a Rime schema does not show its Latin mode: im={} icon={:?}",
             area.input_method_id, area.icon
         ));
     }

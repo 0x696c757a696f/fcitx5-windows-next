@@ -279,6 +279,25 @@ class FcitxRuntime::Impl final {
         }
     }
 
+    // A Shift tap in Rime belongs to the schema: its ascii_composer commits
+    // or keeps the typed code as the schema says and turns ascii_mode on or
+    // off. Rime acts on the release, so it gets both halves of the tap.
+    // Returns false when that did not change what the keys type, as with a
+    // schema that binds Shift to nothing, so the caller switches as usual.
+    bool schemaTakesShiftTap(EngineInputContext& context, KeyEvent& press) {
+        if (press.isRelease() || press.rawKey().sym() != FcitxKey_Shift_L ||
+            instance->inputMethod(&context) != "rime") {
+            return false;
+        }
+        const bool latin = typesLatinLetters(*instance, context, "rime");
+        context.keyEvent(press);
+        KeyEvent release(&context, press.rawKey(), true);
+        context.keyEvent(release);
+        dispatchPendingEvents();
+        return instance->inputMethod(&context) == "rime" &&
+               typesLatinLetters(*instance, context, "rime") != latin;
+    }
+
     void toggleInputMethod(const EngineConfig& config, const ClientContextKey& key,
                            EngineInputContext& context) {
         auto& manager = instance->inputMethodManager();
@@ -740,7 +759,8 @@ RuntimeResult FcitxRuntime::processKey(const ClientContextKey& key,
     }
     // Main path: input-method switch hotkey.
     if (decision.imSwitch == FCITX_ENGINE_CORE_IM_ACTION_TOGGLE) {
-        impl_->toggleInputMethod(impl_->config, key, context);
+        if (!impl_->schemaTakesShiftTap(context, event))
+            impl_->toggleInputMethod(impl_->config, key, context);
         event.filterAndAccept();
         return impl_->collectResult(key, context, true);
     }
