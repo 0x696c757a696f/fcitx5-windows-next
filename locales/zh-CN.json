@@ -171,6 +171,7 @@
   "rime.status.loading": "正在读取 Rime 数据目录…",
   "rime.status.engine_failed": "无法连接输入引擎：{error}",
   "rime.status.no_shared": "没有找到 Rime 自带的方案，下面只列出导入的方案。",
+  "rime.status.icon_missing": "方案“{scheme}”指定的图标 {file} 找不到，任务栏暂时显示文字。把这个 .ico 放进你的 Rime 目录即可。",
   "rime.status.deploying": "正在重新部署 Rime…",
   "rime.status.deployed": "已保存。Rime 正在部署，几秒后生效。",
   "rime.status.deploy_failed": "已保存，但无法通知 Rime 部署：{error}",

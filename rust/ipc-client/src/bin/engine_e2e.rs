@@ -406,18 +406,33 @@ fn run_hotkeys(client: &mut EngineClient) -> Result<(), String> {
     let passthrough = client
         .process_key(hotkey_context, b'N' as u32, 0, 0)
         .ok_or("passthrough probe transport failed")?;
-    if passthrough.handled || !passthrough.preedit.is_empty() {
+    // A keyboard lets the key through. Rime in its own Latin mode may commit
+    // the letter itself, as a full width one while that switch is on, which
+    // an earlier run may have left so.
+    let latin = |outcome: &KeyOutcome| {
+        let commit = utf8(&outcome.commit);
+        outcome.preedit.is_empty()
+            && (!outcome.handled || ["n", "N", "ｎ", "Ｎ"].contains(&commit.as_str()))
+    };
+    if !latin(&passthrough) {
         return Err(format!(
-            "toggle did not reach keyboard passthrough: preedit={}",
-            utf8(&passthrough.preedit)
+            "toggle did not reach Latin letters: handled={} preedit={} commit={}",
+            passthrough.handled,
+            utf8(&passthrough.preedit),
+            utf8(&passthrough.commit)
         ));
     }
     let _ = client.process_key(hotkey_context, VK_SHIFT, shift_release, 0);
     let still_passthrough = client
         .process_key(hotkey_context, b'N' as u32, 0, 0)
         .ok_or("passthrough-after-release probe transport failed")?;
-    if still_passthrough.handled {
-        return Err("key-up of Shift changed the input method".to_owned());
+    if !latin(&still_passthrough) {
+        return Err(format!(
+            "key-up of Shift changed the input method: handled={} preedit={} commit={}",
+            still_passthrough.handled,
+            utf8(&still_passthrough.preedit),
+            utf8(&still_passthrough.commit)
+        ));
     }
     let restore = client
         .process_key(hotkey_context, VK_SHIFT, shift, 0)

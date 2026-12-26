@@ -49,7 +49,7 @@ fn select_schema(client: &mut EngineClient, name: &str) -> Result<(), String> {
 
 fn change_switches(client: &mut EngineClient) -> Result<(), String> {
     // Chinese or English is no switch here: the indicator itself shows it.
-    wait_for_states(client, CONTEXT, "start", &["半角", "中标", "简体"])?;
+    wait_for_states(client, CONTEXT, "start", &["○", "中标", "简体"])?;
     let shortcut = client
         .process_key(
             CONTEXT,
@@ -61,7 +61,7 @@ fn change_switches(client: &mut EngineClient) -> Result<(), String> {
     if !shortcut.handled {
         return Err("Ctrl+Shift+4 did not change the characters".to_owned());
     }
-    let area = wait_for_states(client, CONTEXT, "shortcut", &["半角", "繁体"])?;
+    let area = wait_for_states(client, CONTEXT, "shortcut", &["○", "繁体"])?;
     let repeated = area
         .items
         .iter()
@@ -81,8 +81,8 @@ fn change_switches(client: &mut EngineClient) -> Result<(), String> {
     client
         .activate_status_item(CONTEXT, width.id)
         .map_err(|step| format!("menu switch: {step}"))?;
-    wait_for_states(client, CONTEXT, "menu", &["全角", "繁体"])?;
-    wait_for_states(client, NEW_CONTEXT, "another window", &["全角", "繁体"])?;
+    wait_for_states(client, CONTEXT, "menu", &["●", "繁体"])?;
+    wait_for_states(client, NEW_CONTEXT, "another window", &["●", "繁体"])?;
     Ok(())
 }
 
@@ -112,7 +112,7 @@ fn deploy(client: &mut EngineClient) -> Result<(), String> {
     if !started || task != StatusTask::None {
         return Err(format!("deploy: started={started}, ended as {task:?}"));
     }
-    wait_for_states(client, CONTEXT, "after deploying", &["全角", "繁体"])?;
+    wait_for_states(client, CONTEXT, "after deploying", &["●", "繁体"])?;
     Ok(())
 }
 
@@ -136,7 +136,7 @@ pub(super) fn run_rime_switches_main(engine_path: &Path) -> Result<(), String> {
     let mut process = start_and_settle(engine_path, 2, false, 0, Some(log), true)?;
     let mut client = connect_engine(&identity, engine_path)?;
     let result = (|| {
-        let kept = ["全角", "繁体"];
+        let kept = ["●", "繁体"];
         wait_for_states(&mut client, CONTEXT, "after a restart", &kept)?;
         select_schema(&mut client, "Second probe")?;
         wait_for_states(&mut client, CONTEXT, "in another scheme", &kept)?;

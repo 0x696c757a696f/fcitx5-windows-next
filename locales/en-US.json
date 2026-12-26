@@ -171,6 +171,7 @@
   "rime.status.loading": "Reading Rime's folders…",
   "rime.status.engine_failed": "Could not reach the input engine: {error}",
   "rime.status.no_shared": "Rime's built-in schemes were not found; only imported schemes are listed.",
+  "rime.status.icon_missing": "The icon {file} that the scheme “{scheme}” names was not found, so the taskbar shows a letter. Put that .ico file in your Rime folder.",
   "rime.status.deploying": "Deploying Rime…",
   "rime.status.deployed": "Saved. Rime is deploying the change; it takes effect in a few seconds.",
   "rime.status.deploy_failed": "Saved, but Rime could not be told to deploy: {error}",

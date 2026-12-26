@@ -16,7 +16,7 @@ use windows::Win32::Graphics::Gdi::{
     DrawTextW, GdiFlush, GetMonitorInfoW, GetTextExtentPoint32W, MonitorFromPoint, SelectObject,
     SetBkMode, SetTextColor, AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DIB_RGB_COLORS,
-    DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FW_NORMAL, MONITORINFO,
+    DT_LEFT, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FW_NORMAL, MONITORINFO,
     MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
@@ -25,9 +25,13 @@ use windows::Win32::UI::WindowsAndMessaging as wam;
 use windows_core::{w, PCWSTR};
 
 use super::current_module_handle;
+use super::width_sign::{self, Piece};
 
 const CLASS_NAME: PCWSTR = w!("Fcitx5WindowsNextModeHint");
 const HIDE_TIMER: usize = 1;
+/// A width sign's side as a share of the line height: about the height of a
+/// Han character's ink.
+const SIGN_SHARE: f32 = 0.6;
 const VISIBLE_MILLISECONDS: u32 = 1200;
 /// Sizes in pixels at 96 DPI.
 const FONT_HEIGHT: f32 = 15.0;
@@ -416,7 +420,7 @@ impl ModeHint {
         } else {
             0
         };
-        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        let mut pieces = width_sign::pieces(text);
         // SAFETY: every GDI object created here is selected out and deleted
         // before returning; `bits` points at width*height pixels owned by
         // `bitmap` while it is alive.
@@ -442,8 +446,22 @@ impl ModeHint {
                 w!("Microsoft YaHei UI"),
             );
             let previous_font = SelectObject(dc, font.into());
+            // The font's line height, also for a hint that is one sign.
             let mut extent = SIZE::default();
-            let _ = GetTextExtentPoint32W(dc, &wide, &mut extent);
+            let _ = GetTextExtentPoint32W(dc, &[u16::from(b'A')], &mut extent);
+            let sign_side = (extent.cy as f32 * SIGN_SHARE).round().max(1.0) as i32;
+            let advances: Vec<i32> = pieces
+                .iter()
+                .map(|piece| match piece {
+                    Piece::Text(run) => {
+                        let mut size = SIZE::default();
+                        let _ = GetTextExtentPoint32W(dc, run, &mut size);
+                        size.cx
+                    }
+                    Piece::Sign(_) => sign_side,
+                })
+                .collect();
+            extent.cx = advances.iter().sum();
             let height = extent.cy + (2.0 * PADDING_Y * scale).round() as i32;
             let height = height.max(icon_side + (2.0 * PADDING_Y * scale).round() as i32);
             let padding = (PADDING_X * scale).round() as i32;
@@ -467,23 +485,43 @@ impl ModeHint {
                     let previous_bitmap = SelectObject(dc, bitmap.into());
                     SetBkMode(dc, TRANSPARENT);
                     SetTextColor(dc, COLORREF(0x00ff_ffff));
-                    let mut rect = RECT {
-                        left: icon_room,
-                        top: 0,
-                        right: width,
-                        bottom: height,
-                    };
-                    DrawTextW(
-                        dc,
-                        &mut wide,
-                        &mut rect,
-                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
-                    );
+                    let mut left = icon_room + (width - icon_room - extent.cx) / 2;
+                    let mut signs = Vec::new();
+                    for (piece, advance) in pieces.iter_mut().zip(&advances) {
+                        match piece {
+                            Piece::Text(run) => {
+                                let mut rect = RECT {
+                                    left,
+                                    top: 0,
+                                    right: left + advance,
+                                    bottom: height,
+                                };
+                                DrawTextW(
+                                    dc,
+                                    run,
+                                    &mut rect,
+                                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                                );
+                            }
+                            Piece::Sign(full) => signs.push((left, *full)),
+                        }
+                        left += advance;
+                    }
                     let _ = GdiFlush();
                     let pixels = std::slice::from_raw_parts_mut(
                         bits.cast::<u32>(),
                         (width * height) as usize,
                     );
+                    for (left, full) in signs {
+                        width_sign::paint(
+                            pixels,
+                            width as usize,
+                            left.max(0) as usize,
+                            ((height - sign_side) / 2).max(0) as usize,
+                            sign_side as usize,
+                            full,
+                        );
+                    }
                     compose_hint(
                         pixels,
                         width as usize,

@@ -22,6 +22,7 @@ use windui::prelude::{
 use super::design::{SPACE_LG, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_SM, TEXT_XS};
 use super::fcitx_config::{addon_uri, engine_get, engine_set, Tree};
 use super::fcitx_config_page::FcitxConfigPages;
+use super::rime_icons::missing_icons;
 use super::rime_schemes::{
     archive_root, enabled_grammar, enabled_schemes, import_path, installed_schemes,
     latest_release_url, reapply_grammar, release_asset_url, repository_archive_url,
@@ -170,7 +171,7 @@ impl RimePage {
                     }) {
                         locale.text("rime.status.no_shared")
                     } else {
-                        String::new()
+                        self.missing_icon_notice(locale)
                     },
                 );
             }
@@ -221,6 +222,23 @@ impl RimePage {
                 ctx.toast_err(message);
             }
         }
+    }
+
+    /// Which icon file a scheme names but neither Rime folder has; empty when
+    /// none is missing.
+    fn missing_icon_notice(self, locale: &LocaleCatalog) -> String {
+        let Some(paths) = self.paths.get() else {
+            return String::new();
+        };
+        missing_icons(&paths.user, &paths.shared)
+            .first()
+            .map(|missing| {
+                locale.format(
+                    "rime.status.icon_missing",
+                    &[("scheme", &missing.scheme), ("file", &missing.file)],
+                )
+            })
+            .unwrap_or_default()
     }
 
     /// Reads the installed schemes and the switcher list from disk again.

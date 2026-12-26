@@ -171,6 +171,7 @@
   "rime.status.loading": "Rime 폴더를 읽는 중…",
   "rime.status.engine_failed": "입력 엔진에 연결할 수 없습니다: {error}",
   "rime.status.no_shared": "Rime 기본 스키마를 찾지 못했습니다. 가져온 스키마만 표시합니다.",
+  "rime.status.icon_missing": "스키마 “{scheme}”이(가) 지정한 아이콘 {file}을(를) 찾을 수 없어 작업 표시줄에 글자가 표시됩니다. 이 .ico 파일을 Rime 폴더에 넣으세요.",
   "rime.status.deploying": "Rime 다시 배포 중…",
   "rime.status.deployed": "저장했습니다. Rime이 배포 중이며 몇 초 뒤 적용됩니다.",
   "rime.status.deploy_failed": "저장했지만 Rime에 배포를 요청하지 못했습니다: {error}",
