@@ -301,6 +301,8 @@
   "update.status.available": "新しいバージョン {version} があります。",
   "update.status.ready": "バージョン {version} をダウンロードし、署名を検証しました。",
   "update.status.installing": "セットアップを開始しました。Windows の確認で［はい］を選んでください。",
+  "update.status.starting": "インストーラーを起動しています…",
+  "update.status.installed": "{version} に更新しました。設定を開き直します。",
   "update.status.error": "アップデートに失敗しました: {error}",
   "update.unsupported.portable": "ポータブル版は自動でアップデートしません。リリースページから新しいバージョンをダウンロードしてください。",
   "update.unsupported.managed": "このインストールは winget、Chocolatey または管理者が管理しています。そちらでアップデートしてください。",

@@ -301,6 +301,8 @@
   "update.status.available": "发现新版本 {version}。",
   "update.status.ready": "新版本 {version} 已下载并通过签名校验。",
   "update.status.installing": "安装程序已启动，请在 Windows 的提示中选择“是”。",
+  "update.status.starting": "正在启动安装程序…",
+  "update.status.installed": "已更新到 {version}，设置即将重新打开。",
   "update.status.error": "更新失败：{error}",
   "update.unsupported.portable": "便携版不会自动更新，请从发布页下载新版本。",
   "update.unsupported.managed": "此安装由 winget、Chocolatey 或管理员管理，请用它们更新。",

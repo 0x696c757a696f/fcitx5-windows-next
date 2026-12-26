@@ -301,6 +301,8 @@
   "update.status.available": "Version {version} is available.",
   "update.status.ready": "Version {version} is downloaded and its signatures check out.",
   "update.status.installing": "Setup has started. Choose Yes when Windows asks.",
+  "update.status.starting": "Starting the installer…",
+  "update.status.installed": "Updated to {version}. Settings will open again.",
   "update.status.error": "Update failed: {error}",
   "update.unsupported.portable": "The portable version does not update itself. Download new versions from the releases page.",
   "update.unsupported.managed": "This installation is managed by winget, Chocolatey or your administrator; update it there.",

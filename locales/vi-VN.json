@@ -301,6 +301,8 @@
   "update.status.available": "Có phiên bản mới {version}.",
   "update.status.ready": "Đã tải phiên bản {version} và xác minh chữ ký.",
   "update.status.installing": "Trình cài đặt đã chạy. Chọn Có khi Windows hỏi.",
+  "update.status.starting": "Đang khởi động trình cài đặt…",
+  "update.status.installed": "Đã cập nhật lên {version}. Cài đặt sẽ mở lại.",
   "update.status.error": "Cập nhật thất bại: {error}",
   "update.unsupported.portable": "Bản di động không tự cập nhật. Hãy tải phiên bản mới từ trang phát hành.",
   "update.unsupported.managed": "Bản cài này do winget, Chocolatey hoặc quản trị viên quản lý; hãy cập nhật ở đó.",
