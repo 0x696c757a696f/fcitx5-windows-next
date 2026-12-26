@@ -211,7 +211,7 @@ index 50f5c33..61c6509 100644
      std::vector<std::string> options_;
      std::vector<std::string> texts_;
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index 4ef9b04..5f7c47d 100644
+index 4ef9b04..7594471 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -92,6 +92,46 @@ parseAppOptions(rime_api_t *api, RimeConfig *config) {
@@ -385,14 +385,23 @@ index 4ef9b04..5f7c47d 100644
  void RimeEngine::allowNotification(std::string type) {
      allowNotificationUntil_ = now(CLOCK_MONOTONIC) + NotificationTimeout;
      allowNotificationType_ = std::move(type);
-@@ -572,12 +706,16 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -571,13 +705,25 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+     const char *tipId = "";
      const int timeout = 3000;
      bool blockMessage = false;
++    // Windows tells the user when deploying or syncing starts and ends, also
++    // when nobody asked for it: no key is answered meanwhile.
++    std::string taskNotice;
      if (messageType == "deploy") {
 +        // The Windows indicator reads the progress from the long text, as there
 +        // are no desktop notifications and no session answers meanwhile.
          tipId = "fcitx-rime-deploy";
          icon = "fcitx_rime_deploy";
++        taskNotice = (syncing_ ? "fcitx-rime-sync-" : "fcitx-rime-deploy-") +
++                     messageValue;
++        if (messageValue != "start") {
++            syncing_ = false;
++        }
          if (messageValue == "start") {
 +            deployAction_.setLongText("running");
              message = _("Rime is under maintenance. It may take a few "
@@ -402,7 +411,7 @@ index 4ef9b04..5f7c47d 100644
              message = _("Rime is ready.");
              if (!api_->is_maintenance_mode()) {
                  if (needRefreshAppOption_) {
-@@ -591,6 +729,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -591,6 +737,7 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
              blockMessage = true;
          } else if (messageValue == "failure") {
              needRefreshAppOption_ = false;
@@ -410,18 +419,31 @@ index 4ef9b04..5f7c47d 100644
              message = _("Rime has encountered an error. "
                          "See log for details.");
              blockMessage = true;
-@@ -707,7 +846,9 @@ void RimeEngine::sync(bool userTriggered) {
+@@ -604,7 +751,10 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+ 
+     auto *notifications = this->notifications();
+     const auto current = now(CLOCK_MONOTONIC);
+-    if (message && notifications && current > silenceNotificationUntil_ &&
++    if (message && notifications && !taskNotice.empty()) {
++        notifications->call<INotifications::showTip>(
++            taskNotice, _("Rime"), icon, _("Rime"), message, timeout);
++    } else if (message && notifications && current > silenceNotificationUntil_ &&
+         (current < allowNotificationUntil_ &&
+          (allowNotificationType_.empty() ||
+           messageType == allowNotificationType_))) {
+@@ -707,7 +857,10 @@ void RimeEngine::sync(bool userTriggered) {
      if (userTriggered) {
          allowNotification();
      }
 -    api_->sync_user_data();
 +    if (api_->sync_user_data()) {
++        syncing_ = true;
 +        deployAction_.setLongText("running");
 +    }
  }
  
  void RimeEngine::updateActionsForSchema(const std::string &schema) {
-@@ -785,6 +926,15 @@ void RimeEngine::updateSchemaMenu() {
+@@ -785,6 +938,15 @@ void RimeEngine::updateSchemaMenu() {
          }
          api_->free_schema_list(&list);
      }
@@ -438,7 +460,7 @@ index 4ef9b04..5f7c47d 100644
  
  void RimeEngine::refreshSessionPoolPolicy() {
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index 56a2d23..e4da79d 100644
+index 56a2d23..e17e6ef 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
 @@ -114,6 +114,21 @@ FCITX_CONFIGURATION(
@@ -491,6 +513,14 @@ index 56a2d23..e4da79d 100644
      std::string sharedDataDir_;
      IconTheme theme_;
      Instance *instance_;
+@@ -204,6 +232,7 @@ private:
+     std::string allowNotificationType_;
+     FactoryFor<RimeState> factory_;
+     bool needRefreshAppOption_ = false;
++    bool syncing_ = false;
+ 
+     std::unique_ptr<Action> imAction_;
+     SimpleAction separatorAction_;
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
 index 2b4905b..972dedc 100644
 --- a/src/rimestate.cpp

@@ -382,6 +382,8 @@ Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-default-schema.patch')
 # Rime's switches (simplified or traditional, width, punctuation) have shortcuts
 # and stay as the user set them, however they were changed.
+# Deploying and syncing say when they start and end, also when Rime starts them
+# by itself.
 Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-remember-switches.patch')
 Apply-PinnedPatch $lua `

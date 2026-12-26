@@ -30,6 +30,7 @@ if(NOT FCITX_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?
 endif()
 
 find_package(Fcitx5Core 5.1.14 REQUIRED CONFIG)
+find_package(Fcitx5Module REQUIRED COMPONENTS Notifications)
 
 set(FCITX_NATIVE_RUNTIME_DLLS)
 foreach(prefix IN LISTS CMAKE_PREFIX_PATH)
@@ -207,13 +208,27 @@ set_target_properties(
 target_compile_options(windowskeyboard PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_link_libraries(windowskeyboard PRIVATE Fcitx5::Core)
 
+# What Fcitx addons tell the user, shown as a notification by Settings.
+add_library(
+  windowsnotifications MODULE
+  "${REPOSITORY_ROOT}/src/engine/windows_notifications.cpp")
+set_target_properties(
+  windowsnotifications
+  PROPERTIES PREFIX "lib"
+             OUTPUT_NAME "notifications")
+# Fcitx's export macro ends in a semicolon of its own.
+target_compile_options(windowsnotifications PRIVATE -Wall -Wextra -Wpedantic -Werror
+                                                    -Wno-extra-semi)
+target_link_libraries(windowsnotifications PRIVATE Fcitx5::Core Fcitx5::Module::Notifications)
+
 if(FCITX_DEVELOPMENT_PEER_EXCEPTION)
   target_compile_definitions(fcitx5_engine PRIVATE FCITX_DEVELOPMENT_PEER_EXCEPTION=1)
 endif()
 
 install(TARGETS fcitx5_engine RUNTIME DESTINATION bin)
-install(TARGETS windowskeyboard RUNTIME DESTINATION lib/fcitx5 LIBRARY DESTINATION lib/fcitx5)
-install(FILES windowskeyboard.conf DESTINATION share/fcitx5/addon)
+install(TARGETS windowskeyboard windowsnotifications RUNTIME DESTINATION lib/fcitx5
+        LIBRARY DESTINATION lib/fcitx5)
+install(FILES windowskeyboard.conf notifications.conf DESTINATION share/fcitx5/addon)
 
 if(BUILD_TESTING)
   add_executable(
