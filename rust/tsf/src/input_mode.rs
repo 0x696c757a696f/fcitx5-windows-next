@@ -161,7 +161,7 @@ impl InputModeStatus {
         }
         [&self.sub_mode, &self.native_name, &self.name]
             .into_iter()
-            .map(|text| text.trim())
+            .map(|text| without_decoration(text.trim()))
             .find(|text| !text.is_empty())
             .map_or_else(|| self.glyph(), str::to_owned)
     }
@@ -189,16 +189,13 @@ impl InputModeStatus {
         } else {
             &self.native_name
         };
-        // The system draws a tooltip in one colour: a decoration before the
-        // name ("🌟晨星") would be an outline nobody can read.
-        let mode = self.sub_mode.trim();
-        let mode = mode
-            .find(char::is_alphanumeric)
-            .map_or(mode, |start| &mode[start..]);
-        let mut text = match (name.is_empty(), mode.is_empty() || mode == name) {
-            (true, _) => "Fcitx5".to_owned(),
-            (false, true) => format!("Fcitx5 · {name}"),
-            (false, false) => format!("Fcitx5 · {name} · {mode}"),
+        let mode = without_decoration(self.sub_mode.trim());
+        // Short: the scheme when there is one, else the input method. The
+        // icon beside it already says whose indicator this is.
+        let mut text = match (name.is_empty(), mode.is_empty()) {
+            (_, false) => mode.to_owned(),
+            (false, true) => name.clone(),
+            (true, true) => "Fcitx5".to_owned(),
         };
         if !self.latin {
             for state in self.states.iter().filter(|state| state.common) {
@@ -208,6 +205,14 @@ impl InputModeStatus {
         }
         text
     }
+}
+
+/// A name without the decoration it may open with ("🌟晨星"). The tooltip and
+/// the hint are drawn in one colour, where an emoji is an outline nobody can
+/// read. A name of symbols only stays as it is.
+fn without_decoration(name: &str) -> &str {
+    name.find(char::is_alphanumeric)
+        .map_or(name, |start| &name[start..])
 }
 
 /// Menu labels for the user's display language.
@@ -914,9 +919,9 @@ mod tests {
     fn tooltip_prefers_the_native_name() {
         let mut mode = status("pinyin", "拼");
         mode.name = "Pinyin".to_owned();
-        assert_eq!(mode.tooltip(), "Fcitx5 · Pinyin");
+        assert_eq!(mode.tooltip(), "Pinyin");
         mode.native_name = "拼音".to_owned();
-        assert_eq!(mode.tooltip(), "Fcitx5 · 拼音");
+        assert_eq!(mode.tooltip(), "拼音");
         assert_eq!(InputModeStatus::default().tooltip(), "Fcitx5");
     }
 
@@ -927,15 +932,16 @@ mod tests {
         rime.sub_mode = "白霜拼音".to_owned();
         assert_eq!(rime.glyph(), "白");
         assert_eq!(rime.hint_text(), "白霜拼音");
-        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 白霜拼音");
+        assert_eq!(rime.tooltip(), "白霜拼音");
         rime.latin = true;
         rime.sub_mode = "西文模式".to_owned();
         assert_eq!(rime.glyph(), "A");
         assert_eq!(rime.hint_text(), "A");
-        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 西文模式");
+        assert_eq!(rime.tooltip(), "西文模式");
         rime.latin = false;
         rime.sub_mode = "🌟晨星".to_owned();
-        assert_eq!(rime.tooltip(), "Fcitx5 · 中州韻 · 晨星");
+        assert_eq!(rime.tooltip(), "晨星");
+        assert_eq!(rime.hint_text(), "晨星");
         let mut pinyin = status("pinyin", "拼");
         pinyin.native_name = "拼音".to_owned();
         assert_eq!(pinyin.hint_text(), "拼音");
