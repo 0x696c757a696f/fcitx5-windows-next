@@ -127,7 +127,13 @@ pub(super) fn run_rime_switches_main(engine_path: &Path) -> Result<(), String> {
     let _ = process.child.wait();
     changed?;
 
-    let mut process = start_and_settle(engine_path, 2, false, 0, None, true)?;
+    let notices = std::env::temp_dir().join(format!(
+        "fcitx5-engine-e2e-notices-{}.log",
+        std::process::id()
+    ));
+    let log = std::fs::File::create(&notices)
+        .map_err(|error| format!("notice log could not be created: {error}"))?;
+    let mut process = start_and_settle(engine_path, 2, false, 0, Some(log), true)?;
     let mut client = connect_engine(&identity, engine_path)?;
     let result = (|| {
         let kept = ["全角", "繁体"];
@@ -141,5 +147,20 @@ pub(super) fn run_rime_switches_main(engine_path: &Path) -> Result<(), String> {
     if !process.stop_and_wait(Duration::from_secs(5)) && result.is_ok() {
         return Err("real engine did not stop after the switch check".to_owned());
     }
-    result
+    let told = std::fs::read_to_string(&notices).unwrap_or_default();
+    let _ = std::fs::remove_file(&notices);
+    result?;
+    deploy_notices(&told)
+}
+
+/// Deploying tells the user when it starts and when it is done, in that order.
+fn deploy_notices(log: &str) -> Result<(), String> {
+    let start = log.find("notice id=fcitx-rime-deploy-start");
+    let done = log.rfind("notice id=fcitx-rime-deploy-success");
+    match (start, done) {
+        (Some(start), Some(done)) if start < done => Ok(()),
+        _ => Err(format!(
+            "deploying did not tell the user about its start and end: {log}"
+        )),
+    }
 }

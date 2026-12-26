@@ -9,6 +9,7 @@ pub(super) enum RunMode {
     Interactive,
     WindUiScreenshot,
     UpdateReminder(String),
+    TaskNotice(String),
     ConfigCoreCli(ConfigCoreCli),
 }
 
@@ -55,6 +56,12 @@ pub(crate) fn main() {
                 std::process::exit(2);
             };
             set_run_mode(&mut mode, RunMode::UpdateReminder(version));
+        } else if arg == "--notice" {
+            let Some(id) = args.next().and_then(|value| value.into_string().ok()) else {
+                eprintln!("--notice requires a notice id");
+                std::process::exit(2);
+            };
+            set_run_mode(&mut mode, RunMode::TaskNotice(id));
         } else if arg == "--locale-preview" {
             let Some(locale) = args.next().and_then(|value| value.into_string().ok()) else {
                 eprintln!("--locale-preview requires a supported locale tag");
@@ -129,6 +136,7 @@ pub(crate) fn main() {
         RunMode::Interactive => run_default_interactive_window(),
         RunMode::WindUiScreenshot => run_windui_settings_window(true, locale_preview.as_deref()),
         RunMode::UpdateReminder(version) => run_update_reminder(&version),
+        RunMode::TaskNotice(id) => run_task_notice(&id),
         RunMode::ConfigCoreCli(cli) => run_config_core_cli(cli),
     };
 

@@ -11,6 +11,8 @@ mod rime_page;
 mod rime_schemes;
 mod settings_locale;
 #[cfg(windows)]
+mod task_notice;
+#[cfg(windows)]
 mod update_reminder;
 use design::{
     FORM_ROW_HEIGHT, NAV_ITEM_HEIGHT, RADIUS_LG, RADIUS_MD, RADIUS_XL, SPACE_2XS, SPACE_LG,
@@ -44,6 +46,8 @@ use fcitx_config::{addon_uri, input_method_uri, AddonEntry, GLOBAL_URI};
 use fcitx_config_page::FcitxConfigPages;
 use rime_page::{RimePage, RIME_ADDON};
 use serde::Deserialize;
+#[cfg(windows)]
+use task_notice::run_task_notice;
 #[cfg(windows)]
 use update_reminder::run_update_reminder;
 use windui::core::EventCtx as WindUiEventCtx;
@@ -892,6 +896,11 @@ fn windui_plugin_manager(
 #[cfg(windows)]
 fn run_default_interactive_window() -> Result<String, String> {
     run_windui_settings_window(false, None)
+}
+
+#[cfg(not(windows))]
+fn run_task_notice(_id: &str) -> Result<String, String> {
+    Err("A notification requires Windows".to_owned())
 }
 
 #[cfg(not(windows))]

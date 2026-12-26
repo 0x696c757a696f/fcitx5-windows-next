@@ -198,6 +198,7 @@ std::string startupAddonList(const EngineConfig& config,
             addons.insert("pinyinhelper");
         } else if (id == "rime" || id.starts_with("rime-")) {
             addons.insert("rime");
+            addons.insert("notifications");
         } else if (id == "wbx" || id == "table" || id.starts_with("table-")) {
             addons.insert("table");
         }

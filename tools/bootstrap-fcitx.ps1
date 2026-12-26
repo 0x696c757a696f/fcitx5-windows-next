@@ -71,6 +71,7 @@ $patchPins = @(
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-switch-commit-raw.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-default-schema.patch' },
   @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-remember-switches.patch' },
+  @{ Source = 'fcitx5-rime'; File = 'fcitx5-rime-windows-task-notices.patch' },
   @{ Source = 'fcitx5-lua'; File = 'fcitx5-lua-windows-lua54.patch' },
   @{ Source = 'librime'; File = 'librime-msys2-clang-windows.patch' }
   @{ Source = 'librime-lua'; File = 'librime-lua-script-gc.patch' }
@@ -384,6 +385,10 @@ Apply-PinnedPatch $rime `
 # and stay as the user set them, however they were changed.
 Apply-PinnedPatch $rime `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-remember-switches.patch')
+# Deploying and syncing say when they start and end, also when Rime starts them
+# by itself.
+Apply-PinnedPatch $rime `
+  (Join-Path $repoRoot 'third_party/patches/fcitx5-rime-windows-task-notices.patch')
 Apply-PinnedPatch $lua `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-lua-windows-lua54.patch')
 Apply-PinnedPatch $librime `
