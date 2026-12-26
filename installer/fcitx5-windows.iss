@@ -211,11 +211,18 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  NoticeResult: Integer;
 begin
   Result := '';
   UpgradingExistingInstall := FileExists(ExpandConstant('{app}\bin\fcitx5-control.exe'));
   if UpgradingExistingInstall then
   begin
+    { An update without a window says that it has begun. The installed
+      Settings shows it; a version that does not know the notice shows none. }
+    if WizardSilent then
+      ExecAsOriginalUser(ExpandConstant('{app}\bin\fcitx5-config.exe'),
+        '--notice fcitx-app-updating', '', SW_HIDE, ewNoWait, NoticeResult);
     ChangedDataAside := SetChangedDataAside;
     if not ChangedDataAside then
       Log('Changed data could not be set aside; all data files are written again.');

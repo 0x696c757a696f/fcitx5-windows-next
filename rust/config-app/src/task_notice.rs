@@ -29,7 +29,8 @@ pub(crate) fn notice_key(id: &str) -> Option<&'static str> {
         "fcitx-rime-sync-start" => "notice.rime.sync.start",
         "fcitx-rime-sync-success" => "notice.rime.sync.success",
         "fcitx-rime-sync-failure" => "notice.rime.sync.failure",
-        // From the installer, after an update that showed no window.
+        // From the installer, around an update that shows no window.
+        "fcitx-app-updating" => "notice.app.updating",
         "fcitx-app-updated" => "notice.app.updated",
         _ => return None,
     })

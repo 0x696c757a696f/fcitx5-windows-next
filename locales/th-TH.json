@@ -272,6 +272,8 @@
   "rime.error.sync": "ซิงค์ไม่สำเร็จ: {error}",
   "rime.options": "ตัวเลือก Rime เพิ่มเติม",
   "rime.grammar.section": "โมเดลไวยากรณ์",
+  "notice.app.updating.title": "กำลังอัปเดต Fcitx5",
+  "notice.app.updating.body": "ใช้เวลาราวหนึ่งถึงสองนาที ระหว่างนี้พิมพ์ต่อได้ และจะแจ้งอีกครั้งเมื่อเสร็จ",
   "notice.app.updated.title": "อัปเดต Fcitx5 แล้ว",
   "notice.app.updated.body": "ตอนนี้เป็น {version} พิมพ์ต่อได้เลย ออกจากระบบหนึ่งครั้งเพื่อให้การเปลี่ยนแปลงหน้าตามีผลในทุกโปรแกรม",
   "notice.rime.deploy.start.title": "Rime กำลังปรับใช้",

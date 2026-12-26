@@ -272,6 +272,8 @@
   "rime.error.sync": "Đồng bộ thất bại: {error}",
   "rime.options": "Tùy chọn Rime khác",
   "rime.grammar.section": "Mô hình ngữ pháp",
+  "notice.app.updating.title": "Đang cập nhật Fcitx5",
+  "notice.app.updating.body": "Mất khoảng một hai phút. Bạn vẫn có thể gõ, và sẽ có thông báo khi xong.",
   "notice.app.updated.title": "Fcitx5 đã được cập nhật",
   "notice.app.updated.body": "Bây giờ là {version}. Bạn có thể gõ tiếp. Hãy đăng xuất một lần để thay đổi giao diện có hiệu lực trong mọi chương trình.",
   "notice.rime.deploy.start.title": "Rime đang triển khai",
