@@ -289,10 +289,16 @@ class FcitxRuntime::Impl final {
             instance->inputMethod(&context) != "rime") {
             return false;
         }
+        auto* engine = instance->inputMethodEngine(&context);
+        const auto* entry = instance->inputMethodEntry(&context);
+        if (!engine || !entry)
+            return false;
         const bool latin = typesLatinLetters(*instance, context, "rime");
-        context.keyEvent(press);
+        // Straight to Rime: on the way through Fcitx, its own Shift trigger
+        // would leave the input method on the release.
+        engine->keyEvent(*entry, press);
         KeyEvent release(&context, press.rawKey(), true);
-        context.keyEvent(release);
+        engine->keyEvent(*entry, release);
         dispatchPendingEvents();
         return instance->inputMethod(&context) == "rime" &&
                typesLatinLetters(*instance, context, "rime") != latin;
