@@ -74,14 +74,14 @@ std::string switchChoices(std::string_view text) {
 }
 
 // Half and full width as a sign every reader knows, whatever language the
-// schema or Fcitx names the two in: a half disc and a whole one. Both are
-// plain text symbols, not emoji, so the tooltip draws them in one colour.
+// schema or Fcitx names the two in: the left half of a disc and the whole disc, a pair fonts draw
+// at one size. Both are plain text symbols, not emoji, so the tooltip draws them in one colour.
 // Empty when the action's icon does not tell the state.
 std::string widthSign(std::string_view icon) {
     if (icon == "fcitx-rime-option-on" || icon == "fcitx-fullwidth-active")
         return "\u25CF";
     if (icon == "fcitx-rime-option-off" || icon == "fcitx-fullwidth-inactive")
-        return "\u25D0";
+        return "\u25D6";
     return {};
 }
 
