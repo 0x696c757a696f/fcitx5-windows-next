@@ -8,6 +8,7 @@
 #include "runtime_identity.h"
 
 #include <Windows.h>
+#include <io.h>
 
 #include <algorithm>
 #include <array>
@@ -698,6 +699,13 @@ int serve(const std::wstring& pipeName, unsigned testClientCount,
 
 int wmain(int argc, wchar_t** argv) {
     fcitx::windows::engine::reportFatalErrors();
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--test-invalid-parameter") {
+        // For the package test: the C runtime rejects this descriptor, which would end the
+        // process without the handler.
+        const int closed = _close(-1);
+        std::cerr << "invalid parameter survived result=" << closed << '\n';
+        return closed == -1 ? 0 : 1;
+    }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--test-fatal-report") {
         // For the package test: ends the way an exception nobody caught does.
         std::thread([] { throw std::runtime_error("fatal report test"); }).join();

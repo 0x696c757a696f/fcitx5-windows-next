@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -106,9 +107,22 @@ LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* information) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// The C runtime ends the process at once, and without a word, when one of its functions is
+// handed an argument it rejects: a date outside its range, a bad format, a closed file. With a
+// handler the function fails with an error instead, which every caller here already has to
+// expect, and the engine goes on. The first few are written down with where they came from.
+void onInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
+    static std::atomic<int> noted{};
+    if (noted.fetch_add(1) < 3) {
+        std::fprintf(stderr, "engine failure avoided: a C runtime call rejected its argument\n");
+        printStack();
+    }
+}
+
 } // namespace
 
 void reportFatalErrors() {
+    _set_invalid_parameter_handler(onInvalidParameter);
     std::set_terminate(onTerminate);
     std::signal(SIGABRT, onAbort);
     SetUnhandledExceptionFilter(onUnhandledException);

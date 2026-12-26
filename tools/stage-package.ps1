@@ -291,9 +291,18 @@ if (Test-Path -LiteralPath (Join-Path $rimeShared 'default.yaml') -PathType Leaf
     # An engine that ends by a failure says why on its error stream; the launcher records it.
     $ErrorActionPreferenceSaved = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    $rejected = (& $packagedEngine --test-invalid-parameter 2>&1 | Out-String)
+    $rejectedExit = $LASTEXITCODE
     $lastWords = (& $packagedEngine --test-fatal-report 2>&1 | Out-String)
+    $fatalExit = $LASTEXITCODE
     $ErrorActionPreference = $ErrorActionPreferenceSaved
-    Write-Host "fatal-report exit=$('0x{0:x8}' -f $LASTEXITCODE)"
+    Write-Host "invalid-parameter exit=$rejectedExit"
+    Write-Host $rejected
+    if ($rejectedExit -ne 0 -or $rejected -notmatch 'engine failure avoided' -or
+        $rejected -notmatch 'invalid parameter survived') {
+      throw 'A rejected C runtime argument ended the engine.'
+    }
+    Write-Host "fatal-report exit=$('0x{0:x8}' -f $fatalExit)"
     Write-Host $lastWords
     if ($lastWords -notmatch 'engine failure' -or $lastWords -notmatch 'fatal report test' -or
         $lastWords -notmatch 'at fcitx5-engine\.exe\+0x') {
