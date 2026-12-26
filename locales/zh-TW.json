@@ -272,6 +272,8 @@
   "rime.error.sync": "同步失敗：{error}",
   "rime.options": "更多中州韻選項",
   "rime.grammar.section": "語法模型",
+  "notice.app.updated.title": "Fcitx5 已更新",
+  "notice.app.updated.body": "現在是 {version}，可以繼續輸入。",
   "notice.rime.deploy.start.title": "Rime 正在部署",
   "notice.rime.deploy.start.body": "部署期間暫時無法輸入，完成後會再提示。",
   "notice.rime.deploy.success.title": "Rime 部署完成",

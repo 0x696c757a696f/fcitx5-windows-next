@@ -272,6 +272,8 @@
   "rime.error.sync": "සමමුහූර්තය අසාර්ථකයි: {error}",
   "rime.options": "තවත් Rime විකල්ප",
   "rime.grammar.section": "ව්‍යාකරණ ආකෘති",
+  "notice.app.updated.title": "Fcitx5 යාවත්කාලීන විය",
+  "notice.app.updated.body": "දැන් {version} වේ. දිගටම ටයිප් කළ හැක.",
   "notice.rime.deploy.start.title": "Rime යොදවමින් පවතී",
   "notice.rime.deploy.start.body": "එය අවසන් වන තුරු ටයිප් කළ නොහැක. අවසන් වූ විට දන්වනු ඇත.",
   "notice.rime.deploy.success.title": "Rime සූදානම්",

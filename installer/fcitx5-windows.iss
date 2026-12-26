@@ -132,6 +132,8 @@ Filename: "{app}\bin\fcitx5-register-x86.exe"; Parameters: "--register --dll ""{
 Filename: "{app}\bin\fcitx5-control.exe"; Parameters: "--retire-generations"; Flags: runhidden waituntilterminated runasoriginaluser; Check: UpgradingExistingInstallCheck
 Filename: "{app}\bin\fcitx5-launcher.exe"; Parameters: "--background"; Flags: runhidden nowait runasoriginaluser; Check: UpgradingExistingInstallCheck
 Filename: "{app}\bin\fcitx5-updater.exe"; Parameters: "--cleanup-install ""{app}"""; Flags: runhidden waituntilterminated
+; An update without a window says that it is done, or nothing would.
+Filename: "{app}\bin\fcitx5-config.exe"; Parameters: "--notice fcitx-app-updated"; Flags: nowait runasoriginaluser; Check: SilentUpgradeCheck
 Filename: "{app}\bin\fcitx5-config.exe"; Description: "Open Fcitx5 settings"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
@@ -160,6 +162,11 @@ var
 function UpgradingExistingInstallCheck: Boolean;
 begin
   Result := UpgradingExistingInstall;
+end;
+
+function SilentUpgradeCheck: Boolean;
+begin
+  Result := UpgradingExistingInstall and WizardSilent;
 end;
 
 { The data files that stay installed are the ones this version needs once the

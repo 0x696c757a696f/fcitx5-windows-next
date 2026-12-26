@@ -1,9 +1,9 @@
 #![forbid(unsafe_code)]
 
-//! What the engine tells the user while no key can be answered: Rime deploying
-//! or syncing, and how it ended. The engine starts Settings with `--notice`
-//! for it, without the window; the taskbar icon the notification hangs on
-//! leaves with it.
+//! What the user is told while nothing else would say it: Rime deploying or
+//! syncing and how it ended, from the engine, and a finished update, from the
+//! installer. Each starts Settings with `--notice` for it, without the
+//! window; the taskbar icon the notification hangs on leaves with it.
 
 use std::thread;
 use std::time::Duration;
@@ -29,8 +29,15 @@ pub(crate) fn notice_key(id: &str) -> Option<&'static str> {
         "fcitx-rime-sync-start" => "notice.rime.sync.start",
         "fcitx-rime-sync-success" => "notice.rime.sync.success",
         "fcitx-rime-sync-failure" => "notice.rime.sync.failure",
+        // From the installer, after an update that showed no window.
+        "fcitx-app-updated" => "notice.app.updated",
         _ => return None,
     })
+}
+
+/// The product version this build was released as.
+fn product_version() -> &'static str {
+    option_env!("FCITX_WINDOWS_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
 pub(crate) fn run_task_notice(id: &str) -> Result<String, String> {
@@ -39,7 +46,7 @@ pub(crate) fn run_task_notice(id: &str) -> Result<String, String> {
     let language = config.with(|adapter| adapter.preview().ui().language().to_owned());
     let locale = LocaleCatalog::new(&language, fcitx5_control_core::current_settings_ui_locale());
     let title = locale.text(&format!("{key}.title"));
-    let body = locale.text(&format!("{key}.body"));
+    let body = locale.format(&format!("{key}.body"), &[("version", product_version())]);
     let mut tray = Tray::new()
         .tooltip(title.clone())
         .on_left_click(|ctx| ctx.quit())

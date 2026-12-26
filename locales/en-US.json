@@ -272,6 +272,8 @@
   "rime.error.sync": "Sync failed: {error}",
   "rime.options": "More Rime options",
   "rime.grammar.section": "Grammar models",
+  "notice.app.updated.title": "Fcitx5 was updated",
+  "notice.app.updated.body": "This is {version} now. You can keep typing.",
   "notice.rime.deploy.start.title": "Rime is deploying",
   "notice.rime.deploy.start.body": "Typing pauses until it is done. You will be told when it is.",
   "notice.rime.deploy.success.title": "Rime is ready",

@@ -5,9 +5,11 @@
 //! update. Control does the work (`fcitx5-control --app-update-*`).
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
+use fcitx5_process_execution_core::run_process_bounded;
 use serde::Deserialize;
 use windui::prelude::{
     signal as windui_signal, Align as WindUiAlign, App as WindUiApp, Element as WindUiElement,
@@ -15,6 +17,7 @@ use windui::prelude::{
 };
 
 use super::design::{SPACE_MD, SPACE_SM, TEXT_XS};
+use super::input_methods_page::settings_installation_root;
 use super::settings_locale::LocaleCatalog;
 use super::{
     run_control, run_control_within, windui_settings_card, windui_settings_section_title,
@@ -84,15 +87,34 @@ fn installed_version_is(status: &UpdateStatus, target: &str) -> bool {
     !target.is_empty() && status.current.as_deref() == Some(target)
 }
 
-/// Waits until Control, which the installer replaces, reports `target` as
-/// the installed version. Control is missing or busy for moments during the
-/// installation, so a failed call only means "not yet".
+const INSTALL_STATUS_TIMEOUT_MS: u32 = 30_000;
+const INSTALL_STATUS_MAX_BYTES: usize = 64 * 1024;
+
+/// A program in the installation's own `bin`, which the installer replaces.
+/// Settings itself may run from `runtime\<generation>\bin`, where the
+/// programs beside it stay the old version after an update.
+fn installed_program(name: &str) -> Option<PathBuf> {
+    Some(settings_installation_root()?.join("bin").join(name))
+}
+
+/// Waits until the installation's Control reports `target` as the installed
+/// version. Control is missing or busy for moments during the installation,
+/// so a failed call only means "not yet".
 fn wait_for_installed(target: &str) -> Option<UpdateStatus> {
     for _ in 0..INSTALL_POLLS {
         thread::sleep(INSTALL_POLL);
-        let status = run_control(&Operation::Status.arguments())
-            .ok()
-            .and_then(|output| parse_status(&output).ok());
+        let status = installed_program("fcitx5-control.exe")
+            .and_then(|control| {
+                run_process_bounded(
+                    &control,
+                    &Operation::Status.arguments(),
+                    INSTALL_STATUS_TIMEOUT_MS,
+                    INSTALL_STATUS_MAX_BYTES,
+                )
+                .ok()
+            })
+            .filter(|result| result.success)
+            .and_then(|result| parse_status(&result.output).ok());
         if let Some(status) = status.filter(|status| installed_version_is(status, target)) {
             return Some(status);
         }
@@ -100,12 +122,11 @@ fn wait_for_installed(target: &str) -> Option<UpdateStatus> {
     None
 }
 
-/// Opens Settings again from its install path, where the new version now is.
-/// This process still runs the old file, which the installer moved aside.
+/// Opens the installation's Settings, which is the new version now. This
+/// process still runs the old one.
 fn reopen_settings() -> bool {
-    std::env::current_exe()
-        .and_then(|path| std::process::Command::new(path).spawn())
-        .is_ok()
+    installed_program("fcitx5-config.exe")
+        .is_some_and(|path| std::process::Command::new(path).spawn().is_ok())
 }
 
 fn execute(operation: &Operation) -> Result<UpdateStatus, String> {
