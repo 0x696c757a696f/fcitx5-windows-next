@@ -416,7 +416,7 @@ try {
   & (Join-Path $PSScriptRoot 'prepare-fast-toolchain.ps1') -InstallLocal
   & (Join-Path $PSScriptRoot 'configure-ci-cache.ps1')
   & (Join-Path $PSScriptRoot 'prepare-rust.ps1')
-  $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.100.1-x86_64-pc-windows-msvc/bin'
+  $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.101.0-x86_64-pc-windows-msvc/bin'
   $env:PATH = "$rustToolchainBin;$env:PATH"
   if ($Command -in @('package', 'release')) {
     if ($FastRelease) {
