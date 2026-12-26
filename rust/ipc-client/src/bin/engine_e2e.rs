@@ -406,11 +406,13 @@ fn run_hotkeys(client: &mut EngineClient) -> Result<(), String> {
     let passthrough = client
         .process_key(hotkey_context, b'N' as u32, 0, 0)
         .ok_or("passthrough probe transport failed")?;
-    // A keyboard lets the key through; Rime in its own Latin mode may also
-    // commit the letter itself.
+    // A keyboard lets the key through. Rime in its own Latin mode may commit
+    // the letter itself, as a full width one while that switch is on, which
+    // an earlier run may have left so.
     let latin = |outcome: &KeyOutcome| {
+        let commit = utf8(&outcome.commit);
         outcome.preedit.is_empty()
-            && (!outcome.handled || outcome.commit.eq_ignore_ascii_case(b"n"))
+            && (!outcome.handled || ["n", "N", "ｎ", "Ｎ"].contains(&commit.as_str()))
     };
     if !latin(&passthrough) {
         return Err(format!(
