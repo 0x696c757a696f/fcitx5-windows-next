@@ -22,7 +22,7 @@ Schemes bring switches such as simplified or traditional characters, half or ful
 | Right-click menu of the taskbar icon | Every switch of the scheme |
 | Scheme menu (<kbd>Ctrl</kbd> + <kbd>`</kbd>) | Every switch of the scheme |
 
-Your choice is saved at once and kept after a restart, a redeployment or a change of scheme. The Chinese/English state is not kept. Hold the pointer over the taskbar icon to see the current state; half width shows as ○ and full width as ●, whatever language the scheme names them in. A shortcut does nothing special in a scheme that lacks that switch.
+Your choice is saved at once and kept after a restart, a redeployment or a change of scheme. The Chinese/English state is not kept. Hold the pointer over the taskbar icon to see the current state; half width shows as ○ and full width as ●, whatever language the scheme names them in. The hint beside the caret draws them as a half moon and a full moon when you switch. A shortcut does nothing special in a scheme that lacks that switch.
 
 When the toggle key is <kbd>Shift</kbd>, a <kbd>Shift</kbd> tap in Rime uses the scheme's own English mode (`ascii_composer`): what happens to the typed code and how English mode looks follow the scheme's settings. When the scheme gives <kbd>Shift</kbd> nothing to do, the tap still switches to the English keyboard.
 
