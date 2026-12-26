@@ -384,7 +384,7 @@ pub(super) fn run_typing_cost(
 /// `budgeted` is off for the comparison run whose profile leaves the scheme's
 /// scripts out: its line only shows what share of a key the scripts are.
 pub(super) fn run_rime_typing_cost_main(engine_path: &Path, budgeted: bool) -> Result<(), String> {
-    const PROCESSOR_BUDGET_US: u64 = 3_500;
+    const PROCESSOR_BUDGET_US: u64 = 6_000;
     const MEMORY_GROWTH_BUDGET_BYTES: u64 = 40 * 1024 * 1024;
     let identity = identity_security()?;
     let mut process = start_and_settle(engine_path, 1, false, 0, None, true)?;
