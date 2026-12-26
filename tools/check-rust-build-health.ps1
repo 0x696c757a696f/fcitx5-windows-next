@@ -18,7 +18,7 @@ try {
   if ($env:FCITX_SHARED_CARGO_ACTIVE -ne '1' -and [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
     $env:CARGO_TARGET_DIR = Join-Path $rustRoot 'target'
   }
-  $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.100.1-x86_64-pc-windows-msvc/bin'
+  $rustToolchainBin = Join-Path $env:RUSTUP_HOME 'toolchains/1.101.0-x86_64-pc-windows-msvc/bin'
   $env:PATH = "$rustToolchainBin;$env:PATH"
 
   Write-Host 'Running fast Rust type-check for the workspace.'
