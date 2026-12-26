@@ -216,7 +216,9 @@ set_target_properties(
   windowsnotifications
   PROPERTIES PREFIX "lib"
              OUTPUT_NAME "notifications")
-target_compile_options(windowsnotifications PRIVATE -Wall -Wextra -Wpedantic -Werror)
+# Fcitx's export macro ends in a semicolon of its own.
+target_compile_options(windowsnotifications PRIVATE -Wall -Wextra -Wpedantic -Werror
+                                                    -Wno-extra-semi)
 target_link_libraries(windowsnotifications PRIVATE Fcitx5::Core Fcitx5::Module::Notifications)
 
 if(FCITX_DEVELOPMENT_PEER_EXCEPTION)
