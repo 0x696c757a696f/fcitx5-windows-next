@@ -273,7 +273,7 @@
   "rime.options": "Tùy chọn Rime khác",
   "rime.grammar.section": "Mô hình ngữ pháp",
   "notice.app.updated.title": "Fcitx5 đã được cập nhật",
-  "notice.app.updated.body": "Bây giờ là {version}. Bạn có thể gõ tiếp.",
+  "notice.app.updated.body": "Bây giờ là {version}. Bạn có thể gõ tiếp. Hãy đăng xuất một lần để thay đổi giao diện có hiệu lực trong mọi chương trình.",
   "notice.rime.deploy.start.title": "Rime đang triển khai",
   "notice.rime.deploy.start.body": "Tạm thời chưa gõ được cho đến khi xong. Bạn sẽ được báo khi hoàn tất.",
   "notice.rime.deploy.success.title": "Rime đã sẵn sàng",

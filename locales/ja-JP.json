@@ -273,7 +273,7 @@
   "rime.options": "Rime のその他のオプション",
   "rime.grammar.section": "文法モデル",
   "notice.app.updated.title": "Fcitx5 を更新しました",
-  "notice.app.updated.body": "{version} になりました。そのまま入力できます。",
+  "notice.app.updated.body": "{version} になりました。そのまま入力できます。表示の変更をすべてのアプリに反映するには、一度サインアウトしてください。",
   "notice.rime.deploy.start.title": "Rime をデプロイしています",
   "notice.rime.deploy.start.body": "完了するまで入力できません。完了したらお知らせします。",
   "notice.rime.deploy.success.title": "Rime のデプロイが完了しました",
