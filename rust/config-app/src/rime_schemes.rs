@@ -424,7 +424,7 @@ fn is_ignorable(line: &str) -> bool {
 
 /// The value of `key` directly under the top-level `section` mapping, such
 /// as `schema/name` in a scheme file.
-fn section_value(text: &str, section: &str, key: &str) -> Option<String> {
+pub(crate) fn section_value(text: &str, section: &str, key: &str) -> Option<String> {
     let mut inside = false;
     let mut child_indent = None;
     for line in text.lines() {
@@ -647,7 +647,7 @@ pub(crate) fn with_schema_list(existing: &str, ids: &[String]) -> Option<String>
     Some(text)
 }
 
-fn read_text(path: &Path) -> Option<String> {
+pub(crate) fn read_text(path: &Path) -> Option<String> {
     fs::read(path).ok().map(|bytes| {
         String::from_utf8_lossy(&bytes)
             .trim_start_matches('\u{feff}')

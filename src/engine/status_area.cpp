@@ -260,6 +260,26 @@ std::vector<StatusAreaEntry> statusAreaEntries(InputContext& context, std::strin
     return entries;
 }
 
+// The icon of the state the context is in. The toggle key leaves a Rime
+// schema for the keyboard, not for Rime's own Latin mode; when Rime is what
+// the key returns to, the keyboard shows the Latin icon of the schema last
+// used, as it does in Weasel. Called on the event loop thread only.
+std::string stateIcon(Instance& instance, InputContext& context, const std::string& id,
+                      bool latin) {
+    static std::string lastSchema;
+    if (id == "rime") {
+        auto schema = schemaNameFor(context, id);
+        if (!schema.empty())
+            lastSchema = schema;
+        return statusIconPath(id, schema, instance.inputMethodIcon(&context), latin);
+    }
+    if (id.rfind("keyboard-", 0) == 0 && !lastSchema.empty() &&
+        instance.inputMethodManager().currentGroup().defaultInputMethod() == "rime") {
+        return statusIconPath("rime", lastSchema, {}, true);
+    }
+    return statusIconPath(id, {}, instance.inputMethodIcon(&context), latin);
+}
+
 std::string statusAreaPayload(Instance& instance, InputContext& context, bool modeHint,
                               bool safeMode) {
     const InputMethodStatus status = inputMethodStatusFor(instance, &context);
@@ -276,9 +296,7 @@ std::string statusAreaPayload(Instance& instance, InputContext& context, bool mo
     // The icon is an extra: nothing about it may cost the indicator its
     // status.
     try {
-        if (const auto icon = statusIconPath(status.id, schemaNameFor(context, status.id),
-                                             instance.inputMethodIcon(&context), latin);
-            !icon.empty()) {
+        if (const auto icon = stateIcon(instance, context, status.id, latin); !icon.empty()) {
             payload += "icon\t" + statusAreaField(icon) + '\n';
         }
     } catch (...) {

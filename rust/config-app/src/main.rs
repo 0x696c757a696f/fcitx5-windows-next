@@ -7,6 +7,7 @@ mod fcitx_config;
 mod fcitx_config_page;
 mod input_methods;
 mod plugin_names;
+mod rime_icons;
 mod rime_page;
 mod rime_schemes;
 mod settings_locale;

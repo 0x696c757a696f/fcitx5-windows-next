@@ -171,6 +171,7 @@
   "rime.status.loading": "Rime のフォルダーを読み込んでいます…",
   "rime.status.engine_failed": "入力エンジンに接続できません：{error}",
   "rime.status.no_shared": "Rime の標準スキームが見つかりません。取り込んだスキームだけを表示します。",
+  "rime.status.icon_missing": "スキーマ「{scheme}」が指定するアイコン {file} が見つからないため、タスクバーには文字が表示されます。この .ico を Rime フォルダーに置いてください。",
   "rime.status.deploying": "Rime を再デプロイしています…",
   "rime.status.deployed": "保存しました。Rime がデプロイ中で、数秒で反映されます。",
   "rime.status.deploy_failed": "保存しましたが、Rime にデプロイを指示できません：{error}",

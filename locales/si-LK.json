@@ -171,6 +171,7 @@
   "rime.status.loading": "Rime ෆෝල්ඩර කියවමින්…",
   "rime.status.engine_failed": "ආදාන එන්ජිමට සම්බන්ධ විය නොහැක: {error}",
   "rime.status.no_shared": "Rime හි ගොඩනඟන ලද යෝජනා හමු නොවීය; ආයාත කළ ඒවා පමණක් පෙන්වයි.",
+  "rime.status.icon_missing": "“{scheme}” යෝජනාව නම් කරන {file} නිරූපකය හමු නොවීය, එබැවින් කාර්ය තීරුව අකුරක් පෙන්වයි. එම .ico ගොනුව ඔබගේ Rime ෆෝල්ඩරයට දමන්න.",
   "rime.status.deploying": "Rime නැවත යොදමින්…",
   "rime.status.deployed": "සුරැකිණි. Rime යොදමින් පවතී; තත්පර කිහිපයකින් ක්‍රියාත්මක වේ.",
   "rime.status.deploy_failed": "සුරැකිණි, නමුත් Rime යෙදීමට දැනුම් දිය නොහැක: {error}",

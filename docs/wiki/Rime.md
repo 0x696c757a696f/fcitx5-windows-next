@@ -59,7 +59,7 @@ schema:
   ascii_icon: icons/en.ico  # English mode, optional
 ```
 
-Paths are relative to your Rime folder, then to the Rime data that ships with the program. Only `.ico` files of at most 1 MB are used. A scheme without icons shows the first character of its name, and A in English mode. Redeploy and switch scheme once to see the change.
+Paths are relative to your Rime folder, then to the Rime data that ships with the program. Only `.ico` files of at most 1 MB are used. A scheme without icons shows the first character of its name, and A in English mode. Redeploy and switch scheme once to see the change. When the toggle key switches to English and would switch back to Rime, the icon shown is the `ascii_icon` of the scheme you just used. When a scheme names an icon that is in neither folder, the Rime page in Settings says which file is missing.
 
 ## Common situations
 

@@ -171,6 +171,7 @@
   "rime.status.loading": "กำลังอ่านโฟลเดอร์ของ Rime…",
   "rime.status.engine_failed": "เชื่อมต่อเอนจินป้อนข้อมูลไม่ได้: {error}",
   "rime.status.no_shared": "ไม่พบสคีมาในตัวของ Rime แสดงเฉพาะสคีมาที่นำเข้า",
+  "rime.status.icon_missing": "ไม่พบไอคอน {file} ที่สคีมา “{scheme}” ระบุไว้ แถบงานจึงแสดงตัวอักษรแทน ให้วางไฟล์ .ico นั้นไว้ในโฟลเดอร์ Rime ของคุณ",
   "rime.status.deploying": "กำลังปรับใช้ Rime ใหม่…",
   "rime.status.deployed": "บันทึกแล้ว Rime กำลังปรับใช้ จะมีผลในไม่กี่วินาที",
   "rime.status.deploy_failed": "บันทึกแล้ว แต่สั่งให้ Rime ปรับใช้ไม่ได้: {error}",
