@@ -49,7 +49,7 @@ fn select_schema(client: &mut EngineClient, name: &str) -> Result<(), String> {
 
 fn change_switches(client: &mut EngineClient) -> Result<(), String> {
     // Chinese or English is no switch here: the indicator itself shows it.
-    wait_for_states(client, CONTEXT, "start", &["◖", "中标", "简体"])?;
+    wait_for_states(client, CONTEXT, "start", &["○", "中标", "简体"])?;
     let shortcut = client
         .process_key(
             CONTEXT,
@@ -61,7 +61,7 @@ fn change_switches(client: &mut EngineClient) -> Result<(), String> {
     if !shortcut.handled {
         return Err("Ctrl+Shift+4 did not change the characters".to_owned());
     }
-    let area = wait_for_states(client, CONTEXT, "shortcut", &["◖", "繁体"])?;
+    let area = wait_for_states(client, CONTEXT, "shortcut", &["○", "繁体"])?;
     let repeated = area
         .items
         .iter()
