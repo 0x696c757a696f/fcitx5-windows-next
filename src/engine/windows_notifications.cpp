@@ -54,7 +54,8 @@ void appendArgument(std::wstring& line, std::wstring_view argument) {
 std::wstring settingsExecutable() {
     std::wstring path(MAX_PATH, L'\0');
     for (;;) {
-        const DWORD size = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+        const DWORD size =
+            GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
         if (size == 0)
             return {};
         if (size < path.size()) {
@@ -76,9 +77,7 @@ std::wstring settingsExecutable() {
 }
 
 // A test run has no desktop to notify; it reads the notice from the log.
-bool testRun() {
-    return GetEnvironmentVariableW(L"FCITX5_TEST_NAMESPACE", nullptr, 0) != 0;
-}
+bool testRun() { return GetEnvironmentVariableW(L"FCITX5_TEST_NAMESPACE", nullptr, 0) != 0; }
 
 void startSettings(std::wstring arguments) {
     const std::wstring executable = settingsExecutable();
