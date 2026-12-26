@@ -23,6 +23,10 @@ struct StatusAreaEntry {
 // The input method of `context`, or the default one without a context.
 InputMethodStatus inputMethodStatusFor(Instance& instance, InputContext* context);
 
+// Whether input method `id` types Latin letters in `context` now: a keyboard
+// layout, or Rime while its ascii_mode is on.
+bool typesLatinLetters(Instance& instance, InputContext& context, const std::string& id);
+
 // The actions the input method shows in its status area, flattened for one
 // popup menu: an action with a menu contributes its entries, between
 // separators. Rime's schema menu has plain actions, so the entry naming the

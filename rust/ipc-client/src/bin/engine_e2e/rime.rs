@@ -173,12 +173,55 @@ pub(super) fn run_rime_schema_icon(client: &mut EngineClient, context: u64) -> R
             && icon.file_name().and_then(|name| name.to_str()) == Some("lua_probe.ico")
             && icon.is_file()
         {
-            return Ok(());
+            return run_rime_latin_icon(client, context);
         }
         last = format!("icon={:?} mode={:?}", area.icon, area.sub_mode);
         std::thread::sleep(Duration::from_millis(250));
     }
     Err(format!("Rime schema icon was not reported: {last}"))
+}
+
+/// A Shift tap turns the schema's own Latin mode on. The indicator then shows
+/// the schema's Latin icon, and the schema's icon again after the next tap.
+fn run_rime_latin_icon(client: &mut EngineClient, context: u64) -> Result<(), String> {
+    let tap = |client: &mut EngineClient| {
+        let _ = client.process_key(context, VK_SHIFT, KEY_FLAG_SHIFT, 0);
+        client
+            .process_key(context, VK_SHIFT, KEY_FLAG_SHIFT | KEY_FLAG_RELEASE, 0)
+            .ok_or("Shift tap transport failed")
+    };
+    tap(client)?;
+    let area = client
+        .status_area(context)
+        .map_err(|step| format!("status in the schema's Latin mode: {step}"))?;
+    let name = Path::new(&area.icon)
+        .file_name()
+        .and_then(|name| name.to_str());
+    // The tap is the schema's own: Rime stays the input method and turns
+    // its ascii_mode on.
+    let left = area.input_method_id == "rime" && name == Some("lua_probe_ascii.ico");
+    tap(client)?;
+    if !left {
+        return Err(format!(
+            "a Shift tap in a Rime schema does not show its Latin mode: im={} icon={:?}",
+            area.input_method_id, area.icon
+        ));
+    }
+    let area = client
+        .status_area(context)
+        .map_err(|step| format!("status after returning to the schema: {step}"))?;
+    if area.input_method_id != "rime"
+        || Path::new(&area.icon)
+            .file_name()
+            .and_then(|name| name.to_str())
+            != Some("lua_probe.ico")
+    {
+        return Err(format!(
+            "returning to the schema did not bring its icon back: im={} icon={:?}",
+            area.input_method_id, area.icon
+        ));
+    }
+    Ok(())
 }
 
 /// In Rime, Enter and a Shift tap must both end the composition and commit

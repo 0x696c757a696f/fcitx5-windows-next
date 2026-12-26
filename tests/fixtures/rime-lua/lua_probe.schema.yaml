@@ -4,6 +4,7 @@ schema:
   schema_id: lua_probe
   name: Lua probe
   icon: lua_probe.ico
+  ascii_icon: lua_probe_ascii.ico
   version: "1"
 
 switches:

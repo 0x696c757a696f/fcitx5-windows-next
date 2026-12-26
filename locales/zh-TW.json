@@ -171,6 +171,7 @@
   "rime.status.loading": "正在讀取 Rime 資料目錄…",
   "rime.status.engine_failed": "無法連線輸入引擎：{error}",
   "rime.status.no_shared": "沒有找到 Rime 內建的方案，下面只列出匯入的方案。",
+  "rime.status.icon_missing": "方案「{scheme}」指定的圖示 {file} 找不到，工作列暫時顯示文字。把這個 .ico 放進你的 Rime 目錄即可。",
   "rime.status.deploying": "正在重新部署 Rime…",
   "rime.status.deployed": "已儲存。Rime 正在部署，幾秒後生效。",
   "rime.status.deploy_failed": "已儲存，但無法通知 Rime 部署：{error}",

@@ -171,6 +171,7 @@
   "rime.status.loading": "Đang đọc thư mục của Rime…",
   "rime.status.engine_failed": "Không kết nối được bộ máy nhập: {error}",
   "rime.status.no_shared": "Không tìm thấy lược đồ có sẵn của Rime; chỉ liệt kê lược đồ đã nhập.",
+  "rime.status.icon_missing": "Không tìm thấy biểu tượng {file} mà lược đồ “{scheme}” chỉ định, nên thanh tác vụ hiển thị chữ. Hãy đặt tệp .ico đó vào thư mục Rime của bạn.",
   "rime.status.deploying": "Đang triển khai lại Rime…",
   "rime.status.deployed": "Đã lưu. Rime đang triển khai, vài giây nữa sẽ có hiệu lực.",
   "rime.status.deploy_failed": "Đã lưu nhưng không yêu cầu Rime triển khai được: {error}",

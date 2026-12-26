@@ -942,6 +942,7 @@ mod service_composition;
 mod service_events;
 mod service_lifecycle;
 mod status_task;
+mod width_sign;
 
 #[cfg(test)]
 mod tests;
