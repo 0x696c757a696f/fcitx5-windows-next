@@ -25,3 +25,7 @@ wind-ui-rust is vendored under `third_party/wind-ui-rust` and consumed by the
 Rust Config Settings UI prototype as a path dependency. It is licensed
 MIT OR Apache-2.0; local Windows x86 compatibility fixes are kept in the
 vendored source until they can be reconciled upstream.
+
+librime-js (Apache-2.0) is compiled into the Rime library and embeds quickjs-ng
+(MIT), so schemes can add JavaScript components. Both license texts are installed
+under `share/rime-js`.

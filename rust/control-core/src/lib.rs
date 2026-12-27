@@ -806,6 +806,11 @@ const BUNDLED_PACKAGES: &[BundledPackage] = &[
         title: "Rime Lua",
         probe_relative_path: "bin/lua54.dll",
     },
+    BundledPackage {
+        id: "librime-js",
+        title: "Rime JavaScript",
+        probe_relative_path: "share/rime-js/LICENSE.librime-js.txt",
+    },
 ];
 
 fn package_detail_json(detail: &Fcitx5ControlPackageDetail) -> Option<Vec<u8>> {

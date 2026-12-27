@@ -53,6 +53,7 @@ $sourcePins = @(
   @{ Name = 'librime-octagram'; Url = 'https://github.com/lotem/librime-octagram.git'; Commit = '57d18b9f58e5284bd891d559f6bdd16cf60341e9' },
   @{ Name = 'librime-proto'; Url = 'https://github.com/lotem/librime-proto.git'; Commit = '657a923cd4c333e681dc943e6894e6f6d42d25b4' },
   @{ Name = 'librime-predict'; Url = 'https://github.com/rime/librime-predict.git'; Commit = '920bd41ebf6f9bf6855d14fbe80212e54e749791' },
+  @{ Name = 'librime-js-plugin'; Url = 'https://github.com/WhiredPlanck/librime-js-plugin.git'; Commit = '3043994d237bab8fbdf0d41068ffd0051f4daf98' },
   # The Rime data shipped with the program: 白霜拼音, whose default.yaml makes
   # it Rime's default scheme. Other schemes are downloaded from Settings.
   @{ Name = 'rime-frost'; Url = 'https://github.com/gaboolic/rime-frost.git'; Commit = 'ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f' }
@@ -398,7 +399,7 @@ Apply-PinnedPatch $unikey `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-unikey-disable-test-frontend.patch')
 Apply-PinnedPatch $unikey `
   (Join-Path $repoRoot 'third_party/patches/fcitx5-unikey-static-linkage.patch')
-foreach ($plugin in @('librime-lua', 'librime-octagram', 'librime-proto', 'librime-predict')) {
+foreach ($plugin in @('librime-lua', 'librime-octagram', 'librime-proto', 'librime-predict', 'librime-js-plugin')) {
   Ensure-PluginJunction (Join-Path $librime "plugins/$plugin") `
     (Join-Path $sources $plugin)
 }
@@ -422,6 +423,9 @@ foreach ($tool in @('libime_pinyindict', 'libime_tabledict', 'libime_slm_build_b
 }
 Invoke-Msys "cmake -S '$msysSources/fcitx5-chinese-addons' -B '$msysBuild/fcitx5-chinese-addons' $common -DCMAKE_PREFIX_PATH='$msysStage' -DENABLE_TEST=OFF -DENABLE_GUI=OFF -DENABLE_BROWSER=OFF -DENABLE_CLOUDPINYIN=OFF -DENABLE_OPENCC=OFF; cmake --build '$msysBuild/fcitx5-chinese-addons' --parallel; cmake --install '$msysBuild/fcitx5-chinese-addons' --strip"
 Invoke-Msys "cmake -S '$msysSources/librime' -B '$msysBuild/librime' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DCMAKE_DLL_NAME_WITH_SOVERSION=ON -DBUILD_TEST=OFF -DENABLE_LOGGING=OFF -DLUA_VERSION=lua5.4; cmake --build '$msysBuild/librime' --parallel; cmake --install '$msysBuild/librime' --strip"
+foreach ($rimeDll in @(Get-ChildItem -LiteralPath (Join-Path $stage 'bin') -Filter 'librime*.dll' -File)) {
+  Write-Host ('rime-dll name={0} kib={1}' -f $rimeDll.Name, [Math]::Round($rimeDll.Length / 1KB))
+}
 Invoke-Msys "cmake -S '$msysSources/fcitx5-rime' -B '$msysBuild/fcitx5-rime' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DRIME_DATA_DIR='$msysStage/share/rime-data'; cmake --build '$msysBuild/fcitx5-rime' --parallel; cmake --install '$msysBuild/fcitx5-rime' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-lua' -B '$msysBuild/fcitx5-lua' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DUSE_DLOPEN=OFF -DENABLE_TEST=OFF; cmake --build '$msysBuild/fcitx5-lua' --parallel; cmake --install '$msysBuild/fcitx5-lua' --strip"
 Invoke-Msys "cmake -S '$msysSources/fcitx5-unikey' -B '$msysBuild/fcitx5-unikey' $common -DCMAKE_PREFIX_PATH='$msysStage;/clang64' -DENABLE_TEST=OFF -DENABLE_QT=OFF; cmake --build '$msysBuild/fcitx5-unikey' --parallel; cmake --install '$msysBuild/fcitx5-unikey' --strip"
@@ -469,6 +473,14 @@ Get-ChildItem -LiteralPath $rimeDataSource -Recurse -File -Force |
   }
 Copy-Item -LiteralPath (Join-Path $rimeDataSource 'LICENSE') `
   -Destination (Join-Path $rimeDataDestination 'LICENSE.rime-frost.txt') -Force
+# librime-js is compiled into the Rime library together with quickjs-ng; their
+# license texts go beside the script type declarations it installs.
+$rimeJsShare = Join-Path $stage 'share/rime-js'
+New-Item -ItemType Directory -Force -Path $rimeJsShare | Out-Null
+Copy-Item -LiteralPath (Join-Path $sources 'librime-js-plugin/LICENSE') `
+  -Destination (Join-Path $rimeJsShare 'LICENSE.librime-js.txt') -Force
+Copy-Item -LiteralPath (Join-Path $sources 'librime-js-plugin/deps/quickjs-ng/LICENSE') `
+  -Destination (Join-Path $rimeJsShare 'LICENSE.quickjs-ng.txt') -Force
 Get-ChildItem -LiteralPath $openccSource -Force |
   Copy-Item -Destination $openccDestination -Recurse -Force
 foreach ($requiredRimeFile in @('default.yaml', 'rime_frost.schema.yaml',
