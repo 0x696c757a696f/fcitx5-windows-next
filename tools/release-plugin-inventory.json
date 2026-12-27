@@ -17,7 +17,9 @@
         "script": "tools/bootstrap-fcitx.ps1",
         "dependencies": [
           {"name": "librime", "commit": "1b3417d2b6a11b5e50e0e1fa9dc396056aa11dce", "license": "BSD-3-Clause"},
-          {"name": "rime-frost", "commit": "ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f", "license": "GPL-3.0-only"}
+          {"name": "rime-frost", "commit": "ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f", "license": "GPL-3.0-only"},
+          {"name": "librime-js-plugin", "commit": "3043994d237bab8fbdf0d41068ffd0051f4daf98", "license": "Apache-2.0"},
+          {"name": "quickjs-ng", "version": "0.19.0", "license": "MIT"}
         ]
       },
       "payload": [

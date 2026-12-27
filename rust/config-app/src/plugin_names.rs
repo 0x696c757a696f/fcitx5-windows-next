@@ -41,6 +41,13 @@ const NAMES: &[(&str, &str, &str, &str, &str)] = &[
         "讓中州韻方案使用 Lua 指令碼",
     ),
     (
+        "librime-js",
+        "Rime JavaScript 扩展",
+        "让中州韵方案使用 JavaScript 脚本",
+        "Rime JavaScript 擴充",
+        "讓中州韻方案使用 JavaScript 指令碼",
+    ),
+    (
         "fcitx5-unikey",
         "Unikey 越南语",
         "越南语输入法",
@@ -425,7 +432,12 @@ mod tests {
                 assert!(entry(id).is_some(), "{id} has no Chinese name");
             }
         }
-        for id in ["fcitx5-chinese-addons", "fcitx5-chttrans", "librime-lua"] {
+        for id in [
+            "fcitx5-chinese-addons",
+            "fcitx5-chttrans",
+            "librime-lua",
+            "librime-js",
+        ] {
             assert!(entry(id).is_some(), "bundled {id} has no Chinese name");
         }
         let mut ids: Vec<_> = NAMES.iter().map(|entry| entry.0).collect();

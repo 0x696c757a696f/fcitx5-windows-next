@@ -485,6 +485,13 @@ bool setupEnvironment() {
     setEnvironment("XDG_DATA_DIRS", share.c_str());
     setEnvironment("FCITX_DATA_DIRS", data.c_str());
     setEnvironment("LIBIME_MODEL_DIRS", models.c_str());
+    // A scheme's JavaScript component that loops or keeps allocating would
+    // otherwise hold every key: a call into a script ends after one second and
+    // the scripts share at most 512 MB.
+    if (!getEnvironment("RIME_JS_TIMEOUT_MS"))
+        setEnvironment("RIME_JS_TIMEOUT_MS", "1000");
+    if (!getEnvironment("RIME_JS_MEMORY_MB"))
+        setEnvironment("RIME_JS_MEMORY_MB", "512");
     return true;
 }
 

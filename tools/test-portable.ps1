@@ -132,7 +132,7 @@ try {
     $packageStatus = (& (Join-Path $app 'bin/fcitx5-control.exe') --packages-list) |
       ConvertFrom-Json
     $expectedBundled = @('fcitx5-chinese-addons', 'fcitx5-chttrans', 'fcitx5-lua',
-                         'fcitx5-rime', 'librime-lua')
+                         'fcitx5-rime', 'librime-js', 'librime-lua')
     $actualBundled = @($packageStatus.packages |
       Where-Object state -eq 'bundled' | ForEach-Object id | Sort-Object)
     if ($packageStatus.repository_available -or

@@ -128,6 +128,32 @@ fn run_rime_js(client: &mut EngineClient) -> Result<(), String> {
         ));
     }
 
+    // A script that never returns is stopped by the engine's time limit. The
+    // key that starts it outlasts the client's input deadline, so only the
+    // engine answering again afterwards, and the script still working, count.
+    let started = Instant::now();
+    type_keys(client, context, b"ZZJSLOO")?;
+    let _ = client.process_key(context, u32::from(b'P'), 0, 0);
+    let answered = client.process_key(context, VK_ESCAPE, 0, 0);
+    let stopped_after = started.elapsed();
+    println!("rime-js-endless-script-ms={}", stopped_after.as_millis());
+    if answered.is_none() || stopped_after > Duration::from_secs(10) {
+        return Err(format!(
+            "an endless JavaScript component held the engine for {} ms",
+            stopped_after.as_millis()
+        ));
+    }
+    let after = 0x1414_2141_u64;
+    let shown = type_keys(client, after, b"ZZJS")?;
+    if !shown
+        .candidates
+        .iter()
+        .any(|candidate| candidate.text_utf8 == b"JS Works")
+    {
+        return Err("Rime JavaScript stopped working after an endless script".to_owned());
+    }
+    clear_composition(client, after)?;
+
     let shown = type_keys(client, context, b"ZZJSBENCH")?;
     let bench = shown
         .candidates

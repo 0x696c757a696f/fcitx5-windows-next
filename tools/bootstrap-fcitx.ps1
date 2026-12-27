@@ -473,6 +473,14 @@ Get-ChildItem -LiteralPath $rimeDataSource -Recurse -File -Force |
   }
 Copy-Item -LiteralPath (Join-Path $rimeDataSource 'LICENSE') `
   -Destination (Join-Path $rimeDataDestination 'LICENSE.rime-frost.txt') -Force
+# librime-js is compiled into the Rime library together with quickjs-ng; their
+# license texts go beside the script type declarations it installs.
+$rimeJsShare = Join-Path $stage 'share/rime-js'
+New-Item -ItemType Directory -Force -Path $rimeJsShare | Out-Null
+Copy-Item -LiteralPath (Join-Path $sources 'librime-js-plugin/LICENSE') `
+  -Destination (Join-Path $rimeJsShare 'LICENSE.librime-js.txt') -Force
+Copy-Item -LiteralPath (Join-Path $sources 'librime-js-plugin/deps/quickjs-ng/LICENSE') `
+  -Destination (Join-Path $rimeJsShare 'LICENSE.quickjs-ng.txt') -Force
 Get-ChildItem -LiteralPath $openccSource -Force |
   Copy-Item -Destination $openccDestination -Recurse -Force
 foreach ($requiredRimeFile in @('default.yaml', 'rime_frost.schema.yaml',

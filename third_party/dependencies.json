@@ -26,6 +26,18 @@
       "license": "GPL-3.0-only"
     },
     {
+      "name": "librime-js-plugin",
+      "version": "0.4.1+3043994",
+      "source": "https://github.com/WhiredPlanck/librime-js-plugin/tree/3043994d237bab8fbdf0d41068ffd0051f4daf98",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "quickjs-ng",
+      "version": "0.19.0",
+      "source": "https://github.com/quickjs-ng/quickjs",
+      "license": "MIT"
+    },
+    {
       "name": "llvm-libcxx-runtime",
       "version": "22.1.8-1",
       "source": "https://packages.msys2.org/packages/mingw-w64-clang-x86_64-libc%2B%2B",

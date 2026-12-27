@@ -1,6 +1,7 @@
 // The JavaScript counterpart of rime.lua: "zzjs" proves the runtime loads,
 // "zzjh" yields as many candidates as the Lua "zzlh", and "zzjsbench" measures
-// the same small operations as the Lua "zzgc" probe.
+// the same small operations as the Lua "zzgc" probe. "zzjsloop" never returns,
+// as a broken script would: the engine's time limit has to end it.
 import * as os from "os";
 
 const kept = [];
@@ -26,6 +27,9 @@ export function create() {
           yield { text: "js" + i, comment: "n" + ((i * 7) % 13) };
         }
         return;
+      }
+      if (input === "zzjsloop") {
+        for (;;) {}
       }
       if (input !== "zzjsbench") return;
       const rounds = 20000;
