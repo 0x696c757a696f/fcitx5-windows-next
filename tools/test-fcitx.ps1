@@ -311,8 +311,8 @@ default = "rime"
   $rimeLuaMarker = Join-Path $rimeTestDataRoot 'fcitx5-lua.marker'
   [Environment]::SetEnvironmentVariable('FCITX_LUA_TEST_MARKER', $rimeLuaMarker, 'Process')
   New-Item -ItemType Directory -Force -Path $rimeUserDirectory | Out-Null
-  Get-ChildItem -LiteralPath (Join-Path $repoRoot 'tests/fixtures/rime-lua') -File |
-    Copy-Item -Destination $rimeUserDirectory -Force
+  Copy-Item -Path (Join-Path $repoRoot 'tests/fixtures/rime-lua/*') `
+    -Destination $rimeUserDirectory -Recurse -Force
   # The first start with an empty profile is the one a new user waits for:
   # Rime compiles its dictionaries then. Both timings are printed so the cost
   # of that first deployment stays visible in the log.

@@ -57,3 +57,14 @@ function fcitx_windows_gc_probe(input, segment)
                     " field-ns=" .. field_ns .. " candidate-ns=" .. candidate_ns))
   end
 end
+
+-- One hundred candidates for "zzlh"; "zzjh" gets the same from JavaScript, so
+-- a key costs the same work in both and only the script runtime differs.
+function fcitx_windows_lua_hundred(input, segment)
+  if input == "zzlh" then
+    for i = 1, 100 do
+      yield(Candidate("fcitx_windows_test", segment.start, segment._end,
+                      "lua" .. i, "n" .. (i * 7 % 13)))
+    end
+  end
+end

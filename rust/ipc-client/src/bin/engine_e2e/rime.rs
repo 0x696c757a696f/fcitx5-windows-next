@@ -75,8 +75,101 @@ pub(super) fn run_rime_lua(client: &mut EngineClient) -> Result<(), String> {
             utf8(&select.commit)
         ));
     }
+    run_rime_js(client)?;
     run_rime_schema_icon(client, lua_context)?;
     run_rime_leave_composition(client)
+}
+
+/// Types `keys` and returns what the last key showed.
+fn type_keys(client: &mut EngineClient, context: u64, keys: &[u8]) -> Result<KeyOutcome, String> {
+    let mut last = None;
+    for &key in keys {
+        let outcome = client
+            .process_key(context, u32::from(key), 0, 0)
+            .ok_or("Rime script probe transport failed")?;
+        if !outcome.handled {
+            return Err(format!(
+                "Rime script probe key {} was not handled",
+                key as char
+            ));
+        }
+        last = Some(outcome);
+    }
+    last.ok_or_else(|| "no probe keys".to_owned())
+}
+
+fn clear_composition(client: &mut EngineClient, context: u64) -> Result<(), String> {
+    client
+        .process_key(context, VK_ESCAPE, 0, 0)
+        .map(|_| ())
+        .ok_or_else(|| "Rime script probe cleanup failed".to_owned())
+}
+
+/// JavaScript components (librime-js) load, commit, and cost about what Lua
+/// costs for the same work.
+fn run_rime_js(client: &mut EngineClient) -> Result<(), String> {
+    let context = 0x1414_2140_u64;
+    let shown = type_keys(client, context, b"ZZJS")?;
+    let index = shown
+        .candidates
+        .iter()
+        .position(|candidate| candidate.text_utf8 == b"JS Works")
+        .ok_or("Rime JavaScript translator did not produce its probe candidate")?;
+    if index >= 9 {
+        return Err("Rime JavaScript candidate index out of range".to_owned());
+    }
+    let select = client
+        .process_key(context, b'1' as u32 + index as u32, 0, 0)
+        .ok_or("Rime JavaScript select transport failed")?;
+    if !select.handled || select.commit != b"JS Works" {
+        return Err(format!(
+            "Rime JavaScript candidate did not commit: {}",
+            utf8(&select.commit)
+        ));
+    }
+
+    let shown = type_keys(client, context, b"ZZJSBENCH")?;
+    let bench = shown
+        .candidates
+        .iter()
+        .find(|candidate| candidate.text_utf8 == b"js-bench")
+        .map(|candidate| utf8(&candidate.comment_utf8).to_owned())
+        .ok_or("the Rime JavaScript bench probe showed no candidate")?;
+    clear_composition(client, context)?;
+    println!("rime-js-probe {bench}");
+
+    // The same hundred candidates from each runtime: the time of the key that
+    // completes the input, the menu included, over many rounds.
+    const ROUNDS: usize = 40;
+    let mut medians = Vec::new();
+    for (keys, first) in [(b"ZZLH", "lua1"), (b"ZZJH", "js1")] {
+        let mut spent = Vec::with_capacity(ROUNDS);
+        for round in 0..=ROUNDS {
+            type_keys(client, context, &keys[..3])?;
+            let started = Instant::now();
+            let shown = type_keys(client, context, &keys[3..])?;
+            let micros = started.elapsed().as_micros();
+            if !shown
+                .candidates
+                .iter()
+                .any(|candidate| candidate.text_utf8 == first.as_bytes())
+            {
+                return Err(format!("Rime script probe {first} was not shown"));
+            }
+            clear_composition(client, context)?;
+            // The first round loads the component; it is not a typing key.
+            if round > 0 {
+                spent.push(micros);
+            }
+        }
+        spent.sort_unstable();
+        medians.push((spent[spent.len() / 2], spent[spent.len() * 9 / 10]));
+    }
+    println!(
+        "rime-script-hundred lua-p50-us={} lua-p90-us={} js-p50-us={} js-p90-us={}",
+        medians[0].0, medians[0].1, medians[1].0, medians[1].1
+    );
+    Ok(())
 }
 
 /// Waits until the indicator names `schema` as the scheme in use. Deploying

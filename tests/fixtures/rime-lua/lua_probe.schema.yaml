@@ -45,6 +45,8 @@ engine:
     - script_translator
     - lua_translator@fcitx_windows_lua_probe
     - lua_translator@fcitx_windows_gc_probe
+    - lua_translator@fcitx_windows_lua_hundred
+    - js_translator@fcitx_windows_js_probe
 
 speller:
   alphabet: zyxwvutsrqponmlkjihgfedcba
