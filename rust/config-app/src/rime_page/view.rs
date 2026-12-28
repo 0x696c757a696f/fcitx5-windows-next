@@ -30,6 +30,7 @@ impl RimePage {
             .width_match()
             .cross(WindUiAlign::Center)
             .spacing(SPACE_SM)
+            .visible_when(move || !ready() || !self.status.with(String::is_empty))
             .child(
                 WindUiElement::label_signal(self.status)
                     .font_size(TEXT_XS)
