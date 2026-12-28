@@ -19,7 +19,7 @@ use windui::prelude::{
 };
 
 use super::design::{
-    RADIUS_XL, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS,
+    RADIUS_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS,
     WEIGHT_SEMIBOLD,
 };
 use super::fcitx_config::{
@@ -739,7 +739,7 @@ impl FcitxConfigPages {
             WindUiElement::col()
                 .width_match()
                 .bg_role(WindUiRole::Surface)
-                .corner(RADIUS_XL)
+                .corner(RADIUS_LG)
                 .border_role(WindUiRole::Border, 1)
                 .padding_xy(SPACE_SM, SPACE_XS)
                 .child(card),

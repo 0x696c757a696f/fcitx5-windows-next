@@ -35,7 +35,6 @@ pub(super) fn windui_settings_language_controls(
             other => LANGUAGE_NAMES[other - 3].to_owned(),
         })
         .collect::<Vec<_>>();
-    let restart_message = locale.text("language.restart_required");
     let ids = LANGUAGES.map(|(id, _)| id);
     let control = windui_settings_language_control(
         adapter,
@@ -43,14 +42,7 @@ pub(super) fn windui_settings_language_controls(
         (ids, labels, selection),
         locale.text("language.relaunch_failed"),
     );
-    WindUiElement::col()
-        .width_match()
-        .spacing(SPACE_SM)
-        .child(WindUiElement::setting_row_desc(
-            locale.text("language.selector"),
-            &restart_message,
-            control.width(230),
-        ))
+    WindUiElement::setting_row(locale.text("language.selector"), control.width(230))
 }
 
 /// Opens a new Settings window, which reads the saved language.

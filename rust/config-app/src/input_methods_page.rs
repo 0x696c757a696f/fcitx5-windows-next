@@ -450,20 +450,8 @@ pub(super) fn windui_input_method_settings(
                 .child(windui_settings_section_title(
                     &locale.text("settings.input.section"),
                 ))
-                .child(
-                    WindUiElement::label(locale.text("settings.input.list_hint"))
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .width_match(),
-                )
                 .child(list)
-                .child(add_row)
-                .child(
-                    WindUiElement::label(locale.text("settings.input.add_hint"))
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .width_match(),
-                ),
+                .child(add_row),
         ))
         .child(windui_settings_card(
             WindUiElement::col()
@@ -477,9 +465,8 @@ pub(super) fn windui_input_method_settings(
                     locale.text("settings.shortcuts.toggle_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels.clone(), toggle).width(180),
                 ))
-                .child(WindUiElement::setting_row_desc(
+                .child(WindUiElement::setting_row(
                     locale.text("settings.shortcuts.next_input_method"),
-                    locale.text("settings.shortcuts.next_input_method_hint"),
                     WindUiElement::dropdown(hotkey_labels, next).width(180),
                 )),
         ))
@@ -489,22 +476,13 @@ pub(super) fn windui_input_method_settings(
 /// start it themselves, type from the first keystroke.
 pub(super) fn windui_sign_in_startup_settings(locale: &LocaleCatalog) -> WindUiElement {
     let enabled = windui_signal(control_startup_query().unwrap_or(false));
-    windui_settings_card(
-        WindUiElement::col()
-            .width_match()
-            .spacing(SPACE_MD)
-            .child(windui_settings_section_title(
-                &locale.text("settings.startup.section"),
-            ))
-            .child(WindUiElement::setting_row_desc(
-                locale.text("settings.startup.sign_in"),
-                locale.text("settings.startup.sign_in_hint"),
-                WindUiElement::switch(enabled).on_switch_change(move |_, value| {
-                    if control_startup_set(value).is_err() {
-                        enabled.set(!value);
-                    }
-                }),
-            )),
+    WindUiElement::setting_row(
+        locale.text("settings.startup.sign_in"),
+        WindUiElement::switch(enabled).on_switch_change(move |_, value| {
+            if control_startup_set(value).is_err() {
+                enabled.set(!value);
+            }
+        }),
     )
 }
 
@@ -515,25 +493,16 @@ pub(super) fn windui_mode_hint_settings(
     locale: &LocaleCatalog,
 ) -> WindUiElement {
     let enabled = windui_signal(adapter.with(|adapter| adapter.preview().ui().mode_hint()));
-    windui_settings_card(
-        WindUiElement::col()
-            .width_match()
-            .spacing(SPACE_MD)
-            .child(windui_settings_section_title(
-                &locale.text("settings.mode_hint.section"),
-            ))
-            .child(WindUiElement::setting_row_desc(
-                locale.text("settings.mode_hint.show"),
-                locale.text("settings.mode_hint.show_hint"),
-                WindUiElement::switch(enabled).on_switch_change(move |_, value| {
-                    let saved = apply_config_edits(adapter, |adapter| {
-                        adapter.set(ConfigEdit::UiModeHint(value))
-                    });
-                    if saved.is_err() {
-                        enabled.set(!value);
-                    }
-                }),
-            )),
+    WindUiElement::setting_row(
+        locale.text("settings.mode_hint.show"),
+        WindUiElement::switch(enabled).on_switch_change(move |_, value| {
+            let saved = apply_config_edits(adapter, |adapter| {
+                adapter.set(ConfigEdit::UiModeHint(value))
+            });
+            if saved.is_err() {
+                enabled.set(!value);
+            }
+        }),
     )
 }
 

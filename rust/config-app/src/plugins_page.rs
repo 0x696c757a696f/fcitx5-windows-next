@@ -303,7 +303,7 @@ pub(super) fn windui_plugins_page(
     let header = WindUiElement::row()
         .width_match()
         .bg_role(WindUiRole::Surface)
-        .corner(RADIUS_XL)
+        .corner(RADIUS_LG)
         .border_role(WindUiRole::Border, 1)
         .padding_xy(SPACE_LG, SPACE_MD)
         .cross(WindUiAlign::Center)
@@ -357,10 +357,7 @@ pub(super) fn windui_plugins_page(
             .width_match()
             .padding(SPACE_XL)
             .spacing(SPACE_LG)
-            .child(windui_settings_page_title(
-                &locale.text("nav.packages"),
-                &locale.text("settings.plugins.subtitle"),
-            ))
+            .child(windui_settings_page_title(&locale.text("nav.packages")))
             .child(header)
             .child(windui_plugin_section(
                 locale.text("settings.plugins.installed"),
