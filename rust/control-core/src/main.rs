@@ -492,11 +492,36 @@ fn other_generations(runtime: &std::path::Path, current: &str) -> Vec<String> {
     generations
 }
 
+/// Whether Setup moved a running copy of `generation` aside: it renames the launcher and the
+/// engine it cannot overwrite to `pending-delete\<time>\runtime\<generation>\bin`. That
+/// copy keeps running from there, and Settings and the TSF DLL accept only the engine at
+/// `runtime\<generation>\bin`, so they no longer reach it.
+fn generation_moved_aside(root: &std::path::Path, generation: &str) -> bool {
+    let Ok(entries) = std::fs::read_dir(root.join("pending-delete")) else {
+        return false;
+    };
+    entries.filter_map(Result::ok).any(|entry| {
+        let bin = entry.path().join("runtime").join(generation).join("bin");
+        bin.join("fcitx5-launcher.exe").is_file() || bin.join("fcitx5-engine.exe").is_file()
+    })
+}
+
+/// The generations whose launchers an update stops: every one except the current, and the
+/// current one too when Setup reinstalled it under a running copy.
+fn generations_to_retire(root: &std::path::Path, current: &str) -> Vec<String> {
+    let mut generations = other_generations(&root.join("runtime"), current);
+    if !current.is_empty() && generation_moved_aside(root, current) {
+        generations.push(current.to_owned());
+    }
+    generations
+}
+
 /// Stops the launchers of every runtime generation except the current one, after an update
 /// has published a new generation. Each launcher stops its engine the normal way, so user
 /// data is saved, and hosts that still have the old TSF DLL loaded reconnect to the current
 /// generation on their next key. Waits until they are gone so the old generation can be
-/// removed afterwards.
+/// removed afterwards. Reinstalling the version that runs moves its running files aside;
+/// that launcher is stopped as well, so the one Setup starts next runs the installed files.
 fn retire_generations() -> Result<(), Failure> {
     let identity = CurrentUserRuntimeIdentity::current()
         .ok_or_else(|| Failure::launcher("launcher unavailable"))?;
@@ -506,7 +531,7 @@ fn retire_generations() -> Result<(), Failure> {
     let current = current_runtime_generation_for_current_process();
     let root = control_install_root().map_err(Failure::launcher)?;
     let mut stopping = Vec::new();
-    for generation in other_generations(&root.join("runtime"), &current) {
+    for generation in generations_to_retire(&root, &current) {
         if !launcher_running(&identity, &security, &generation) {
             continue;
         }
@@ -947,6 +972,44 @@ mod tests {
             .expect_err("a failed resume is reported");
         assert_eq!(error.message, "Resume failed");
         assert_eq!(log, [LauncherCommand::Resume, LauncherCommand::StartDemand]);
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "fcitx5-control-retire-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("runtime").join("aaa")).unwrap();
+        std::fs::create_dir_all(root.join("runtime").join("bbb")).unwrap();
+        root
+    }
+
+    #[test]
+    fn an_update_retires_only_older_generations() {
+        let root = scratch("update");
+        assert_eq!(generations_to_retire(&root, "bbb"), ["aaa"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_reinstall_also_retires_the_running_copy_that_was_moved_aside() {
+        let root = scratch("reinstall");
+        let moved = root
+            .join("pending-delete")
+            .join("20261228102235")
+            .join("runtime")
+            .join("bbb")
+            .join("bin");
+        std::fs::create_dir_all(&moved).unwrap();
+        // Only libraries moved: no launcher or engine of this generation runs from there.
+        std::fs::write(moved.join("libFcitx5Core.dll"), b"").unwrap();
+        assert_eq!(generations_to_retire(&root, "bbb"), ["aaa"]);
+        std::fs::write(moved.join("fcitx5-engine.exe"), b"").unwrap();
+        assert_eq!(generations_to_retire(&root, "bbb"), ["aaa", "bbb"]);
+        // Another generation moved aside says nothing about the current one.
+        assert_eq!(generations_to_retire(&root, "aaa"), ["bbb"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
