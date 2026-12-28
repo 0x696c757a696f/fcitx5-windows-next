@@ -601,7 +601,11 @@ fn windui_settings_root(
                 .visible_when(move || fcitx_pages.is_open()),
         );
 
+    // The bar appears only while it has news: settings save as they change,
+    // so an idle "saved" line would be noise.
+    let has_status = move || !candidate_status.with(String::is_empty);
     let footer = WindUiElement::row()
+        .visible_when(has_status)
         .width_match()
         .height(54)
         .cross(WindUiAlign::Center)
@@ -612,7 +616,6 @@ fn windui_settings_root(
             WindUiElement::stack()
                 .size(14, 14)
                 .corner(7.0)
-                .visible_when(move || !candidate_status.with(String::is_empty))
                 .bg_role_alpha(WindUiRole::Success, 0.22)
                 .child(
                     WindUiElement::leaf()
@@ -643,7 +646,7 @@ fn windui_settings_root(
                 )
                 .child(content),
         )
-        .child(WindUiElement::divider())
+        .child(WindUiElement::divider().visible_when(has_status))
         .child(footer);
 
     WindUiElement::stack()
