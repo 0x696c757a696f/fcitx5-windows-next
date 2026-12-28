@@ -16,13 +16,13 @@
     {
       "name": "fcitx5-chinese-addons",
       "version": "5.1.15",
-      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/43627b73171d2f6fa235d925549971d82bf357f4",
+      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/4823bc1c0de16944ada0fc003b63c8073f4a327f",
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later"
     },
     {
       "name": "rime-frost",
-      "version": "ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f",
-      "source": "https://github.com/gaboolic/rime-frost/tree/ea0aaffe9365b7cd0dc33a25fab95cc49b28eb0f",
+      "version": "8b244a30e747e7aa1ce3d720ff5351c82cf61ea9",
+      "source": "https://github.com/gaboolic/rime-frost/tree/8b244a30e747e7aa1ce3d720ff5351c82cf61ea9",
       "license": "GPL-3.0-only"
     },
     {
