@@ -104,6 +104,20 @@ impl Context {
         }
     }
 
+    /// Whether a newer installation replaced the generation this copy runs
+    /// from. Its launcher may still be running; its version is out of date, so
+    /// it would offer the version that is already installed.
+    fn superseded(&self) -> bool {
+        let Some(own) = fcitx5_windows_common_core::engine_client::process_runtime_generation()
+        else {
+            return false;
+        };
+        let installed = fcitx5_windows_common_core::engine_client::module_runtime_generation(
+            &self.install_root.join("bin").join("fcitx5-control.exe"),
+        );
+        superseded_generation(&own, installed.as_deref())
+    }
+
     fn settings(&self) -> AppUpdateSettings {
         fs::read_to_string(self.data_root.join(SETTINGS_FILE))
             .map(|text| AppUpdateSettings::parse(&text))
@@ -356,6 +370,12 @@ impl Context {
     }
 }
 
+/// `own` is out of date when the installation names another generation as
+/// current. A copy outside any generation (`current`) is never out of date.
+fn superseded_generation(own: &str, installed: Option<&str>) -> bool {
+    own != "current" && installed.is_some_and(|installed| installed != own)
+}
+
 fn hidden(mut command: Command) -> Command {
     use std::os::windows::process::CommandExt;
     command.creation_flags(CREATE_NO_WINDOW);
@@ -448,7 +468,10 @@ pub(crate) fn run(data_root: &Path, command: AppUpdateCommand) -> Result<String,
             result.map(|()| context.status_json())
         }
         AppUpdateCommand::Auto => {
-            if context.unsupported_reason().is_some() || !context.settings().automatic {
+            if context.unsupported_reason().is_some()
+                || !context.settings().automatic
+                || context.superseded()
+            {
                 return Ok(String::new());
             }
             let Ok(_lock) = context.lock() else {
@@ -477,5 +500,18 @@ pub(crate) fn run(data_root: &Path, command: AppUpdateCommand) -> Result<String,
             context.save_state(&state)?;
             Ok(String::new())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::superseded_generation;
+
+    #[test]
+    fn only_a_replaced_generation_is_superseded() {
+        assert!(superseded_generation("46b5ad9eb2ae", Some("6b4854112c84")));
+        assert!(!superseded_generation("6b4854112c84", Some("6b4854112c84")));
+        assert!(!superseded_generation("6b4854112c84", None));
+        assert!(!superseded_generation("current", Some("6b4854112c84")));
     }
 }

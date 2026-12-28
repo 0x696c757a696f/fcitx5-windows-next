@@ -222,6 +222,28 @@ try {
   }
   Stop-Process -Id $reminder.Id -Force
   & (Join-Path $PSScriptRoot 'test-app-typing.ps1')
+  # Installing the version that runs again (a repair, or an update offered by a
+  # copy that was not stopped) moves the running launcher and engine aside.
+  # Settings and the TSF DLL accept only the engine in runtime\<generation>\bin,
+  # so the copy from pending-delete must not keep serving.
+  $logRepeat = Join-Path $work 'install-repeat.log'
+  Invoke-Setup $installerB $logRepeat
+  $log = Get-Content -LiteralPath $logRepeat -Raw
+  if ($log -notmatch 'Moved open file aside: .*\\runtime\\[^\\]+\\bin\\fcitx5-engine\.exe') {
+    throw 'The repeated install did not find the engine running.'
+  }
+  $engineB = [IO.Path]::GetFullPath(
+    (Join-Path $installRoot "runtime/$generationB/bin/fcitx5-engine.exe"))
+  Wait-Until { @(Get-RootProcesses 'fcitx5-launcher.exe' |
+      Where-Object ExecutablePath -eq $launcherB).Count -eq 1 -and
+    @(Get-RootProcesses 'fcitx5-engine.exe' |
+      Where-Object ExecutablePath -eq $engineB).Count -eq 1 } 30000 `
+    'The installed launcher and engine did not take over after the repeated install.'
+  foreach ($name in @('fcitx5-launcher.exe', 'fcitx5-engine.exe')) {
+    $aside = @(Get-RootProcesses $name | Where-Object ExecutablePath -match '\\pending-delete\\')
+    if ($aside.Count -ne 0) { throw "$name still runs from pending-delete after the repeated install." }
+  }
+  & (Join-Path $PSScriptRoot 'test-app-typing.ps1')
   # Damaged data is replaced from the data pack; /DATAPACK takes a local copy.
   # The input method is stopped first, then must start again from the repair.
   & (Join-Path $installRoot 'bin/fcitx5-control.exe') --shutdown
