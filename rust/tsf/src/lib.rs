@@ -45,8 +45,9 @@ use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 };
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE,
-    KEY_WRITE, REG_OPEN_CREATE_OPTIONS, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegGetValueW, RegSetValueExW, HKEY,
+    HKEY_LOCAL_MACHINE, KEY_WRITE, REG_OPEN_CREATE_OPTIONS, REG_SZ, RRF_RT_REG_SZ,
+    RRF_SUBKEY_WOW6464KEY,
 };
 use windows::Win32::System::Variant::{VariantClear, VT_EMPTY, VT_UNKNOWN};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -131,6 +132,7 @@ const FCITX5_PROFILE_DISPLAY_NAME_W: &[u16] = &[
 const IDS_FCITX5_PROFILE_DISPLAY_NAME: u32 = 201;
 const LANG_EN_US: u16 = 0x0409;
 const LANG_ZH_CN: u16 = 0x0804;
+const LANG_ZH_TW: u16 = 0x0404;
 const LANG_JA_JP: u16 = 0x0411;
 const RPC_E_CHANGED_MODE_HRESULT: HRESULT = HRESULT(0x8001_0106u32 as i32);
 static MODULE_REFERENCES: AtomicI32 = AtomicI32::new(0);
