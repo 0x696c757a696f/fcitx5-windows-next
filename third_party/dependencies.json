@@ -250,7 +250,7 @@
     },
     {
       "name": "rust-crate-rustix",
-      "version": "1.1.6",
+      "version": "1.1.7",
       "source": "https://github.com/bytecodealliance/rustix",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
     },
@@ -322,7 +322,7 @@
     },
     {
       "name": "rust-crate-proc-macro2",
-      "version": "1.0.107",
+      "version": "1.0.113",
       "source": "https://github.com/dtolnay/proc-macro2",
       "license": "MIT OR Apache-2.0"
     },
@@ -472,7 +472,7 @@
     },
     {
       "name": "rust-crate-flate2",
-      "version": "1.1.11",
+      "version": "1.2.0",
       "source": "https://github.com/rust-lang/flate2-rs",
       "license": "MIT OR Apache-2.0"
     },
@@ -496,7 +496,7 @@
     },
     {
       "name": "rust-crate-js-sys",
-      "version": "0.3.107",
+      "version": "0.3.108",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys",
       "license": "MIT OR Apache-2.0"
     },
@@ -699,8 +699,8 @@
       "license": "MIT"
     },
     {
-      "name": "rust-crate-syn-3.0.10",
-      "version": "3.0.10",
+      "name": "rust-crate-syn-3.0.12",
+      "version": "3.0.12",
       "source": "https://github.com/dtolnay/syn",
       "license": "MIT OR Apache-2.0",
       "crate": "syn"
@@ -743,37 +743,37 @@
     },
     {
       "name": "rust-crate-wasm-bindgen",
-      "version": "0.2.130",
+      "version": "0.2.131",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wasm-bindgen-futures",
-      "version": "0.4.80",
+      "version": "0.4.81",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wasm-bindgen-macro",
-      "version": "0.2.130",
+      "version": "0.2.131",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wasm-bindgen-macro-support",
-      "version": "0.2.130",
+      "version": "0.2.131",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro-support",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-wasm-bindgen-shared",
-      "version": "0.2.130",
+      "version": "0.2.131",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-web-sys",
-      "version": "0.3.107",
+      "version": "0.3.108",
       "source": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys",
       "license": "MIT OR Apache-2.0"
     },
@@ -1114,13 +1114,13 @@
     },
     {
       "name": "rust-crate-thiserror",
-      "version": "2.0.21",
+      "version": "2.0.27",
       "source": "https://github.com/dtolnay/thiserror",
       "license": "MIT OR Apache-2.0"
     },
     {
       "name": "rust-crate-thiserror-impl",
-      "version": "2.0.21",
+      "version": "2.0.27",
       "source": "https://github.com/dtolnay/thiserror",
       "license": "MIT OR Apache-2.0"
     },
@@ -1223,7 +1223,7 @@
     },
     {
       "name": "rust-crate-tokio",
-      "version": "1.55.0",
+      "version": "1.55.1",
       "source": "https://github.com/tokio-rs/tokio",
       "license": "MIT"
     },
@@ -1295,7 +1295,7 @@
     },
     {
       "name": "rust-crate-async-trait",
-      "version": "0.1.92",
+      "version": "0.1.95",
       "source": "https://github.com/dtolnay/async-trait",
       "license": "MIT OR Apache-2.0"
     },
@@ -1688,6 +1688,18 @@
       "source": "https://github.com/RustCrypto/utils",
       "license": "MIT OR Apache-2.0",
       "crate": "cpufeatures"
+    },
+    {
+      "name": "rust-crate-adler32furious",
+      "version": "0.1.2",
+      "source": "https://github.com/srijs/adler32furious",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rust-crate-sirocco",
+      "version": "0.4.3",
+      "source": "https://github.com/srijs/sirocco",
+      "license": "MIT OR Apache-2.0"
     }
   ]
 }
