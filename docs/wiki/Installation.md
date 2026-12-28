@@ -19,8 +19,9 @@ The other files on a release page are the plugin index, signatures, SBOM and bui
 ## Install
 
 1. Run `setup.exe`. Windows asks once for administrator rights.
-2. Pre-releases have no Authenticode signature yet, so SmartScreen may warn about an unknown publisher. Choose **More info → Run anyway**. To check the file first, follow "How to verify" on the release page.
-3. Press <kbd>Win</kbd> + <kbd>Space</kbd> and switch to **Fcitx5**.
+2. Choose which Chinese the input method appears under: **Chinese (Simplified, China)**, **Chinese (Traditional, Taiwan)**, or both. Windows groups keyboards by language, so pick one you have already added in Windows: under a language you have not added, Windows adds that language to the input list too, the input method appears twice, and the extra entry cannot be removed without installing that language. Setup preselects from the languages you have added; updates, including automatic ones, keep the earlier choice, and running the installer again changes it. For a silent install, pass `/TSFLANGUAGES=zh-CN`, `zh-TW` or `both`.
+3. Pre-releases have no Authenticode signature yet, so SmartScreen may warn about an unknown publisher. Choose **More info → Run anyway**. To check the file first, follow "How to verify" on the release page.
+4. Press <kbd>Win</kbd> + <kbd>Space</kbd> and switch to **Fcitx5**.
 
 The program is installed in `Program Files\Fcitx5`; your settings and dictionaries are in `%LOCALAPPDATA%\Fcitx5`.
 

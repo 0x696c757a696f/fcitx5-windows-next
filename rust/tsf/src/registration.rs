@@ -121,6 +121,110 @@ pub(super) fn unregister_profile_if_present(
     }
 }
 
+/// Every language the profile can be registered under: Simplified Chinese
+/// (China) and Traditional Chinese (Taiwan). Windows groups keyboards by
+/// language, and registering under a language the user has not added makes
+/// Windows add it as well, so Setup asks which of these to use.
+pub(super) const PROFILE_LANGUAGES: [u16; 2] = [LANG_ZH_CN, LANG_ZH_TW];
+
+/// `HKLM\Software\Fcitx5`, value `TsfLanguages`, written by Setup in the
+/// 64-bit view so the x64, x86 and ARM64 DLLs read the same choice.
+const PROFILE_LANGUAGES_KEY: PCWSTR = w!("Software\\Fcitx5");
+const PROFILE_LANGUAGES_VALUE: PCWSTR = w!("TsfLanguages");
+
+/// Reads the language choice. "zh-CN", "zh-TW" or both, separated by a comma
+/// or semicolon. Anything else, and no value at all (a portable copy, or an
+/// install from before the choice existed), keeps Simplified Chinese.
+pub(super) fn parse_profile_languages(value: &str) -> Vec<u16> {
+    let mut languages = Vec::with_capacity(PROFILE_LANGUAGES.len());
+    for item in value.split([',', ';']) {
+        let language = match item.trim() {
+            tag if tag.eq_ignore_ascii_case("zh-CN") => LANG_ZH_CN,
+            tag if tag.eq_ignore_ascii_case("zh-TW") => LANG_ZH_TW,
+            _ => continue,
+        };
+        if !languages.contains(&language) {
+            languages.push(language);
+        }
+    }
+    if languages.is_empty() {
+        languages.push(LANG_ZH_CN);
+    }
+    languages
+}
+
+fn chosen_profile_languages() -> Vec<u16> {
+    // The value is a few characters long; a longer one is not ours.
+    let mut buffer = [0u16; 64];
+    let mut bytes = std::mem::size_of_val(&buffer) as u32;
+    // SAFETY: Both names are NUL-terminated constants; buffer and bytes are
+    // live locals and bytes holds the buffer's size in bytes.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            PROFILE_LANGUAGES_KEY,
+            PROFILE_LANGUAGES_VALUE,
+            RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    };
+    if status.0 != 0 {
+        return parse_profile_languages("");
+    }
+    let length = (bytes as usize / 2).min(buffer.len());
+    let text = &buffer[..length];
+    let end = text
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(text.len());
+    parse_profile_languages(&String::from_utf16_lossy(&text[..end]))
+}
+
+fn register_language_profile(
+    profiles: &ITfInputProcessorProfileMgr,
+    language: u16,
+    module_path: &[u16],
+) -> Result<()> {
+    // SAFETY: All slices are valid UTF-16 buffers for the call; HKL(0) matches
+    // the former C++ registration's no-substitute keyboard layout behavior.
+    unsafe {
+        profiles.RegisterProfile(
+            &FCITX5_TEXT_SERVICE_CLSID,
+            language,
+            &FCITX5_LANGUAGE_PROFILE_GUID,
+            FCITX5_PROFILE_DISPLAY_NAME_W,
+            module_path,
+            0,
+            HKL(std::ptr::null_mut()),
+            0,
+            true,
+            0,
+        )?;
+    }
+    // Windows Settings shows the profile's MUI display name, falling back to
+    // the plain description above. The string table in tsf.rc holds the
+    // English, Simplified and Traditional Chinese names, so the language list
+    // follows the user's display language. Older hosts without this interface
+    // keep the plain description, so a failure here does not fail
+    // registration.
+    if let Ok(profiles_ex) = profiles.cast::<ITfInputProcessorProfilesEx>() {
+        // SAFETY: The interface is live, GUID pointers refer to immutable
+        // constants and module_path is a valid UTF-16 buffer for the call.
+        let _ = unsafe {
+            profiles_ex.SetLanguageProfileDisplayName(
+                &FCITX5_TEXT_SERVICE_CLSID,
+                language,
+                &FCITX5_LANGUAGE_PROFILE_GUID,
+                module_path,
+                IDS_FCITX5_PROFILE_DISPLAY_NAME,
+            )
+        };
+    }
+    Ok(())
+}
+
 pub(super) fn register_profiles() -> Result<()> {
     let module_path = current_module_path()?;
     // SAFETY: CoCreateInstance is called after COM initialization and requested
@@ -137,39 +241,18 @@ pub(super) fn register_profiles() -> Result<()> {
             return Err(result.into());
         }
     }
-    // SAFETY: All slices are valid UTF-16 buffers for the call; HKL(0) matches
-    // the former C++ registration's no-substitute keyboard layout behavior.
-    unsafe {
-        profiles.RegisterProfile(
-            &FCITX5_TEXT_SERVICE_CLSID,
-            LANG_ZH_CN,
-            &FCITX5_LANGUAGE_PROFILE_GUID,
-            FCITX5_PROFILE_DISPLAY_NAME_W,
-            &module_path,
-            0,
-            HKL(std::ptr::null_mut()),
-            0,
-            true,
-            0,
-        )?;
-    }
-    // Windows Settings shows the profile's MUI display name, falling back to
-    // the plain description above. The string table in tsf.rc holds the
-    // English and Simplified Chinese names, so the language list follows the
-    // user's display language. Older hosts without this interface keep the
-    // plain description, so a failure here does not fail registration.
-    if let Ok(profiles_ex) = profiles.cast::<ITfInputProcessorProfilesEx>() {
-        // SAFETY: The interface is live, GUID pointers refer to immutable
-        // constants and module_path is a valid UTF-16 buffer for the call.
-        let _ = unsafe {
-            profiles_ex.SetLanguageProfileDisplayName(
-                &FCITX5_TEXT_SERVICE_CLSID,
-                LANG_ZH_CN,
-                &FCITX5_LANGUAGE_PROFILE_GUID,
-                &module_path,
-                IDS_FCITX5_PROFILE_DISPLAY_NAME,
-            )
-        };
+    let chosen = chosen_profile_languages();
+    for language in PROFILE_LANGUAGES {
+        if chosen.contains(&language) {
+            register_language_profile(&profiles, language, &module_path)?;
+        } else {
+            // A language dropped from the choice leaves no entry behind.
+            let result =
+                unregister_profile_if_present(&profiles, language, &FCITX5_LANGUAGE_PROFILE_GUID);
+            if result.is_err() {
+                return Err(result.into());
+            }
+        }
     }
     // SAFETY: CoCreateInstance is called after COM initialization and requested
     // for the system TSF category manager interface.
@@ -231,6 +314,7 @@ pub(super) fn unregister_profiles() -> HRESULT {
     let mut result = S_OK;
     for (language, profile) in [
         (LANG_ZH_CN, &FCITX5_LANGUAGE_PROFILE_GUID),
+        (LANG_ZH_TW, &FCITX5_LANGUAGE_PROFILE_GUID),
         (LANG_EN_US, &FCITX5_OBSOLETE_EN_US_PROFILE_GUID),
         (LANG_ZH_CN, &FCITX5_OBSOLETE_RIME_PROFILE_GUID),
         (LANG_JA_JP, &FCITX5_OBSOLETE_JA_PROFILE_GUID),
@@ -274,20 +358,32 @@ pub(super) fn current_user_profile_status_impl() -> HRESULT {
             Ok(profiles) => profiles,
             Err(error) => return error.code(),
         };
-        // SAFETY: The interface is live and the identity pointers refer to
-        // immutable process-local constants. This call only reads the current
-        // user's enabled state; it does not change profile or language-list
-        // state.
-        match unsafe {
-            profiles.IsEnabledLanguageProfile(
-                &FCITX5_TEXT_SERVICE_CLSID,
-                LANG_ZH_CN,
-                &FCITX5_LANGUAGE_PROFILE_GUID,
-            )
-        } {
-            Ok(enabled) if enabled.as_bool() => S_OK,
-            Ok(_) => S_FALSE,
-            Err(error) => error.code(),
+        // The profile is on when the user has it under any of its languages.
+        // An error counts only when no language answered at all.
+        let mut answered = false;
+        let mut first_error = S_OK;
+        for language in PROFILE_LANGUAGES {
+            // SAFETY: The interface is live and the identity pointers refer to
+            // immutable process-local constants. This call only reads the
+            // current user's enabled state; it does not change profile or
+            // language-list state.
+            match unsafe {
+                profiles.IsEnabledLanguageProfile(
+                    &FCITX5_TEXT_SERVICE_CLSID,
+                    language,
+                    &FCITX5_LANGUAGE_PROFILE_GUID,
+                )
+            } {
+                Ok(enabled) if enabled.as_bool() => return S_OK,
+                Ok(_) => answered = true,
+                Err(error) if first_error.is_ok() => first_error = error.code(),
+                Err(_) => {}
+            }
+        }
+        if answered || first_error.is_ok() {
+            S_FALSE
+        } else {
+            first_error
         }
     })
 }

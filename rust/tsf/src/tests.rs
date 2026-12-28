@@ -913,3 +913,16 @@ fn arm64_windows_registers_the_forwarding_dll() {
     let x64 = r"C:\Fcitx5\tsf\x64\fcitx5-tsf.dll";
     assert_eq!(registered(x64), x64);
 }
+
+#[test]
+fn setup_language_choice_selects_profile_languages() {
+    let parse = registration::parse_profile_languages;
+    assert_eq!(parse("zh-CN"), [LANG_ZH_CN]);
+    assert_eq!(parse("zh-TW"), [LANG_ZH_TW]);
+    assert_eq!(parse("zh-CN,zh-TW"), [LANG_ZH_CN, LANG_ZH_TW]);
+    assert_eq!(parse(" zh-tw ; ZH-CN ; zh-TW"), [LANG_ZH_TW, LANG_ZH_CN]);
+    // No value or nothing known keeps the language of earlier versions.
+    assert_eq!(parse(""), [LANG_ZH_CN]);
+    assert_eq!(parse("ja-JP"), [LANG_ZH_CN]);
+    assert_eq!(registration::PROFILE_LANGUAGES, [LANG_ZH_CN, LANG_ZH_TW]);
+}

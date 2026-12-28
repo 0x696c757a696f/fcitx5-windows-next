@@ -111,6 +111,12 @@ Source: "{#StageDir}\data-pack.txt"; DestDir: "{app}"; Flags: ignoreversion; Aft
 Name: "{group}\Fcitx5 Settings"; Filename: "{app}\bin\fcitx5-config.exe"
 Name: "{autodesktop}\Fcitx5 Settings"; Filename: "{app}\bin\fcitx5-config.exe"; Tasks: desktopicon
 
+[Registry]
+; Which languages fcitx5-tsf.dll registers its keyboard under. Every DLL (x64,
+; x86, ARM64) reads this one value in the 64-bit view, and an update or repair
+; keeps it.
+Root: HKLM; Subkey: "Software\Fcitx5"; ValueType: string; ValueName: "TsfLanguages"; ValueData: "{code:TsfLanguagesValue}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
@@ -155,9 +161,129 @@ Type: filesandordirs; Name: "{app}\share"
 Type: filesandordirs; Name: "{app}\lib"
 
 [Code]
+const
+  TsfLanguageSimplified = 0;
+  TsfLanguageTraditional = 1;
+  TsfLanguageBoth = 2;
+  TsfLanguagesKey = 'Software\Fcitx5';
+  TsfProfileKey = 'SOFTWARE\Microsoft\CTF\TIP\{3A21B9E2-4F47-4C36-8BFA-91D7D3B3E901}\LanguageProfile\';
+
 var
   UpgradingExistingInstall: Boolean;
   ChangedDataAside: Boolean;
+  TsfLanguagePage: TInputOptionWizardPage;
+  TsfLanguageChoice: Integer;
+
+function TsfLanguageFromText(Text: String): Integer;
+var
+  HasSimplified, HasTraditional: Boolean;
+begin
+  Text := Lowercase(Trim(Text));
+  if Text = 'both' then
+  begin
+    Result := TsfLanguageBoth;
+    Exit;
+  end;
+  HasSimplified := Pos('zh-cn', Text) > 0;
+  HasTraditional := Pos('zh-tw', Text) > 0;
+  if HasSimplified and HasTraditional then
+    Result := TsfLanguageBoth
+  else if HasTraditional then
+    Result := TsfLanguageTraditional
+  else if HasSimplified then
+    Result := TsfLanguageSimplified
+  else
+    Result := -1;
+end;
+
+{ Whether the current user has a language in Windows: the tags in
+  Settings > Time & language > Language & region. }
+function UserHasLanguage(const Languages, Script, Region: String): Boolean;
+var
+  List: String;
+begin
+  List := #0 + Lowercase(Languages) + #0;
+  Result := (Pos(#0 + 'zh-' + Script + '-' + Region + #0, List) > 0) or
+    (Pos(#0 + 'zh-' + Region + #0, List) > 0);
+end;
+
+{ The choice to start from: /TSFLANGUAGES=zh-CN|zh-TW|both, then what this
+  computer already uses (a reinstall or update keeps it), then the Chinese the
+  user has added to Windows. }
+function InitialTsfLanguage(var HasSimplified, HasTraditional: Boolean): Integer;
+var
+  Value, Languages: String;
+  CnRegistered, TwRegistered: Boolean;
+begin
+  HasSimplified := False;
+  HasTraditional := False;
+  if RegQueryMultiStringValue(HKCU, 'Control Panel\International\User Profile', 'Languages',
+      Languages) then
+  begin
+    HasSimplified := UserHasLanguage(Languages, 'hans', 'cn');
+    HasTraditional := UserHasLanguage(Languages, 'hant', 'tw');
+  end;
+  Result := TsfLanguageFromText(ExpandConstant('{param:TSFLANGUAGES|}'));
+  if Result >= 0 then
+    Exit;
+  if RegQueryStringValue(HKLM, TsfLanguagesKey, 'TsfLanguages', Value) then
+  begin
+    Result := TsfLanguageFromText(Value);
+    if Result >= 0 then
+      Exit;
+  end;
+  { Versions before this choice registered under Simplified Chinese only. }
+  CnRegistered := RegKeyExists(HKLM, TsfProfileKey + '0x00000804');
+  TwRegistered := RegKeyExists(HKLM, TsfProfileKey + '0x00000404');
+  if CnRegistered and TwRegistered then
+    Result := TsfLanguageBoth
+  else if TwRegistered then
+    Result := TsfLanguageTraditional
+  else if CnRegistered then
+    Result := TsfLanguageSimplified
+  else if HasTraditional and not HasSimplified then
+    Result := TsfLanguageTraditional
+  else
+    Result := TsfLanguageSimplified;
+end;
+
+function AddedMark(const Added: Boolean): String;
+begin
+  if Added then
+    Result := '  (added in Windows)'
+  else
+    Result := '';
+end;
+
+procedure CreateTsfLanguagePage;
+var
+  HasSimplified, HasTraditional: Boolean;
+begin
+  TsfLanguageChoice := InitialTsfLanguage(HasSimplified, HasTraditional);
+  TsfLanguagePage := CreateInputOptionPage(wpSelectDir, 'Keyboard language',
+    'Which Chinese should Fcitx5 appear under?',
+    'Windows groups keyboards by language. Choose a language you have already added ' +
+    'in Windows: registering under one you have not added makes Windows add that ' +
+    'language too, Fcitx5 then appears twice, and the extra entry cannot be removed ' +
+    'without installing that language.',
+    True, False);
+  TsfLanguagePage.Add('Chinese (Simplified, China)' + AddedMark(HasSimplified));
+  TsfLanguagePage.Add('Chinese (Traditional, Taiwan)' + AddedMark(HasTraditional));
+  TsfLanguagePage.Add('Both (only if both languages are added)');
+  TsfLanguagePage.SelectedValueIndex := TsfLanguageChoice;
+end;
+
+function TsfLanguagesValue(Param: String): String;
+begin
+  if TsfLanguagePage <> nil then
+    TsfLanguageChoice := TsfLanguagePage.SelectedValueIndex;
+  case TsfLanguageChoice of
+    TsfLanguageTraditional: Result := 'zh-TW';
+    TsfLanguageBoth: Result := 'zh-CN,zh-TW';
+  else
+    Result := 'zh-CN';
+  end;
+end;
 
 function UpgradingExistingInstallCheck: Boolean;
 begin
@@ -320,7 +446,7 @@ var
   DataPackDownloadPage: TDownloadWizardPage;
   DataPackArchive: String;
 
-procedure InitializeWizard;
+procedure InitializeDataPackPage;
 begin
   DataPackDownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing),
     'Downloading the dictionaries and language data...', nil);
@@ -397,6 +523,14 @@ begin
   end;
 end;
 #endif
+
+procedure InitializeWizard;
+begin
+  CreateTsfLanguagePage;
+#ifdef OnlineInstaller
+  InitializeDataPackPage;
+#endif
+end;
 
 { Runs before the [Run] entries: puts the data in place, checks every file
   against data-pack.txt and links it into the new runtime generation. A

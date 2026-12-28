@@ -261,15 +261,51 @@ try {
     Remove-Item -LiteralPath $updateData -Recurse -Force -ErrorAction SilentlyContinue
   }
 
-  # Re-running the exact installer is the unattended repair path.
+  # Re-running the exact installer is the unattended repair path. It also
+  # changes the keyboard language with /TSFLANGUAGES and otherwise keeps it.
+  $profileKey = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{3A21B9E2-4F47-4C36-8BFA-91D7D3B3E901}\LanguageProfile'
+  $assertLanguages = {
+    param([string] $Expected)
+    $value = (Get-ItemProperty -LiteralPath 'HKLM:\Software\Fcitx5' -Name TsfLanguages `
+      -ErrorAction SilentlyContinue).TsfLanguages
+    if ($value -ne $Expected) { throw "TsfLanguages is '$value', expected '$Expected'." }
+    foreach ($language in @(@('zh-CN', '0x00000804'), @('zh-TW', '0x00000404'))) {
+      $wanted = $Expected.Split(',') -contains $language[0]
+      $present = Test-Path -LiteralPath (Join-Path $profileKey $language[1])
+      if ($wanted -ne $present) {
+        throw "The $($language[0]) keyboard is registered: $present, expected $wanted."
+      }
+    }
+  }
+  $installedLanguages = (Get-ItemProperty -LiteralPath 'HKLM:\Software\Fcitx5' `
+    -Name TsfLanguages -ErrorAction SilentlyContinue).TsfLanguages
+  if ($installedLanguages -notin @('zh-CN', 'zh-TW')) {
+    throw "Setup chose no keyboard language (found '$installedLanguages')."
+  }
+  & $assertLanguages $installedLanguages
+  Invoke-Checked (Join-Path $installRoot 'bin/fcitx5-control.exe') @('--shutdown')
+  Invoke-ElevatedChecked $installer ($setupArguments + '/TSFLANGUAGES=both')
+  & $assertLanguages 'zh-CN,zh-TW'
   Invoke-Checked (Join-Path $installRoot 'bin/fcitx5-control.exe') @('--shutdown')
   Invoke-ElevatedChecked $installer $setupArguments
+  & $assertLanguages 'zh-CN,zh-TW'
+  Invoke-Checked (Join-Path $installRoot 'bin/fcitx5-control.exe') @('--shutdown')
+  Invoke-ElevatedChecked $installer ($setupArguments + "/TSFLANGUAGES=$installedLanguages")
+  & $assertLanguages $installedLanguages
   Invoke-Checked $installedConfig `
     @('--config', (Join-Path $env:TEMP 'fcitx5-installer-smoke-missing.toml'), 'doctor')
   Invoke-ElevatedChecked (Join-Path $installRoot 'unins000.exe') `
     @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
   if (Test-Path -LiteralPath $installedConfig -PathType Leaf) {
     throw 'Uninstall left the installed Config artifact behind.'
+  }
+  if (Get-ItemProperty -LiteralPath 'HKLM:\Software\Fcitx5' -Name TsfLanguages -ErrorAction SilentlyContinue) {
+    throw 'Uninstall left the keyboard language choice behind.'
+  }
+  foreach ($language in @('0x00000804', '0x00000404')) {
+    if (Test-Path -LiteralPath (Join-Path $profileKey $language)) {
+      throw "Uninstall left the $language keyboard registered."
+    }
   }
 } finally {
   $resolvedInstallRoot = [IO.Path]::GetFullPath($installRoot)
