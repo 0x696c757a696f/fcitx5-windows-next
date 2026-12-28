@@ -22,10 +22,10 @@ pub const TEXT_2XL: f32 = 24.0;
 /// Headings and emphasized labels. Nothing in Settings is heavier.
 pub const WEIGHT_SEMIBOLD: u16 = 600;
 
-/// Corner radius scale in px.
+/// Corner radius scale in px. 8 is the largest: rounder corners read as
+/// decoration on a settings window.
 pub const RADIUS_MD: f32 = 6.0;
 pub const RADIUS_LG: f32 = 8.0;
-pub const RADIUS_XL: f32 = 12.0;
 
 /// Heights of interactive rows: comfortable pointer and touch targets.
 pub const NAV_ITEM_HEIGHT: i32 = 40;

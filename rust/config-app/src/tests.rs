@@ -65,7 +65,6 @@ fn candidate_page_size_control_is_not_scroll_visibility_guarded() {
         .expect("candidate page-size row should have a layout container");
     let page_size_row = &controls[row_start..page_size_label];
 
-    assert!(controls.contains("settings.candidate.page_size_hint"));
     assert!(!page_size_row.contains("CandidateLayoutMode::Scroll"));
     assert!(!page_size_row.contains(".visible_when"));
 }

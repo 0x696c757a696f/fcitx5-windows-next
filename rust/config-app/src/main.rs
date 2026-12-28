@@ -16,8 +16,8 @@ mod task_notice;
 #[cfg(windows)]
 mod update_reminder;
 use design::{
-    FORM_ROW_HEIGHT, NAV_ITEM_HEIGHT, RADIUS_LG, RADIUS_MD, RADIUS_XL, SPACE_2XS, SPACE_LG,
-    SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS, TITLEBAR_HEIGHT,
+    FORM_ROW_HEIGHT, NAV_ITEM_HEIGHT, RADIUS_LG, RADIUS_MD, SPACE_2XS, SPACE_LG, SPACE_MD,
+    SPACE_SM, SPACE_XL, SPACE_XS, TEXT_2XL, TEXT_BASE, TEXT_SM, TEXT_XS, TITLEBAR_HEIGHT,
     WEIGHT_SEMIBOLD,
 };
 use input_methods::{
@@ -252,7 +252,7 @@ fn windui_settings_card(body: WindUiElement) -> WindUiElement {
     WindUiElement::col()
         .width_match()
         .bg_role(WindUiRole::Surface)
-        .corner(RADIUS_XL)
+        .corner(RADIUS_LG)
         .border_role(WindUiRole::Border, 1)
         .padding(SPACE_LG)
         .spacing(SPACE_MD)
@@ -266,26 +266,19 @@ fn windui_settings_nav_item(
     selected: WindUiSignal<usize>,
     fcitx_pages: FcitxConfigPages,
 ) -> WindUiElement {
+    // A plain glyph: the row tint and the bar already mark the current page.
     let chip = |active: bool| {
-        WindUiElement::stack()
-            .size(24, 24)
-            .corner(RADIUS_MD)
-            .bg_role(if active {
-                WindUiRole::Accent
-            } else {
-                WindUiRole::Surface
-            })
-            .child(
-                WindUiElement::label(glyph)
-                    .font_family(ICON_FONT)
-                    .font_size(TEXT_SM)
-                    .fg_role(if active {
-                        WindUiRole::OnAccent
-                    } else {
-                        WindUiRole::TextMuted
-                    })
-                    .align(WindUiAlign::Center),
-            )
+        WindUiElement::stack().size(24, 24).child(
+            WindUiElement::label(glyph)
+                .font_family(ICON_FONT)
+                .font_size(TEXT_BASE)
+                .fg_role(if active {
+                    WindUiRole::Accent
+                } else {
+                    WindUiRole::TextMuted
+                })
+                .align(WindUiAlign::Center),
+        )
     };
 
     let on = WindUiElement::row()
@@ -358,23 +351,11 @@ fn windui_settings_nav_item(
         .child(indicator)
 }
 
-fn windui_settings_page_title(title: &str, subtitle: &str) -> WindUiElement {
-    WindUiElement::row()
-        .width_match()
-        .cross(WindUiAlign::Center)
-        .spacing(SPACE_SM)
-        .child(
-            WindUiElement::label(title)
-                .font_size(TEXT_2XL)
-                .font_weight(WEIGHT_SEMIBOLD)
-                .fg_role(WindUiRole::Text),
-        )
-        .child(
-            WindUiElement::label(subtitle)
-                .font_size(TEXT_SM)
-                .fg_role(WindUiRole::TextMuted)
-                .weight(1.0),
-        )
+fn windui_settings_page_title(title: &str) -> WindUiElement {
+    WindUiElement::label(title)
+        .font_size(TEXT_2XL)
+        .font_weight(WEIGHT_SEMIBOLD)
+        .fg_role(WindUiRole::Text)
 }
 
 fn windui_settings_root(
@@ -389,7 +370,6 @@ fn windui_settings_root(
     (fcitx_pages, rime_page, update_card): (FcitxConfigPages, RimePage, AppUpdateCard),
     locale: LocaleCatalog,
 ) -> WindUiElement {
-    candidate_status.set(locale.text("settings.candidate.draft_loaded"));
     let nav = windui_signal(0usize);
     let input_method_settings = windui_input_method_settings(
         candidate_adapter,
@@ -476,10 +456,7 @@ fn windui_settings_root(
             .width_match()
             .padding(SPACE_XL)
             .spacing(SPACE_XL)
-            .child(windui_settings_page_title(
-                &locale.text("nav.general"),
-                &locale.text("settings.input.subtitle"),
-            ))
+            .child(windui_settings_page_title(&locale.text("nav.general")))
             .child(input_method_settings),
     );
 
@@ -488,13 +465,15 @@ fn windui_settings_root(
             .width_match()
             .padding(SPACE_XL)
             .spacing(SPACE_XL)
-            .child(windui_settings_page_title(
-                &locale.text("nav.system"),
-                &locale.text("settings.system.subtitle"),
+            .child(windui_settings_page_title(&locale.text("nav.system")))
+            .child(windui_settings_card(
+                WindUiElement::col()
+                    .width_match()
+                    .spacing(SPACE_SM)
+                    .child(language_controls)
+                    .child(windui_mode_hint_settings(candidate_adapter, &locale))
+                    .child(windui_sign_in_startup_settings(&locale)),
             ))
-            .child(windui_settings_card(language_controls))
-            .child(windui_mode_hint_settings(candidate_adapter, &locale))
-            .child(windui_sign_in_startup_settings(&locale))
             .child(windui_excluded_apps_settings(&locale))
             .child(update_card.element(&locale)),
     );
@@ -504,10 +483,7 @@ fn windui_settings_root(
             .width_match()
             .padding(SPACE_XL)
             .spacing(SPACE_XL)
-            .child(windui_settings_page_title(
-                &locale.text("nav.appearance"),
-                &locale.text("settings.appearance.subtitle"),
-            ))
+            .child(windui_settings_page_title(&locale.text("nav.appearance")))
             .child(windui_settings_card(
                 WindUiElement::col()
                     .width_match()
@@ -526,9 +502,8 @@ fn windui_settings_root(
                     .child(windui_settings_section_title(
                         &locale.text("settings.theme.section"),
                     ))
-                    .child(WindUiElement::setting_row_desc(
+                    .child(WindUiElement::setting_row(
                         locale.text("appearance.mode"),
-                        locale.text("settings.appearance.mode_hint"),
                         windui_appearance_mode_controls(
                             candidate_adapter,
                             candidate_status,
@@ -537,7 +512,6 @@ fn windui_settings_root(
                     ))
                     .child(windui_settings_control_group(
                         locale.text("settings.theme.choice"),
-                        locale.text("settings.theme.choice_hint"),
                         appearance_preview::windui_theme_tiles(
                             candidate_adapter,
                             themes.clone(),
@@ -576,14 +550,12 @@ fn windui_settings_root(
                     .child(windui_settings_section_title(
                         &locale.text("settings.candidate.text_section"),
                     ))
-                    .child(WindUiElement::setting_row_desc(
+                    .child(WindUiElement::setting_row(
                         locale.text("settings.candidate.font"),
-                        locale.text("settings.candidate.font_hint"),
                         WindUiElement::dropdown(fonts.clone(), appearance.font).width(220),
                     ))
-                    .child(WindUiElement::setting_row_desc(
+                    .child(WindUiElement::setting_row(
                         locale.text("settings.candidate.font_size"),
-                        locale.text("settings.candidate.font_size_hint"),
                         WindUiElement::stepper(
                             appearance.font_size,
                             CANDIDATE_FONT_SIZE_RANGE.0,
@@ -591,9 +563,8 @@ fn windui_settings_root(
                             1.0,
                         ),
                     ))
-                    .child(WindUiElement::setting_row_desc(
+                    .child(WindUiElement::setting_row(
                         locale.text("settings.candidate.opacity"),
-                        locale.text("settings.candidate.opacity_hint"),
                         WindUiElement::slider(appearance.opacity).width(180),
                     )),
             )),
@@ -630,7 +601,11 @@ fn windui_settings_root(
                 .visible_when(move || fcitx_pages.is_open()),
         );
 
+    // The bar appears only while it has news: settings save as they change,
+    // so an idle "saved" line would be noise.
+    let has_status = move || !candidate_status.with(String::is_empty);
     let footer = WindUiElement::row()
+        .visible_when(has_status)
         .width_match()
         .height(54)
         .cross(WindUiAlign::Center)
@@ -671,7 +646,7 @@ fn windui_settings_root(
                 )
                 .child(content),
         )
-        .child(WindUiElement::divider())
+        .child(WindUiElement::divider().visible_when(has_status))
         .child(footer);
 
     WindUiElement::stack()
@@ -736,17 +711,15 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
         .width_match()
         .padding(SPACE_XL)
         .spacing(SPACE_LG)
-        .child(windui_settings_page_title(
-            &locale.text("nav.fcitx"),
-            &locale.text("settings.fcitx.subtitle"),
-        ))
+        .child(windui_settings_page_title(&locale.text("nav.fcitx")))
         .child(
             WindUiElement::row()
                 .width_match()
                 .bg_role(WindUiRole::Surface)
-                .corner(RADIUS_XL)
+                .corner(RADIUS_LG)
                 .border_role(WindUiRole::Border, 1)
-                .padding_xy(SPACE_LG, SPACE_MD)
+                .height(FORM_ROW_HEIGHT)
+                .padding_xy(SPACE_LG, 0)
                 .cross(WindUiAlign::Center)
                 .spacing(SPACE_MD)
                 .clickable()
@@ -755,30 +728,24 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
                     move |_| fcitx_pages.open(GLOBAL_URI.to_owned(), global_title.clone())
                 })
                 .child(
-                    WindUiElement::col()
-                        .weight(1.0)
-                        .spacing(SPACE_2XS)
-                        .child(
-                            WindUiElement::label(global_title.clone())
-                                .font_size(TEXT_SM)
-                                .font_weight(WEIGHT_SEMIBOLD)
-                                .fg_role(WindUiRole::Text),
-                        )
-                        .child(
-                            WindUiElement::label(locale.text("settings.fcitx.global_hint"))
-                                .font_size(TEXT_XS)
-                                .fg_role(WindUiRole::TextMuted),
-                        ),
+                    WindUiElement::label(global_title.clone())
+                        .font_size(TEXT_SM)
+                        .font_weight(WEIGHT_SEMIBOLD)
+                        .fg_role(WindUiRole::Text)
+                        .weight(1.0),
                 )
                 .child(windui_settings_chevron()),
         )
+        // Lists refresh when the page opens; reading again is only needed
+        // when the engine was not running then.
         .child(
             WindUiElement::row()
                 .width_match()
                 .cross(WindUiAlign::Center)
                 .spacing(SPACE_SM)
+                .visible_when(move || configurable.with(Vec::is_empty))
                 .child(
-                    WindUiElement::label(locale.text("settings.fcitx.addons_hint"))
+                    WindUiElement::label_signal(empty)
                         .font_size(TEXT_XS)
                         .fg_role(WindUiRole::TextMuted)
                         .weight(1.0),
@@ -790,12 +757,6 @@ fn windui_fcitx_page(fcitx_pages: FcitxConfigPages, locale: &LocaleCatalog) -> W
                         .neutral()
                         .on_click(move |_| fcitx_pages.refresh_lists()),
                 ),
-        )
-        .child(
-            WindUiElement::label_signal(empty)
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted)
-                .visible_when(move || configurable.with(Vec::is_empty)),
         );
     for (categories, title_key) in FCITX_ADDON_GROUPS {
         let group = configurable.map(move |addons| {

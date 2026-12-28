@@ -297,21 +297,15 @@ pub(super) fn config_core_candidate_page_size_button(
 
 pub(super) fn windui_settings_control_group(
     label: String,
-    description: String,
     controls: WindUiElement,
 ) -> WindUiElement {
     WindUiElement::col()
         .width_match()
-        .spacing(SPACE_XS)
+        .spacing(SPACE_SM)
         .child(
             WindUiElement::label(label)
                 .font_size(TEXT_SM)
                 .font_weight(WEIGHT_SEMIBOLD),
-        )
-        .child(
-            WindUiElement::label(description)
-                .font_size(TEXT_XS)
-                .fg_role(WindUiRole::TextMuted),
         )
         .child(controls)
 }
@@ -414,18 +408,16 @@ pub(super) fn windui_config_core_candidate_layout_controls(
                 )
                 .child(reset),
         )
-        .child(WindUiElement::setting_row_desc(
+        .child(WindUiElement::setting_row(
             locale.text("candidate.layout"),
-            locale.text("settings.candidate.layout_hint"),
             modes,
         ))
         .child(
             WindUiElement::col()
                 .width_match()
                 .visible_when(move || mode.get() == CandidateLayoutMode::Scroll)
-                .child(WindUiElement::setting_row_desc(
+                .child(WindUiElement::setting_row(
                     locale.text("settings.candidate.scroll_direction"),
-                    locale.text("settings.candidate.scroll_direction_hint"),
                     scroll_directions,
                 )),
         )
@@ -433,18 +425,16 @@ pub(super) fn windui_config_core_candidate_layout_controls(
             WindUiElement::col()
                 .width_match()
                 .visible_when(move || mode.get() == CandidateLayoutMode::VerticalText)
-                .child(WindUiElement::setting_row_desc(
+                .child(WindUiElement::setting_row(
                     locale.text("settings.candidate.column_direction"),
-                    locale.text("settings.candidate.column_direction_hint"),
                     vertical_text_columns,
                 )),
         )
         .child(
             WindUiElement::col()
                 .width_match()
-                .child(WindUiElement::setting_row_desc(
+                .child(WindUiElement::setting_row(
                     locale.text("candidate.page_size"),
-                    locale.text("settings.candidate.page_size_hint"),
                     page_sizes,
                 )),
         )

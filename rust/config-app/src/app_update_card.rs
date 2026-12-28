@@ -302,9 +302,8 @@ impl AppUpdateCard {
                             self.start(Operation::Set("automatic", value), None)
                         }),
                 ))
-                .child(WindUiElement::setting_row_desc(
+                .child(WindUiElement::setting_row(
                     locale.text("update.prereleases"),
-                    locale.text("update.prereleases_hint"),
                     WindUiElement::switch(self.prereleases)
                         .enabled_when(idle)
                         .on_switch_change(move |_, value| {

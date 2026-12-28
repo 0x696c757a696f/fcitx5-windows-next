@@ -30,6 +30,7 @@ impl RimePage {
             .width_match()
             .cross(WindUiAlign::Center)
             .spacing(SPACE_SM)
+            .visible_when(move || !ready() || !self.status.with(String::is_empty))
             .child(
                 WindUiElement::label_signal(self.status)
                     .font_size(TEXT_XS)
@@ -264,15 +265,12 @@ impl RimePage {
                                 .max_lines(1),
                         )
                         .child(
-                            WindUiElement::label(format!(
-                                "{} · {}",
-                                locale.text(recipe.summary_key),
-                                recipe.repository
-                            ))
-                            .font_size(TEXT_XS)
-                            .fg_role(WindUiRole::TextMuted)
-                            .max_lines(1)
-                            .truncate(WindUiTruncate::End),
+                            WindUiElement::label(locale.text(recipe.summary_key))
+                                .font_size(TEXT_XS)
+                                .fg_role(WindUiRole::TextMuted)
+                                .max_lines(1)
+                                .truncate(WindUiTruncate::End)
+                                .tooltip(recipe.repository),
                         ),
                 )
                 .child(
@@ -303,12 +301,6 @@ impl RimePage {
                 .child(windui_settings_section_title(
                     &locale.text("rime.plum.section"),
                 ))
-                .child(
-                    WindUiElement::label(locale.text("rime.plum.hint"))
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .width_match(),
-                )
                 .child(recipes)
                 .child(WindUiElement::collapsible(
                     locale.text("rime.plum.more"),
@@ -349,10 +341,7 @@ impl RimePage {
                 .width_match()
                 .padding(SPACE_XL)
                 .spacing(SPACE_LG)
-                .child(windui_settings_page_title(
-                    &locale.text("nav.rime"),
-                    &locale.text("rime.subtitle"),
-                ))
+                .child(windui_settings_page_title(&locale.text("nav.rime")))
                 .child(status)
                 .child(schemes_card)
                 .child(plum_card)
@@ -390,15 +379,12 @@ impl RimePage {
                             .max_lines(1),
                     )
                     .child(
-                        WindUiElement::label(format!(
-                            "{} · {}",
-                            locale.text(file.summary_key),
-                            file.file_name
-                        ))
-                        .font_size(TEXT_XS)
-                        .fg_role(WindUiRole::TextMuted)
-                        .max_lines(1)
-                        .truncate(WindUiTruncate::Middle),
+                        WindUiElement::label(locale.text(file.summary_key))
+                            .font_size(TEXT_XS)
+                            .fg_role(WindUiRole::TextMuted)
+                            .max_lines(1)
+                            .truncate(WindUiTruncate::End)
+                            .tooltip(file.file_name),
                     ),
             )
             .child(
