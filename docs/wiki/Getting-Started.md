@@ -52,6 +52,6 @@ Everything is on the **Appearance** page, and the preview at its top follows eac
 
 The input area of the taskbar shows the current state: the first character of the scheme or input method name (白 for 白霜拼音, 拼 for Pinyin, あ, 한), and A for English. An input method or Rime scheme that brings its own icon shows that icon instead. The icon is drawn for the scaling of the display the taskbar is on.
 
-- Click the icon to switch between Chinese and English. Right-click it to change the Rime scheme, redeploy, sync or open Settings.
+- Click the icon to switch between Chinese and English. Right-click it to change the Rime scheme, redeploy, sync, restart the input method or open Settings. If typing gets stuck, try **Restart input method** first.
 - Hover over it to see the name of the input method and scheme.
 - After you switch mode or scheme with a key or the menu, a small hint appears beside the caret for about a second, reading A or the scheme name. It does not appear when you switch windows. Turn it off under **Settings → General → Switch hint** if you do not want it.
