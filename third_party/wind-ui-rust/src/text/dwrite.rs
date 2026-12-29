@@ -193,6 +193,74 @@ pub(crate) fn apply_private_use(puf: &PrivateUseFont, layout: &IDWriteTextLayout
 /// 彩色 emoji 字体族（Windows 自带）。
 const EMOJI_FAMILY: &str = "Segoe UI Emoji";
 
+/// 随应用分发的补充 emoji 字体：文件路径 + 文件内部的家族名，见 [`register_emoji_fallback_font`]。
+struct BundledEmoji {
+    path: String,
+    family: String,
+    /// 首次用到时才加载。外层 `None` = 尚未加载；内层 `None` = 加载失败。
+    loaded: Option<Option<(PrivateUseFont, FontCoverage)>>,
+}
+
+thread_local! {
+    /// [`EMOJI_FAMILY`] 的字形覆盖表，首次用到时查一次。外层 `None` = 尚未查；
+    /// 内层 `None` = 本机没有这款字体。
+    static EMOJI_COVERAGE: RefCell<Option<Option<FontCoverage>>> = const { RefCell::new(None) };
+    static BUNDLED_EMOJI: RefCell<Option<BundledEmoji>> = const { RefCell::new(None) };
+}
+
+/// 注册**补充 emoji 字体**：系统 emoji 字体（Segoe UI Emoji）没有的 emoji 改用它画。
+///
+/// 旧版 Windows 的 Segoe UI Emoji 停在较早的 Emoji 版本（Windows 10 到 Emoji 12），
+/// 之后的 emoji 在系统里没有任何字体，画成方框。应用可以随包带一款 COLR 彩色字体补上。
+///
+/// 只记下路径：字体在第一次遇到系统字体没有的 emoji 时才加载，用不到就不占内存。
+/// 在本线程上生效，须在 UI 线程上调用。`family` 是字体文件内部的家族名。
+pub fn register_emoji_fallback_font(path: &str, family: &str) {
+    BUNDLED_EMOJI.with(|cell| {
+        *cell.borrow_mut() = Some(BundledEmoji {
+            path: path.to_string(),
+            family: family.to_string(),
+            loaded: None,
+        })
+    });
+}
+
+fn system_emoji_has(cp: u32) -> bool {
+    char::from_u32(cp).is_some_and(|c| {
+        EMOJI_COVERAGE.with(|cell| {
+            cell.borrow_mut()
+                .get_or_insert_with(|| font_coverage(EMOJI_FAMILY))
+                .as_ref()
+                .is_some_and(|coverage| coverage.contains(c))
+        })
+    })
+}
+
+/// 补充 emoji 字体（加载好的字体集）——仅当它有 `cp` 时。
+fn bundled_emoji_for(cp: u32) -> Option<PrivateUseFont> {
+    let c = char::from_u32(cp)?;
+    BUNDLED_EMOJI.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        let bundled = cell.as_mut()?;
+        let loaded = bundled.loaded.get_or_insert_with(|| {
+            let font = build_private_use_font(&bundled.path, &bundled.family).ok()?;
+            let coverage = collection_coverage(
+                &font.collection.cast().ok()?,
+                &ResolvedFamily {
+                    family: bundled.family.clone(),
+                    weight: crate::text::WEIGHT_NORMAL,
+                    italic: false,
+                },
+            )?;
+            Some((font, coverage))
+        });
+        loaded
+            .as_ref()
+            .filter(|(_, coverage)| coverage.contains(c))
+            .map(|(font, _)| font.clone())
+    })
+}
+
 /// 扫描 UTF-16 序列，返回**显式要求 emoji 呈现**的序列段 `[(起始下标, 码元长度)]`。
 ///
 /// 基字符本身是普通字符时，DirectWrite 会让主字体接下它：键帽 `1️⃣`
@@ -204,10 +272,18 @@ const EMOJI_FAMILY: &str = "Segoe UI Emoji";
 /// - 任意字符后随 U+FE0F（emoji 变体选择符），其后可再带 U+20E3；
 /// - `0-9`、`#`、`*` 后直接跟 U+20E3（不带 U+FE0F 的键帽）；
 /// - 以上序列后随的 U+200D（ZWJ）连接部分，以及肤色修饰符，一并归入，
-///   免得在字体边界上把组合 emoji 拆开。
+///   免得在字体边界上把组合 emoji 拆开；
+/// - 辅助平面 emoji 区（U+1F000–U+1FAFF）里 `in_emoji_font` 认可的字符，带上同样的后随部分。
+///   系统回退表跟不上 emoji 字体的更新：Windows 24H2 的 Segoe UI Emoji 已有
+///   Emoji 16 的字形，回退表却还不把这些码位交给它，画成方框。
 ///
-/// 下标/长度以 **UTF-16 码元** 计，可直接用作 `DWRITE_TEXT_RANGE`；相邻段合并。
-fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
+/// 下标/长度以 **UTF-16 码元** 计，可直接用作 `DWRITE_TEXT_RANGE`；第三项是段首的基字符，
+/// 调用方按它选字体。相邻段在 `same_font` 认为两段基字符用同一款字体时合并。
+fn emoji_sequence_runs(
+    wide: &[u16],
+    in_emoji_font: &dyn Fn(u32) -> bool,
+    same_font: &dyn Fn(u32, u32) -> bool,
+) -> Vec<(usize, usize, u32)> {
     // 按码位切分：(起始码元下标, 码位)。孤立代理按单码元原样保留。
     let mut points: Vec<(usize, u32)> = Vec::with_capacity(wide.len());
     let mut i = 0usize;
@@ -231,12 +307,14 @@ fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
     let is_keycap_base = |cp: u32| matches!(cp, 0x30..=0x39 | 0x23 | 0x2A);
     let is_skin_tone = |cp: u32| (0x1F3FB..=0x1F3FF).contains(&cp);
 
-    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut runs: Vec<(usize, usize, u32)> = Vec::new();
     let mut k = 0usize;
     while k < points.len() {
         let base = points[k].1;
         let next = cp_at(k + 1);
-        let starts = next == Some(0xFE0F) || (is_keycap_base(base) && next == Some(0x20E3));
+        let starts = next == Some(0xFE0F)
+            || (is_keycap_base(base) && next == Some(0x20E3))
+            || ((0x1F000..=0x1FAFF).contains(&base) && !is_skin_tone(base) && in_emoji_font(base));
         if !starts || base == 0xFE0F || base == 0x200D {
             k += 1;
             continue;
@@ -259,30 +337,52 @@ fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
         }
         let (start, end) = (unit_at(k), unit_at(j));
         match runs.last_mut() {
-            Some(last) if last.0 + last.1 == start => last.1 = end - last.0,
-            _ => runs.push((start, end - start)),
+            Some(last) if last.0 + last.1 == start && same_font(last.2, base) => {
+                last.1 = end - last.0
+            }
+            _ => runs.push((start, end - start, base)),
         }
         k = j;
     }
     runs
 }
 
-/// 把 `layout` 中显式要求 emoji 呈现的序列切到 emoji 字体，见 [`emoji_sequence_runs`]。
+/// 把 `layout` 中的 emoji 序列切到 emoji 字体，见 [`emoji_sequence_runs`]。
 ///
-/// 只改家族名、不改字体集：emoji 字体是系统字体。它缺的字形仍走 DirectWrite 的系统回退。
+/// 系统 emoji 字体有基字符时用它（只改家族名，缺的字形仍走系统回退）；没有而补充字体
+/// （[`register_emoji_fallback_font`]）有时，改用补充字体的字体集。
 pub(crate) fn apply_emoji_presentation(layout: &IDWriteTextLayout, text_w: &[u16]) {
-    let runs = emoji_sequence_runs(text_w);
-    if runs.is_empty() {
+    // 码元里没有代理对也没有 U+FE0F / U+20E3 就不可能有 emoji 序列：免去热路径的逐字扫描。
+    if !text_w
+        .iter()
+        .any(|&u| (0xD800..=0xDBFF).contains(&u) || u == 0xFE0F || u == 0x20E3)
+    {
         return;
     }
-    let family = wide_nul(EMOJI_FAMILY);
-    for (start, len) in runs {
+    let runs = emoji_sequence_runs(
+        text_w,
+        &|cp| system_emoji_has(cp) || bundled_emoji_for(cp).is_some(),
+        &|a, b| system_emoji_has(a) == system_emoji_has(b),
+    );
+    let system_family = wide_nul(EMOJI_FAMILY);
+    for (start, len, base) in runs {
         let range = DWRITE_TEXT_RANGE {
             startPosition: start as u32,
             length: len as u32,
         };
+        let bundled = (!system_emoji_has(base))
+            .then(|| bundled_emoji_for(base))
+            .flatten();
         unsafe {
-            let _ = layout.SetFontFamilyName(PCWSTR(family.as_ptr()), range);
+            match bundled {
+                Some(font) => {
+                    let _ = layout.SetFontCollection(&font.collection, range);
+                    let _ = layout.SetFontFamilyName(PCWSTR(font.family.as_ptr()), range);
+                }
+                None => {
+                    let _ = layout.SetFontFamilyName(PCWSTR(system_family.as_ptr()), range);
+                }
+            }
         }
     }
 }
@@ -599,10 +699,14 @@ pub fn font_coverage(name: &str) -> Option<FontCoverage> {
     let factory: IDWriteFactory =
         unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }.ok()?;
     let r = resolve_family(&factory, name)?;
+    let mut coll: Option<IDWriteFontCollection> = None;
+    unsafe { factory.GetSystemFontCollection(&mut coll, false) }.ok()?;
+    collection_coverage(&coll?, &r)
+}
+
+/// `coll` 里 `r` 那一款字体的覆盖表；见 [`font_coverage`]。
+fn collection_coverage(coll: &IDWriteFontCollection, r: &ResolvedFamily) -> Option<FontCoverage> {
     unsafe {
-        let mut coll: Option<IDWriteFontCollection> = None;
-        factory.GetSystemFontCollection(&mut coll, false).ok()?;
-        let coll = coll?;
         let fam_w = wide_nul(&r.family);
         let mut index = 0u32;
         let mut exists = FALSE;
@@ -1514,7 +1618,39 @@ mod emoji_sequence_runs_tests {
     use super::emoji_sequence_runs;
 
     fn runs(s: &str) -> Vec<(usize, usize)> {
-        emoji_sequence_runs(&s.encode_utf16().collect::<Vec<u16>>())
+        emoji_sequence_runs(
+            &s.encode_utf16().collect::<Vec<u16>>(),
+            &|_| false,
+            &|_, _| true,
+        )
+        .into_iter()
+        .map(|(start, len, _)| (start, len))
+        .collect()
+    }
+
+    /// 假装 emoji 字体有 U+1FAE9 与 U+1F9D1，没有 U+1FAFF。
+    fn runs_with_font(s: &str) -> Vec<(usize, usize)> {
+        emoji_sequence_runs(
+            &s.encode_utf16().collect::<Vec<u16>>(),
+            &|cp| matches!(cp, 0x1FAE9 | 0x1F9D1),
+            &|_, _| true,
+        )
+        .into_iter()
+        .map(|(start, len, _)| (start, len))
+        .collect()
+    }
+
+    /// emoji 字体里有的辅助平面 emoji，不带 U+FE0F 也整段归它；字体没有的不动。
+    #[test]
+    fn emoji_the_font_has_go_to_it_without_a_selector() {
+        assert_eq!(runs_with_font("a\u{1FAE9}b"), vec![(1, 2)]);
+        assert_eq!(runs_with_font("\u{1FAFF}"), vec![]);
+        assert_eq!(runs("\u{1FAE9}"), vec![]);
+        // 肤色与 ZWJ 连接部分随基字符一起走，不在字体边界上拆开。
+        assert_eq!(
+            runs_with_font("\u{1F9D1}\u{1F3FD}\u{200D}\u{1F4BB}"),
+            vec![(0, 7)]
+        );
     }
 
     /// 键帽整段归 emoji 字体，带不带 U+FE0F 都算。

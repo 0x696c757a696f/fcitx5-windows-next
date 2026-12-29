@@ -729,6 +729,25 @@ fn post_exe_command_line() -> Vec<u16> {
     out
 }
 
+/// Family name inside the bundled emoji font (`share/fonts/Twemoji.Mozilla.ttf`).
+const BUNDLED_EMOJI_FAMILY: &str = "Twemoji Mozilla";
+
+/// Older Windows has emoji its own emoji font lacks (Windows 10 stops at
+/// Emoji 12, so candidates such as 🫴 drew as boxes). The package carries a
+/// color emoji font for those; it is loaded only once such an emoji shows up.
+fn register_bundled_emoji_font() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(root) = exe.parent().and_then(std::path::Path::parent) else {
+        return;
+    };
+    let font = root.join("share").join("fonts").join("Twemoji.Mozilla.ttf");
+    if let Some(path) = font.to_str().filter(|_| font.is_file()) {
+        windui::text::register_emoji_fallback_font(path, BUNDLED_EMOJI_FAMILY);
+    }
+}
+
 fn main() -> std::process::ExitCode {
     enable_dpi_awareness();
     let arguments = post_exe_command_line();
@@ -747,6 +766,7 @@ fn main() -> std::process::ExitCode {
             run_candidate_selection_test(&parsed, &candidate_peer) as u8,
         );
     }
+    register_bundled_emoji_font();
     let interaction_self_test = parsed.interaction_self_test != 0;
     let candidate_ux_self_test = parsed.candidate_ux_self_test != 0;
     let interaction_mode = parsed.demo != 0 || interaction_self_test || candidate_ux_self_test;

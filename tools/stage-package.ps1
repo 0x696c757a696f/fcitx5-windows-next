@@ -224,6 +224,10 @@ Get-ChildItem -LiteralPath $root -Recurse -File |
 Copy-Item -Path (Join-Path $repoRoot 'locales/*') -Destination (Join-Path $bin 'locales')
 Copy-Item -Path (Join-Path $repoRoot 'resources/themes/*') `
   -Destination (Join-Path $root 'themes') -Recurse
+# Color emoji for what the system emoji font lacks (Windows 10 stops at
+# Emoji 12); the candidate window loads it only when such an emoji shows up.
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'share/fonts') | Out-Null
+Copy-Item -Path (Join-Path $repoRoot 'resources/fonts/*') -Destination (Join-Path $root 'share/fonts')
 Copy-Item -LiteralPath (Join-Path $repoRoot 'security/trusted-keys.template.json') `
   -Destination (Join-Path $root 'security/trusted-keys.json')
 [IO.Directory]::CreateDirectory((Join-Path $outRoot 'release-tools')) | Out-Null

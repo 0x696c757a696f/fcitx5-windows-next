@@ -136,6 +136,9 @@ try {
     (Join-Path $patchDir 'windui-toast-inset-and-wrap-height.patch'),
     # Keycap (1️⃣) and other U+FE0F emoji sequences go to Segoe UI Emoji as a
     # whole, instead of a digit in the main font plus an empty keycap box.
+    # Supplementary-plane emoji that Segoe UI Emoji has go to it directly (the
+    # system fallback lags the font), and register_emoji_fallback_font adds a
+    # bundled color font for emoji the system font lacks (Windows 10).
     (Join-Path $patchDir 'windui-emoji-presentation-sequences.patch')
   )
   foreach ($patch in $patches) {
