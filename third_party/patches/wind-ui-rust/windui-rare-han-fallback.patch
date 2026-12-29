@@ -1,7 +1,7 @@
-diff --git a/src/platform/win32/d2d.rs b/src/platform/win32/d2d.rs
+diff --git a/third_party/wind-ui-rust/src/platform/win32/d2d.rs b/third_party/wind-ui-rust/src/platform/win32/d2d.rs
 index 26fa6b20..e7f1c56e 100644
---- a/src/platform/win32/d2d.rs
-+++ b/src/platform/win32/d2d.rs
+--- a/third_party/wind-ui-rust/src/platform/win32/d2d.rs
++++ b/third_party/wind-ui-rust/src/platform/win32/d2d.rs
 @@ -60,8 +60,8 @@ use super::{AppHandler, WinRenderBackend};
  use crate::geometry::{Color, Size};
  use crate::render::{Canvas, Gradient, Paint, RenderTarget};
@@ -21,10 +21,10 @@ index 26fa6b20..e7f1c56e 100644
          // 防无界增长（文本输入/计数器等动态文字）：超阈值整体清空重建。
          if self.layout_cache.len() > 512 {
              self.layout_cache.clear();
-diff --git a/src/text/dwrite.rs b/src/text/dwrite.rs
-index cae34c5b..e3a6d9d9 100644
---- a/src/text/dwrite.rs
-+++ b/src/text/dwrite.rs
+diff --git a/third_party/wind-ui-rust/src/text/dwrite.rs b/third_party/wind-ui-rust/src/text/dwrite.rs
+index cae34c5b..bcc03c25 100644
+--- a/third_party/wind-ui-rust/src/text/dwrite.rs
++++ b/third_party/wind-ui-rust/src/text/dwrite.rs
 @@ -26,14 +26,14 @@ use windows::Win32::Foundation::{COLORREF, DWRITE_E_NOCOLOR, ERROR_INSUFFICIENT_
  use windows::Win32::Graphics::DirectWrite::{
      DWriteCreateFactory, IDWriteBitmapRenderTarget, IDWriteFactory, IDWriteFactory2,
@@ -160,37 +160,124 @@ index cae34c5b..e3a6d9d9 100644
          Some(layout)
      }
  
-@@ -2136,3 +2234,58 @@ mod short_subpixmap_tests {
+@@ -2136,3 +2234,149 @@ mod short_subpixmap_tests {
          }
      }
  }
 +
 +/// 生僻字回退的实机检查：需要本机装有 [`RARE_HAN_FAMILIES`] 里的全字库字体，
 +/// 所以默认不跑（`cargo test -p windui rare_han -- --ignored`）。
++///
++/// 判据是排版结果里的字形号：0 号字形（`.notdef`）就是画出来的方框。
 +#[cfg(test)]
 +mod rare_han_fallback_tests {
-+    use super::{Color, DWriteEngine, Rect};
-+    use crate::spec::Align;
-+    use crate::text::{TextEngine, TextStyle};
-+    use tiny_skia::Pixmap;
++    use super::*;
++    use std::cell::Cell;
++    use windows::core::implement;
 +
-+    fn render(eng: &mut DWriteEngine, text: &str) -> Pixmap {
-+        let mut pixmap = Pixmap::new(64, 48).unwrap();
-+        pixmap.fill(tiny_skia::Color::WHITE);
++    /// 只记下最小字形号的渲染回调：出现 0 号字形即有方框。
++    #[implement(IDWriteTextRenderer)]
++    struct GlyphProbe {
++        min_glyph: std::rc::Rc<Cell<u16>>,
++    }
++
++    #[allow(non_snake_case)]
++    impl IDWriteTextRenderer_Impl for GlyphProbe_Impl {
++        fn DrawGlyphRun(
++            &self,
++            _ctx: *const c_void,
++            _x: f32,
++            _y: f32,
++            _mode: DWRITE_MEASURING_MODE,
++            glyphrun: *const DWRITE_GLYPH_RUN,
++            _desc: *const DWRITE_GLYPH_RUN_DESCRIPTION,
++            _effect: Ref<'_, IUnknown>,
++        ) -> Result<()> {
++            let run = unsafe { &*glyphrun };
++            let glyphs =
++                unsafe { std::slice::from_raw_parts(run.glyphIndices, run.glyphCount as usize) };
++            for &glyph in glyphs {
++                self.min_glyph.set(self.min_glyph.get().min(glyph));
++            }
++            Ok(())
++        }
++        fn DrawUnderline(
++            &self,
++            _ctx: *const c_void,
++            _x: f32,
++            _y: f32,
++            _underline: *const DWRITE_UNDERLINE,
++            _effect: Ref<'_, IUnknown>,
++        ) -> Result<()> {
++            Ok(())
++        }
++        fn DrawStrikethrough(
++            &self,
++            _ctx: *const c_void,
++            _x: f32,
++            _y: f32,
++            _strikethrough: *const DWRITE_STRIKETHROUGH,
++            _effect: Ref<'_, IUnknown>,
++        ) -> Result<()> {
++            Ok(())
++        }
++        fn DrawInlineObject(
++            &self,
++            _ctx: *const c_void,
++            _x: f32,
++            _y: f32,
++            _inlineobject: Ref<'_, IDWriteInlineObject>,
++            _issideways: BOOL,
++            _isrtl: BOOL,
++            _effect: Ref<'_, IUnknown>,
++        ) -> Result<()> {
++            Ok(())
++        }
++    }
++
++    #[allow(non_snake_case)]
++    impl IDWritePixelSnapping_Impl for GlyphProbe_Impl {
++        fn IsPixelSnappingDisabled(&self, _ctx: *const c_void) -> Result<BOOL> {
++            Ok(FALSE)
++        }
++        fn GetCurrentTransform(
++            &self,
++            _ctx: *const c_void,
++            transform: *mut DWRITE_MATRIX,
++        ) -> Result<()> {
++            if !transform.is_null() {
++                unsafe {
++                    *transform = DWRITE_MATRIX {
++                        m11: 1.0,
++                        m12: 0.0,
++                        m21: 0.0,
++                        m22: 1.0,
++                        dx: 0.0,
++                        dy: 0.0,
++                    };
++                }
++            }
++            Ok(())
++        }
++        fn GetPixelsPerDip(&self, _ctx: *const c_void) -> Result<f32> {
++            Ok(1.0)
++        }
++    }
++
++    /// `text` 排版后有没有画成方框的字。
++    fn has_box(eng: &mut DWriteEngine, text: &str) -> bool {
 +        let ts = TextStyle {
 +            family: Some("Microsoft YaHei UI".into()),
-+            ..TextStyle::new(28.0)
++            ..TextStyle::new(20.0)
 +        };
-+        eng.draw(
-+            &mut pixmap,
-+            text,
-+            Rect::new(4, 4, 56, 40),
-+            Color::BLACK,
-+            Align::Start,
-+            &ts,
-+            None,
-+        );
-+        pixmap
++        let layout = eng.layout(text, &ts, 20.0, 400.0).expect("layout");
++        let min_glyph = std::rc::Rc::new(Cell::new(u16::MAX));
++        let probe: IDWriteTextRenderer = GlyphProbe {
++            min_glyph: min_glyph.clone(),
++        }
++        .into();
++        unsafe { layout.Draw(None, &probe, 0.0, 0.0).expect("draw") };
++        min_glyph.get() == 0
 +    }
 +
 +    #[test]
@@ -198,8 +285,8 @@ index cae34c5b..e3a6d9d9 100644
 +    fn rare_han_characters_are_not_boxes() {
 +        let mut eng = DWriteEngine::new();
 +        eng.set_scale(1.0);
-+        // 非字符码位：没有任何字体有它，画出来就是主字体的方框。
-+        let missing = render(&mut eng, "\u{2FFFE}");
++        assert!(has_box(&mut eng, "\u{2FFFE}"), "前提：非字符码位应画成方框");
++        let mut boxes = Vec::new();
 +        for (block, ch) in [
 +            ("B", '\u{20000}'),
 +            ("C", '\u{2A700}'),
@@ -208,14 +295,18 @@ index cae34c5b..e3a6d9d9 100644
 +            ("F", '\u{2CEB0}'),
 +            ("G", '\u{30000}'),
 +            ("H", '\u{31350}'),
++            ("I", '\u{2EBF0}'),
 +        ] {
-+            let drawn = render(&mut eng, &ch.to_string());
-+            assert_ne!(
-+                drawn.data(),
-+                missing.data(),
-+                "扩展 {block} 区 U+{:X} 画成了方框",
-+                ch as u32
++            let boxed = has_box(&mut eng, &ch.to_string());
++            println!(
++                "扩展 {block} 区 U+{:X}: {}",
++                ch as u32,
++                if boxed { "方框" } else { "有字形" }
 +            );
++            if boxed {
++                boxes.push(block);
++            }
 +        }
++        assert!(boxes.is_empty(), "画成方框的区：{boxes:?}");
 +    }
 +}
