@@ -136,11 +136,7 @@ try {
     (Join-Path $patchDir 'windui-toast-inset-and-wrap-height.patch'),
     # Keycap (1️⃣) and other U+FE0F emoji sequences go to Segoe UI Emoji as a
     # whole, instead of a digit in the main font plus an empty keycap box.
-    (Join-Path $patchDir 'windui-emoji-presentation-sequences.patch'),
-    # Han characters past Extension B go to an installed full-coverage font
-    # (Plangothic, TH-Tshyn, HanaMin...) before the system fallback, which has
-    # none for Extensions C-F and H, so they no longer draw as boxes.
-    (Join-Path $patchDir 'windui-rare-han-fallback.patch')
+    (Join-Path $patchDir 'windui-emoji-presentation-sequences.patch')
   )
   foreach ($patch in $patches) {
     if (-not (Test-Path -LiteralPath $patch -PathType Leaf)) {
