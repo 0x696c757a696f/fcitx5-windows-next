@@ -278,13 +278,13 @@ jobs:
           persist-credentials: false
 
       - name: Download the installer
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: fcitx5-windows-setup-${{ github.sha }}
           path: package
 
       - name: Download the ARM64 test client
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: arm64-test-client-${{ github.sha }}
           path: client
