@@ -1649,7 +1649,7 @@ mod emoji_sequence_runs_tests {
         // 肤色与 ZWJ 连接部分随基字符一起走，不在字体边界上拆开。
         assert_eq!(
             runs_with_font("\u{1F9D1}\u{1F3FD}\u{200D}\u{1F4BB}"),
-            vec![(0, 8)]
+            vec![(0, 7)]
         );
     }
 
