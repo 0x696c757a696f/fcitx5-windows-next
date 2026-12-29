@@ -893,11 +893,12 @@ impl EngineClient {
         None
     }
 
-    pub(super) fn settings_path(&self) -> Option<PathBuf> {
+    /// A program installed next to the launcher, such as `fcitx5-config.exe`.
+    pub(super) fn sibling_program(&self, file_name: &str) -> Option<PathBuf> {
         if self.expected_launcher_path.is_empty() {
             return None;
         }
         let launcher = PathBuf::from(String::from_utf16(&self.expected_launcher_path).ok()?);
-        Some(launcher.parent()?.join("fcitx5-config.exe"))
+        Some(launcher.parent()?.join(file_name))
     }
 }

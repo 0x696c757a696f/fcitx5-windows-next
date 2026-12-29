@@ -39,6 +39,7 @@ const CONNECT_E_CANNOTCONNECT: HRESULT = HRESULT(0x8004_0202_u32 as i32);
 const SINK_COOKIE: u32 = 1;
 const MENU_TOGGLE: usize = 1;
 const MENU_SETTINGS: usize = 2;
+const MENU_RESTART: usize = 3;
 /// Menu command of the input method's first own entry.
 const MENU_STATUS_BASE: usize = 0x100;
 /// Letters as typed. "A" needs no knowledge of Chinese and fits every Latin layout.
@@ -210,17 +211,30 @@ fn without_decoration(name: &str) -> &str {
         .map_or(name, |start| &name[start..])
 }
 
+/// The fixed entries of the right-click menu, in one display language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MenuLabels {
+    pub toggle: &'static str,
+    pub restart: &'static str,
+    pub settings: &'static str,
+}
+
 /// Menu labels for the user's display language.
-pub(crate) fn menu_labels(language: u16) -> (&'static str, &'static str) {
+pub(crate) fn menu_labels(language: u16) -> MenuLabels {
     const LANG_CHINESE: u16 = 0x04;
     const LANG_JAPANESE: u16 = 0x11;
     const LANG_KOREAN: u16 = 0x12;
-    match (language & 0x3ff, language) {
-        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => ("切換中/英文", "設定"),
-        (LANG_CHINESE, _) => ("切换中/英文", "设置"),
-        (LANG_JAPANESE, _) => ("入力モードを切り替え", "設定"),
-        (LANG_KOREAN, _) => ("입력 모드 전환", "설정"),
-        _ => ("Switch input mode", "Settings"),
+    let (toggle, restart, settings) = match (language & 0x3ff, language) {
+        (LANG_CHINESE, 0x0404 | 0x0c04 | 0x1404) => ("切換中/英文", "重新啟動輸入法", "設定"),
+        (LANG_CHINESE, _) => ("切换中/英文", "重启输入法", "设置"),
+        (LANG_JAPANESE, _) => ("入力モードを切り替え", "入力方式を再起動", "設定"),
+        (LANG_KOREAN, _) => ("입력 모드 전환", "입력기 다시 시작", "설정"),
+        _ => ("Switch input mode", "Restart input method", "Settings"),
+    };
+    MenuLabels {
+        toggle,
+        restart,
+        settings,
     }
 }
 
@@ -537,10 +551,11 @@ fn render_icon(glyph: &str) -> Option<wam::HICON> {
 /// Shows the right-click menu and returns the chosen command, or 0.
 fn track_menu(point: POINT, entries: &[StatusAreaItem]) -> usize {
     // SAFETY: GetUserDefaultUILanguage has no preconditions.
-    let (toggle, settings) = menu_labels(unsafe { GetUserDefaultUILanguage() });
+    let labels = menu_labels(unsafe { GetUserDefaultUILanguage() });
     let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
-    let toggle = wide(toggle);
-    let settings = wide(settings);
+    let toggle = wide(labels.toggle);
+    let restart = wide(labels.restart);
+    let settings = wide(labels.settings);
     let entry_labels: Vec<Vec<u16>> = entries.iter().map(|entry| wide(&entry.text)).collect();
     // SAFETY: the owner window and menu are created, used and destroyed on
     // this thread; the label buffers outlive the menu.
@@ -591,6 +606,12 @@ fn track_menu(point: POINT, entries: &[StatusAreaItem]) -> usize {
                 windows_core::PCWSTR(toggle.as_ptr()),
             );
             let _ = wam::AppendMenuW(menu, wam::MF_SEPARATOR, 0, windows_core::PCWSTR::null());
+            let _ = wam::AppendMenuW(
+                menu,
+                wam::MF_STRING,
+                MENU_RESTART,
+                windows_core::PCWSTR(restart.as_ptr()),
+            );
             let _ = wam::AppendMenuW(
                 menu,
                 wam::MF_STRING,
@@ -770,6 +791,7 @@ impl ITfLangBarItemButton_Impl for Fcitx5InputModeItem_Impl {
                 match track_menu(*point, &entries) {
                     MENU_TOGGLE => self.with_service(|service| service.toggle_input_mode()),
                     MENU_SETTINGS => self.with_service(|service| service.open_settings()),
+                    MENU_RESTART => self.with_service(|service| service.restart_engine()),
                     command => {
                         if let Some(entry) = status_action_for(command, &entries) {
                             self.with_service(|service| {
@@ -981,11 +1003,27 @@ mod tests {
 
     #[test]
     fn menu_follows_the_display_language() {
-        assert_eq!(menu_labels(0x0804).1, "设置");
-        assert_eq!(menu_labels(0x0404).1, "設定");
-        assert_eq!(menu_labels(0x0411).1, "設定");
-        assert_eq!(menu_labels(0x0412).1, "설정");
-        assert_eq!(menu_labels(0x0409).1, "Settings");
+        assert_eq!(menu_labels(0x0804).settings, "设置");
+        assert_eq!(menu_labels(0x0404).settings, "設定");
+        assert_eq!(menu_labels(0x0411).settings, "設定");
+        assert_eq!(menu_labels(0x0412).settings, "설정");
+        assert_eq!(menu_labels(0x0409).settings, "Settings");
+        assert_eq!(menu_labels(0x0804).restart, "重启输入法");
+        assert_eq!(menu_labels(0x0c04).restart, "重新啟動輸入法");
+        assert_eq!(menu_labels(0x0409).restart, "Restart input method");
+    }
+
+    #[test]
+    fn fixed_menu_commands_are_not_status_actions() {
+        let entries = [StatusAreaItem {
+            id: 7,
+            text: "Deploy".to_owned(),
+            ..StatusAreaItem::default()
+        }];
+        for command in [MENU_TOGGLE, MENU_SETTINGS, MENU_RESTART] {
+            assert!(command < MENU_STATUS_BASE);
+            assert!(status_action_for(command, &entries).is_none());
+        }
     }
 
     #[test]

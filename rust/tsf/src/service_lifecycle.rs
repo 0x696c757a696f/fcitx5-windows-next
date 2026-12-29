@@ -336,19 +336,41 @@ impl Fcitx5TsfService {
         status.map(|status| status.menu).unwrap_or_default()
     }
 
-    pub(super) fn open_settings(&self) {
-        let path = self
-            .runtime
+    fn sibling_program(&self, file_name: &str) -> Option<PathBuf> {
+        self.runtime
             .borrow()
             .engine_client
             .as_ref()
-            .and_then(EngineClient::settings_path);
-        let Some(path) = path else {
+            .and_then(|client| client.sibling_program(file_name))
+    }
+
+    pub(super) fn open_settings(&self) {
+        let Some(path) = self.sibling_program("fcitx5-config.exe") else {
             trace_event("open_settings_no_path");
             return;
         };
         if let Err(error) = Command::new(&path).spawn() {
             trace_format!("open_settings_failed error={error}");
+        }
+    }
+
+    /// Asks the control tool to stop the engine and start it again. The tool
+    /// is a console program, so it runs without a window; the key path's own
+    /// back-off reconnects once the new engine is up.
+    pub(super) fn restart_engine(&self) {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let Some(path) = self.sibling_program("fcitx5-control.exe") else {
+            trace_event("restart_engine_no_path");
+            return;
+        };
+        match Command::new(&path)
+            .arg("--restart-engine")
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+        {
+            Ok(_) => trace_event("restart_engine_requested"),
+            Err(error) => trace_format!("restart_engine_failed error={error}"),
         }
     }
 }
