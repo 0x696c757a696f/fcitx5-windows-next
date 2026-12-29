@@ -1,0 +1,40 @@
+name: tmp rare han check
+on:
+  push:
+    branches: [claude/project-thread-4igqn5]
+    paths: [.github/workflows/tmp-rare-han.yml, third_party/wind-ui-rust/src/text/dwrite.rs]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Without extra fonts (expect B/G only, the rest boxes)
+        shell: pwsh
+        working-directory: third_party/wind-ui-rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          cargo +1.101.0 test --lib rare_han -- --ignored --nocapture 2>&1 | Select-Object -Last 15
+          exit 0
+      - name: Install Plangothic for this user
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'fonts'
+          gh release download -R Fitzgerald-Porthmouth-Koenigsegg/Plangothic-Project --pattern '*.ttf' --dir $dir
+          Get-ChildItem $dir | Format-Table Name, Length
+          $target = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          foreach ($f in Get-ChildItem $dir -Filter *.ttf) {
+            Copy-Item $f.FullName $target
+            New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name "$($f.BaseName) (TrueType)" -Value (Join-Path $target $f.Name) -PropertyType String -Force | Out-Null
+          }
+      - name: With Plangothic (expect no boxes)
+        shell: pwsh
+        working-directory: third_party/wind-ui-rust
+        run: cargo +1.101.0 test --lib rare_han -- --ignored --nocapture

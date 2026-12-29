@@ -26,14 +26,14 @@ use windows::Win32::Foundation::{COLORREF, DWRITE_E_NOCOLOR, ERROR_INSUFFICIENT_
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteBitmapRenderTarget, IDWriteFactory, IDWriteFactory2,
     IDWriteFactory3, IDWriteFont1, IDWriteFontCollection, IDWriteFontCollection1,
-    IDWriteFontSetBuilder1, IDWriteGdiInterop, IDWriteInlineObject, IDWriteLocalizedStrings,
-    IDWritePixelSnapping_Impl, IDWriteRenderingParams, IDWriteTextFormat, IDWriteTextLayout,
-    IDWriteTextRenderer, IDWriteTextRenderer_Impl, DWRITE_COLOR_F, DWRITE_FACTORY_TYPE_SHARED,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_GLYPH_RUN, DWRITE_GLYPH_RUN_DESCRIPTION,
-    DWRITE_LINE_METRICS, DWRITE_LINE_SPACING_METHOD_UNIFORM, DWRITE_MATRIX, DWRITE_MEASURING_MODE,
-    DWRITE_STRIKETHROUGH, DWRITE_TEXT_METRICS, DWRITE_TEXT_RANGE, DWRITE_UNDERLINE,
-    DWRITE_UNICODE_RANGE,
+    IDWriteFontFallback, IDWriteFontSetBuilder1, IDWriteGdiInterop, IDWriteInlineObject,
+    IDWriteLocalizedStrings, IDWritePixelSnapping_Impl, IDWriteRenderingParams, IDWriteTextFormat,
+    IDWriteTextLayout, IDWriteTextLayout2, IDWriteTextRenderer, IDWriteTextRenderer_Impl,
+    DWRITE_COLOR_F, DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL,
+    DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
+    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_GLYPH_RUN, DWRITE_GLYPH_RUN_DESCRIPTION, DWRITE_LINE_METRICS,
+    DWRITE_LINE_SPACING_METHOD_UNIFORM, DWRITE_MATRIX, DWRITE_MEASURING_MODE, DWRITE_STRIKETHROUGH,
+    DWRITE_TEXT_METRICS, DWRITE_TEXT_RANGE, DWRITE_UNDERLINE, DWRITE_UNICODE_RANGE,
 };
 use windows::Win32::Graphics::Gdi::{
     GetCurrentObject, GetObjectW, DEFAULT_CHARSET, DIBSECTION, LOGFONTW, OBJ_BITMAP,
@@ -283,6 +283,103 @@ pub(crate) fn apply_emoji_presentation(layout: &IDWriteTextLayout, text_w: &[u16
         };
         unsafe {
             let _ = layout.SetFontFamilyName(PCWSTR(family.as_ptr()), range);
+        }
+    }
+}
+
+/// 覆盖 CJK 扩展 B 区以后生僻字的字体，按优先顺序。
+///
+/// Windows 自带字体只覆盖扩展 B 区（宋体-ExtB）和部分版本的扩展 G 区（宋体-ExtG），
+/// 扩展 C–F、H、I 区的字在系统回退里找不到字体，画成方框。用户装了下面任何一款
+/// 全字库字体时，生僻字先找它们；都没装时不改动系统回退。
+const RARE_HAN_FAMILIES: [&str; 13] = [
+    "Plangothic P1",
+    "Plangothic P2",
+    "TH-Tshyn-P1",
+    "TH-Tshyn-P2",
+    "TH-Tshyn-P16",
+    "HanaMinB",
+    "BabelStone Han",
+    "Jigmo2",
+    "Jigmo3",
+    "I.Ming",
+    "SimSun-ExtB",
+    "SimSun-ExtG",
+    "MingLiU-ExtB",
+];
+
+/// 第 2、3 平面：CJK 扩展 B 区及以后、兼容表意文字补充。
+const RARE_HAN_RANGE: DWRITE_UNICODE_RANGE = DWRITE_UNICODE_RANGE {
+    first: 0x20000,
+    last: 0x3FFFF,
+};
+
+thread_local! {
+    /// 生僻字回退表，见 [`rare_han_fallback`]。外层 `None` = 尚未构造。
+    static RARE_HAN_FALLBACK: RefCell<Option<Option<IDWriteFontFallback>>> =
+        const { RefCell::new(None) };
+}
+
+/// 本机已安装的全字库字体排在系统回退之前的回退表；没有可加的字体时为 `None`。
+///
+/// 每个线程构造一次：字体在进程运行期间新装的，下次启动才生效。
+fn rare_han_fallback(factory: &IDWriteFactory) -> Option<IDWriteFontFallback> {
+    RARE_HAN_FALLBACK.with(|cell| {
+        cell.borrow_mut()
+            .get_or_insert_with(|| build_rare_han_fallback(factory))
+            .clone()
+    })
+}
+
+fn build_rare_han_fallback(factory: &IDWriteFactory) -> Option<IDWriteFontFallback> {
+    // 只收真装了的：不在系统里的家族名让回退白查一遍。
+    let installed: Vec<&str> = RARE_HAN_FAMILIES
+        .into_iter()
+        .filter(|name| resolve_family(factory, name).is_some())
+        .collect();
+    // 只有 Windows 自带的那几款时，系统回退本就会用它们，不必另建。
+    const SYSTEM_FAMILIES: [&str; 3] = ["SimSun-ExtB", "SimSun-ExtG", "MingLiU-ExtB"];
+    if installed.iter().all(|name| SYSTEM_FAMILIES.contains(name)) {
+        return None;
+    }
+    let installed: Vec<Vec<u16>> = installed.into_iter().map(wide_nul).collect();
+    let names: Vec<*const u16> = installed.iter().map(|n| n.as_ptr()).collect();
+    let factory2: IDWriteFactory2 = factory.cast().ok()?;
+    unsafe {
+        let builder = factory2.CreateFontFallbackBuilder().ok()?;
+        builder
+            .AddMapping(
+                &[RARE_HAN_RANGE],
+                &names,
+                None,
+                PCWSTR::null(),
+                PCWSTR::null(),
+                1.0,
+            )
+            .ok()?;
+        builder
+            .AddMappings(&factory2.GetSystemFontFallback().ok()?)
+            .ok()?;
+        builder.CreateFontFallback().ok()
+    }
+}
+
+/// 让 `layout` 里的生僻字先找本机装的全字库字体，见 [`rare_han_fallback`]。
+pub(crate) fn apply_rare_han_fallback(
+    factory: &IDWriteFactory,
+    layout: &IDWriteTextLayout,
+    text_w: &[u16],
+) {
+    // 只有含辅助平面字符（代理对）的文字才可能用到。
+    if !text_w.iter().any(|u| (0xD840..=0xD8BF).contains(u)) {
+        return;
+    }
+    let Some(fallback) = rare_han_fallback(factory) else {
+        return;
+    };
+    if let Ok(layout2) = layout.cast::<IDWriteTextLayout2>() {
+        unsafe {
+            let _ = layout2.SetFontFallback(&fallback);
         }
     }
 }
@@ -774,6 +871,7 @@ impl DWriteEngine {
         // 布局会按主字体的方框宽度排、绘制却出图标字形，宽度对不上。
         self.apply_private_use(&layout, &text_w);
         apply_emoji_presentation(&layout, &text_w);
+        apply_rare_han_fallback(&self.factory, &layout, &text_w);
         Some(layout)
     }
 
@@ -2133,6 +2231,61 @@ mod short_subpixmap_tests {
                     );
                 }
             }
+        }
+    }
+}
+
+/// 生僻字回退的实机检查：需要本机装有 [`RARE_HAN_FAMILIES`] 里的全字库字体，
+/// 所以默认不跑（`cargo test -p windui rare_han -- --ignored`）。
+#[cfg(test)]
+mod rare_han_fallback_tests {
+    use super::{Color, DWriteEngine, Rect};
+    use crate::spec::Align;
+    use crate::text::{TextEngine, TextStyle};
+    use tiny_skia::Pixmap;
+
+    fn render(eng: &mut DWriteEngine, text: &str) -> Pixmap {
+        let mut pixmap = Pixmap::new(64, 48).unwrap();
+        pixmap.fill(tiny_skia::Color::WHITE);
+        let ts = TextStyle {
+            family: Some("Microsoft YaHei UI".into()),
+            ..TextStyle::new(28.0)
+        };
+        eng.draw(
+            &mut pixmap,
+            text,
+            Rect::new(4, 4, 56, 40),
+            Color::BLACK,
+            Align::Start,
+            &ts,
+            None,
+        );
+        pixmap
+    }
+
+    #[test]
+    #[ignore = "needs a full-coverage Han font such as Plangothic installed"]
+    fn rare_han_characters_are_not_boxes() {
+        let mut eng = DWriteEngine::new();
+        eng.set_scale(1.0);
+        // 非字符码位：没有任何字体有它，画出来就是主字体的方框。
+        let missing = render(&mut eng, "\u{2FFFE}");
+        for (block, ch) in [
+            ("B", '\u{20000}'),
+            ("C", '\u{2A700}'),
+            ("D", '\u{2B740}'),
+            ("E", '\u{2B820}'),
+            ("F", '\u{2CEB0}'),
+            ("G", '\u{30000}'),
+            ("H", '\u{31350}'),
+        ] {
+            let drawn = render(&mut eng, &ch.to_string());
+            assert_ne!(
+                drawn.data(),
+                missing.data(),
+                "扩展 {block} 区 U+{:X} 画成了方框",
+                ch as u32
+            );
         }
     }
 }
