@@ -26,6 +26,12 @@
       "license": "GPL-3.0-only"
     },
     {
+      "name": "twemoji-colr-font",
+      "version": "15.0.3",
+      "source": "https://registry.npmjs.org/twemoji-colr-font/-/twemoji-colr-font-15.0.3.tgz",
+      "license": "OFL-1.1 AND CC-BY-4.0"
+    },
+    {
       "name": "librime-js-plugin",
       "version": "0.4.1+3043994",
       "source": "https://github.com/WhiredPlanck/librime-js-plugin/tree/3043994d237bab8fbdf0d41068ffd0051f4daf98",

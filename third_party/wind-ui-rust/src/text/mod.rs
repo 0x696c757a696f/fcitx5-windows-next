@@ -4,7 +4,10 @@
 #[cfg(windows)]
 pub mod dwrite;
 #[cfg(windows)]
-pub use dwrite::{family_available, font_coverage, register_private_use_font, DWriteEngine};
+pub use dwrite::{
+    family_available, font_coverage, register_emoji_fallback_font, register_private_use_font,
+    DWriteEngine,
+};
 
 #[cfg(target_os = "macos")]
 pub mod coretext;
