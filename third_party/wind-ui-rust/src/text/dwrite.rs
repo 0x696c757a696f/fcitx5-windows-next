@@ -193,6 +193,12 @@ pub(crate) fn apply_private_use(puf: &PrivateUseFont, layout: &IDWriteTextLayout
 /// 彩色 emoji 字体族（Windows 自带）。
 const EMOJI_FAMILY: &str = "Segoe UI Emoji";
 
+thread_local! {
+    /// [`EMOJI_FAMILY`] 的字形覆盖表，首次用到时查一次。外层 `None` = 尚未查；
+    /// 内层 `None` = 本机没有这款字体。
+    static EMOJI_COVERAGE: RefCell<Option<Option<FontCoverage>>> = const { RefCell::new(None) };
+}
+
 /// 扫描 UTF-16 序列，返回**显式要求 emoji 呈现**的序列段 `[(起始下标, 码元长度)]`。
 ///
 /// 基字符本身是普通字符时，DirectWrite 会让主字体接下它：键帽 `1️⃣`
@@ -204,10 +210,13 @@ const EMOJI_FAMILY: &str = "Segoe UI Emoji";
 /// - 任意字符后随 U+FE0F（emoji 变体选择符），其后可再带 U+20E3；
 /// - `0-9`、`#`、`*` 后直接跟 U+20E3（不带 U+FE0F 的键帽）；
 /// - 以上序列后随的 U+200D（ZWJ）连接部分，以及肤色修饰符，一并归入，
-///   免得在字体边界上把组合 emoji 拆开。
+///   免得在字体边界上把组合 emoji 拆开；
+/// - 辅助平面 emoji 区（U+1F000–U+1FAFF）里 `in_emoji_font` 认可的字符，带上同样的后随部分。
+///   系统回退表跟不上 emoji 字体的更新：Windows 24H2 的 Segoe UI Emoji 已有
+///   Emoji 16 的字形，回退表却还不把这些码位交给它，画成方框。
 ///
 /// 下标/长度以 **UTF-16 码元** 计，可直接用作 `DWRITE_TEXT_RANGE`；相邻段合并。
-fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
+fn emoji_sequence_runs(wide: &[u16], in_emoji_font: &dyn Fn(u32) -> bool) -> Vec<(usize, usize)> {
     // 按码位切分：(起始码元下标, 码位)。孤立代理按单码元原样保留。
     let mut points: Vec<(usize, u32)> = Vec::with_capacity(wide.len());
     let mut i = 0usize;
@@ -236,7 +245,9 @@ fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
     while k < points.len() {
         let base = points[k].1;
         let next = cp_at(k + 1);
-        let starts = next == Some(0xFE0F) || (is_keycap_base(base) && next == Some(0x20E3));
+        let starts = next == Some(0xFE0F)
+            || (is_keycap_base(base) && next == Some(0x20E3))
+            || ((0x1F000..=0x1FAFF).contains(&base) && !is_skin_tone(base) && in_emoji_font(base));
         if !starts || base == 0xFE0F || base == 0x200D {
             k += 1;
             continue;
@@ -271,7 +282,16 @@ fn emoji_sequence_runs(wide: &[u16]) -> Vec<(usize, usize)> {
 ///
 /// 只改家族名、不改字体集：emoji 字体是系统字体。它缺的字形仍走 DirectWrite 的系统回退。
 pub(crate) fn apply_emoji_presentation(layout: &IDWriteTextLayout, text_w: &[u16]) {
-    let runs = emoji_sequence_runs(text_w);
+    let runs = emoji_sequence_runs(text_w, &|cp| {
+        char::from_u32(cp).is_some_and(|c| {
+            EMOJI_COVERAGE.with(|cell| {
+                cell.borrow_mut()
+                    .get_or_insert_with(|| font_coverage(EMOJI_FAMILY))
+                    .as_ref()
+                    .is_some_and(|coverage| coverage.contains(c))
+            })
+        })
+    });
     if runs.is_empty() {
         return;
     }
@@ -1514,7 +1534,27 @@ mod emoji_sequence_runs_tests {
     use super::emoji_sequence_runs;
 
     fn runs(s: &str) -> Vec<(usize, usize)> {
-        emoji_sequence_runs(&s.encode_utf16().collect::<Vec<u16>>())
+        emoji_sequence_runs(&s.encode_utf16().collect::<Vec<u16>>(), &|_| false)
+    }
+
+    /// 假装 emoji 字体有 U+1FAE9 与 U+1F9D1，没有 U+1FAFF。
+    fn runs_with_font(s: &str) -> Vec<(usize, usize)> {
+        emoji_sequence_runs(&s.encode_utf16().collect::<Vec<u16>>(), &|cp| {
+            matches!(cp, 0x1FAE9 | 0x1F9D1)
+        })
+    }
+
+    /// emoji 字体里有的辅助平面 emoji，不带 U+FE0F 也整段归它；字体没有的不动。
+    #[test]
+    fn emoji_the_font_has_go_to_it_without_a_selector() {
+        assert_eq!(runs_with_font("a\u{1FAE9}b"), vec![(1, 2)]);
+        assert_eq!(runs_with_font("\u{1FAFF}"), vec![]);
+        assert_eq!(runs("\u{1FAE9}"), vec![]);
+        // 肤色与 ZWJ 连接部分随基字符一起走，不在字体边界上拆开。
+        assert_eq!(
+            runs_with_font("\u{1F9D1}\u{1F3FD}\u{200D}\u{1F4BB}"),
+            vec![(0, 8)]
+        );
     }
 
     /// 键帽整段归 emoji 字体，带不带 U+FE0F 都算。
@@ -2178,13 +2218,36 @@ mod tmp_emoji_probe {
             self.out.borrow_mut().push((family, glyphs));
             Ok(())
         }
-        fn DrawUnderline(&self, _c: *const c_void, _x: f32, _y: f32, _u: *const DWRITE_UNDERLINE, _e: Ref<'_, IUnknown>) -> Result<()> {
+        fn DrawUnderline(
+            &self,
+            _c: *const c_void,
+            _x: f32,
+            _y: f32,
+            _u: *const DWRITE_UNDERLINE,
+            _e: Ref<'_, IUnknown>,
+        ) -> Result<()> {
             Ok(())
         }
-        fn DrawStrikethrough(&self, _c: *const c_void, _x: f32, _y: f32, _s: *const DWRITE_STRIKETHROUGH, _e: Ref<'_, IUnknown>) -> Result<()> {
+        fn DrawStrikethrough(
+            &self,
+            _c: *const c_void,
+            _x: f32,
+            _y: f32,
+            _s: *const DWRITE_STRIKETHROUGH,
+            _e: Ref<'_, IUnknown>,
+        ) -> Result<()> {
             Ok(())
         }
-        fn DrawInlineObject(&self, _c: *const c_void, _x: f32, _y: f32, _i: Ref<'_, IDWriteInlineObject>, _s: BOOL, _r: BOOL, _e: Ref<'_, IUnknown>) -> Result<()> {
+        fn DrawInlineObject(
+            &self,
+            _c: *const c_void,
+            _x: f32,
+            _y: f32,
+            _i: Ref<'_, IDWriteInlineObject>,
+            _s: BOOL,
+            _r: BOOL,
+            _e: Ref<'_, IUnknown>,
+        ) -> Result<()> {
             Ok(())
         }
     }
@@ -2196,7 +2259,14 @@ mod tmp_emoji_probe {
         }
         fn GetCurrentTransform(&self, _c: *const c_void, t: *mut DWRITE_MATRIX) -> Result<()> {
             unsafe {
-                *t = DWRITE_MATRIX { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, dx: 0.0, dy: 0.0 };
+                *t = DWRITE_MATRIX {
+                    m11: 1.0,
+                    m12: 0.0,
+                    m21: 0.0,
+                    m22: 1.0,
+                    dx: 0.0,
+                    dy: 0.0,
+                };
             }
             Ok(())
         }
@@ -2211,20 +2281,44 @@ mod tmp_emoji_probe {
         let mut eng = DWriteEngine::new();
         eng.set_scale(1.0);
         let mut coll = None;
-        unsafe { eng.factory.GetSystemFontCollection(&mut coll, false).unwrap() };
+        unsafe {
+            eng.factory
+                .GetSystemFontCollection(&mut coll, false)
+                .unwrap()
+        };
         let coll = coll.unwrap();
         for family in ["Microsoft YaHei UI", "Segoe UI Emoji"] {
             for text in [
-                "\u{1F642}", "\u{1F972}", "\u{1FAE0}", "\u{1FAF3}", "\u{1FAF4}", "\u{1FAF4}\u{FE0F}",
-                "\u{1FAE8}", "\u{1FA77}", "\u{1FAE9}", "\u{1FAC6}",
+                "\u{1F642}",
+                "\u{1F972}",
+                "\u{1FAE0}",
+                "\u{1FAF3}",
+                "\u{1FAF4}",
+                "\u{1FAF4}\u{FE0F}",
+                "\u{1FAE8}",
+                "\u{1FA77}",
+                "\u{1FAE9}",
+                "\u{1FAC6}",
+                "\u{1F9D1}\u{200D}\u{1F4BB}",
             ] {
-                let ts = TextStyle { family: Some(family.into()), ..TextStyle::new(20.0) };
+                let ts = TextStyle {
+                    family: Some(family.into()),
+                    ..TextStyle::new(20.0)
+                };
                 let layout = eng.layout(text, &ts, 20.0, 400.0).unwrap();
                 let out = Rc::new(RefCell::new(Vec::new()));
-                let probe: IDWriteTextRenderer = Probe { out: out.clone(), coll: coll.clone() }.into();
+                let probe: IDWriteTextRenderer = Probe {
+                    out: out.clone(),
+                    coll: coll.clone(),
+                }
+                .into();
                 unsafe { layout.Draw(None, &probe, 0.0, 0.0).unwrap() };
                 let cps: Vec<String> = text.chars().map(|c| format!("U+{:X}", c as u32)).collect();
-                println!("PROBE base={family} text={} runs={:?}", cps.join(" "), out.borrow());
+                println!(
+                    "PROBE base={family} text={} runs={:?}",
+                    cps.join(" "),
+                    out.borrow()
+                );
             }
         }
     }
