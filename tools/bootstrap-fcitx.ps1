@@ -120,7 +120,8 @@ $packagePins = @(
   'mingw-w64-clang-x86_64-rime-stroke=0.0.0.20250923-1',
   'mingw-w64-clang-x86_64-rime-terra-pinyin=0.0.0.20251206-1',
   'mingw-w64-clang-x86_64-yaml-cpp=0.9.0-1',
-  'gettext=0.22.5-1'
+  'gettext-runtime=0.22.5-2',
+  'gettext-tools=0.22.5-2'
 )
 
 function Invoke-Checked([string] $Executable, [string[]] $Arguments) {
