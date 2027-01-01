@@ -3,26 +3,26 @@
   "packages": [
     {
       "name": "fcitx5",
-      "version": "5.1.23+windows.c3f37db",
-      "source": "https://github.com/fcitx/fcitx5/tree/c3f37dbb7db8f92c5a810858c5223deba1ba6753",
+      "version": "5.1.26+windows.2dbe1c7",
+      "source": "https://github.com/fcitx/fcitx5/tree/2dbe1c7b83e3ad7b89820eb827e6b5c1ae9e8545",
       "license": "LGPL-2.1-or-later AND Unicode-DFS-2016"
     },
     {
       "name": "libime",
-      "version": "1.1.17",
-      "source": "https://github.com/fcitx/libime/tree/5be1300ea00e899b3f2c46d1e9f6bca21139cdeb",
+      "version": "1.1.19",
+      "source": "https://github.com/fcitx/libime/tree/af6cc5ae81c956ec828c51f8dd9890372d8f959a",
       "license": "LGPL-2.1-or-later"
     },
     {
       "name": "fcitx5-chinese-addons",
       "version": "5.1.15",
-      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/4823bc1c0de16944ada0fc003b63c8073f4a327f",
+      "source": "https://github.com/fcitx/fcitx5-chinese-addons/tree/4492942680f567d22e26cb46b76923fe7321367a",
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later"
     },
     {
       "name": "rime-frost",
-      "version": "8b244a30e747e7aa1ce3d720ff5351c82cf61ea9",
-      "source": "https://github.com/gaboolic/rime-frost/tree/8b244a30e747e7aa1ce3d720ff5351c82cf61ea9",
+      "version": "8458c692b85ceb466de7d87a6cda93c25ff28182",
+      "source": "https://github.com/gaboolic/rime-frost/tree/8458c692b85ceb466de7d87a6cda93c25ff28182",
       "license": "GPL-3.0-only"
     },
     {
@@ -33,8 +33,8 @@
     },
     {
       "name": "librime-js-plugin",
-      "version": "0.4.1+3043994",
-      "source": "https://github.com/WhiredPlanck/librime-js-plugin/tree/3043994d237bab8fbdf0d41068ffd0051f4daf98",
+      "version": "0.5.1+b62c825",
+      "source": "https://github.com/WhiredPlanck/librime-js-plugin/tree/b62c8252af5bd59c3345ca1f62436cc26cbad468",
       "license": "Apache-2.0"
     },
     {

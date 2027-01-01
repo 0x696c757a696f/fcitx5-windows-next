@@ -16,9 +16,9 @@
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
         "dependencies": [
-          {"name": "librime", "commit": "1b3417d2b6a11b5e50e0e1fa9dc396056aa11dce", "license": "BSD-3-Clause"},
-          {"name": "rime-frost", "commit": "8b244a30e747e7aa1ce3d720ff5351c82cf61ea9", "license": "GPL-3.0-only"},
-          {"name": "librime-js-plugin", "commit": "3043994d237bab8fbdf0d41068ffd0051f4daf98", "license": "Apache-2.0"},
+          {"name": "librime", "commit": "4e056fe1ee3bf55b92c53835f661919c499e98c2", "license": "BSD-3-Clause"},
+          {"name": "rime-frost", "commit": "8458c692b85ceb466de7d87a6cda93c25ff28182", "license": "GPL-3.0-only"},
+          {"name": "librime-js-plugin", "commit": "b62c8252af5bd59c3345ca1f62436cc26cbad468", "license": "Apache-2.0"},
           {"name": "quickjs-ng", "version": "0.19.0", "license": "MIT"}
         ]
       },
@@ -38,7 +38,7 @@
       "license": "LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-lua.git",
-        "commit": "89340b5b1aed638f3913e61bbf085b3d2b42c2c3"
+        "commit": "89159cdebf748a891c9fbda1f56adc0df5793f28"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -85,7 +85,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -108,7 +108,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -131,7 +131,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -154,7 +154,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -177,7 +177,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -200,7 +200,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -223,7 +223,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
@@ -246,7 +246,7 @@
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "source": {
         "repository": "https://github.com/fcitx/fcitx5-chinese-addons.git",
-        "commit": "4823bc1c0de16944ada0fc003b63c8073f4a327f"
+        "commit": "4492942680f567d22e26cb46b76923fe7321367a"
       },
       "build": {
         "script": "tools/bootstrap-fcitx.ps1",
